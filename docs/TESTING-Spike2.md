@@ -20,12 +20,15 @@ The panel is the same as before: Ctrl+F10, Mods, expand **Operation Iron Span**.
 3. Click **Load Molten Iron into nearest empty hopper**. Expect a status line naming the car,
    and the hopper now shows a load (placeholder: it looks like iron ore for now). The car's
    cargo label or the remote should say **Molten Iron**. Panel: *Cars carrying Iron Span cargo: 1*.
-4. Note the car number. Save, quit to the main menu, load the same save.
+4. Note the car number. Save. Log.txt must now show
+   `[IronSpan] Wrote 'ironSpan' to save (... mod cargo cars 1).` If it says `mod cargo cars 0`, stop: that's a fail.
+   Quit to the main menu, load the same save.
 5. Expect: same car is loaded again, panel count is 1, and Log.txt has
    `[IronSpan] Restored mod cargo into 1 of 1 car(s).`
 
 ## E. Mod off: the hopper must survive
 1. Untick Iron Span in Ctrl+F10 (Custom Cargo stays on). Restart the game.
+   (Any save or autosave from here on is fine: since v0.0.3 Iron Span keeps guarding saves until you leave the session.)
 2. Load the save. Go find the car from D.
 3. Expect: **the hopper still exists, and it's empty.** (If the car is gone, that's a fail.)
 4. Save, then turn Iron Span back on, restart, load.

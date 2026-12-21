@@ -28,7 +28,6 @@ namespace IronSpan.Save
     /// </summary>
     internal static class ModCargoGuard
     {
-        private const string CarsKey = "Cars";
         private const string CarsDataKey = "carsData";
         private const string CarGuidKey = "carGuid";
         private const string LoadedCargoKey = "loadedCargo";
@@ -38,7 +37,10 @@ namespace IronSpan.Save
         public static List<ModCargoRecord> StripFromVanillaSave(SaveGameData data)
         {
             var records = new List<ModCargoRecord>();
-            JObject cars = data.GetJObject(CarsKey);
+            // The vanilla key is "Cars#<track hash>", not "Cars": always ask the game for it.
+            string carsKey = SaveGameKeys.Cars;
+            JObject cars = data.GetJObject(carsKey);
+            if (cars == null) Log.Warn($"No vanilla car data under '{carsKey}'; nothing to strip.");
             if (cars?[CarsDataKey] is not JArray carsData) return records;
 
             var liveByGuid = SingletonBehaviour<CarSpawner>.Instance.AllCars
@@ -64,7 +66,7 @@ namespace IronSpan.Save
             }
 
             // Write the cleaned array back so the change is definitely in the save.
-            data.SetJObject(CarsKey, cars);
+            data.SetJObject(carsKey, cars);
             return records;
         }
 
