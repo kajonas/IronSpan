@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+
+namespace IronSpan.Save
+{
+    /// <summary>
+    /// Everything Iron Span remembers about one career save. Serialized as JSON under a
+    /// single mod-owned key in the vanilla save. Vanilla never reads this key.
+    /// Add fields freely; bump <see cref="CurrentSchema"/> and migrate in SaveGuard when a change isn't additive.
+    /// </summary>
+    [Serializable]
+    public class IronSpanState
+    {
+        public const int CurrentSchema = 1;
+
+        public int SchemaVersion = CurrentSchema;
+        public string CreatedUtc = DateTime.UtcNow.ToString("u");
+
+        // Spike bookkeeping: proves the key round-trips through save and load.
+        public int LoadCount;
+        public int SaveCount;
+        public int TestCounter;
+
+        // Campaign progress (filled in by later milestones).
+        public List<string> Licenses = new List<string>();
+        public int Chapter;
+    }
+}

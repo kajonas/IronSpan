@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+Directory.Build.props.user
+*.dll
+*.pdb
+*.zip

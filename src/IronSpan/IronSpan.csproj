@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>IronSpan</AssemblyName>
+    <RootNamespace>IronSpan</RootNamespace>
+    <Version>0.0.1</Version>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!--
+    Where the game is installed. Override it without touching this file by creating
+    Directory.Build.props.user next to the .sln (see Directory.Build.props).
+  -->
+  <PropertyGroup>
+    <DvInstallDir Condition="'$(DvInstallDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvManagedDir Condition="'$(DvManagedDir)' == ''">$(DvInstallDir)\DerailValley_Data\Managed</DvManagedDir>
+    <DvModDir>$(DvInstallDir)\Mods\IronSpan</DvModDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the project build on machines without the .NET Framework targeting pack (and on Linux). -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Game and mod-loader assemblies. Never copied into the build output or the repo. -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp"><HintPath>$(DvManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.Common"><HintPath>$(DvManagedDir)\DV.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.Utils"><HintPath>$(DvManagedDir)\DV.Utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.UserManagement"><HintPath>$(DvManagedDir)\DV.UserManagement.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.ThingTypes"><HintPath>$(DvManagedDir)\DV.ThingTypes.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(DvManagedDir)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(DvManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(DvManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(DvManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(DvManagedDir)\UnityModManager\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityModManager"><HintPath>$(DvManagedDir)\UnityModManager\UnityModManager.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- On a machine with the game installed, a build also installs the mod into Mods\IronSpan. -->
+  <Target Name="InstallIntoGame" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And Exists('$(DvInstallDir)\Mods')">
+    <MakeDir Directories="$(DvModDir)" />
+    <Copy SourceFiles="$(OutDir)IronSpan.dll;$(OutDir)IronSpan.pdb;$(OutDir)info.json" DestinationFolder="$(DvModDir)" SkipUnchangedFiles="true" ContinueOnError="true" />
+    <Message Importance="high" Text="Installed IronSpan into $(DvModDir)" />
+  </Target>
+
+</Project>

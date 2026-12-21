@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Machine-specific settings (for example a non-default game folder) go in
+    Directory.Build.props.user, which git ignores. Example:
+
+    <Project>
+      <PropertyGroup>
+        <DvInstallDir>D:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+      </PropertyGroup>
+    </Project>
+  -->
+  <Import Project="Directory.Build.props.user" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.props.user')" />
+</Project>
