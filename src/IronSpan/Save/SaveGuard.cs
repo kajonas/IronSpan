@@ -41,7 +41,11 @@ namespace IronSpan.Save
             if (_attached) return;
             _attached = true;
             WorldStreamingInit.LoadingFinished += OnWorldLoaded;
+            UnloadWatcher.UnloadRequested -= OnUnloadRequested; // may still be subscribed after Suspend
             UnloadWatcher.UnloadRequested += OnUnloadRequested;
+
+            // Turned back on after Suspend in the same session: the session never stopped, just resume.
+            if (State != null) return;
 
             // Enabled mid-session (from the UMM menu): pick up the session that's already running.
             // WorldStreamingInit only exists in the game world (not the main menu); check it first,
@@ -50,9 +54,22 @@ namespace IronSpan.Save
                 OnWorldLoaded();
         }
 
-        public void Detach()
+        /// <summary>
+        /// Mod turned off from the UMM menu mid-game. Stop starting new sessions, but keep guarding the
+        /// current one until the world unloads: otherwise a save made now would write mod cargo into the
+        /// vanilla car list, and the game deletes those cars once the cargo is no longer registered.
+        /// </summary>
+        public void Suspend()
         {
             if (!_attached) return;
+            _attached = false;
+            WorldStreamingInit.LoadingFinished -= OnWorldLoaded;
+            if (State == null) UnloadWatcher.UnloadRequested -= OnUnloadRequested;
+            else Log.Info("Turned off mid-game: saves stay guarded until you leave this session.");
+        }
+
+        public void Detach()
+        {
             _attached = false;
             WorldStreamingInit.LoadingFinished -= OnWorldLoaded;
             UnloadWatcher.UnloadRequested -= OnUnloadRequested;
@@ -145,7 +162,11 @@ namespace IronSpan.Save
             }
         }
 
-        private void OnUnloadRequested() => EndSession();
+        private void OnUnloadRequested()
+        {
+            EndSession();
+            if (!_attached) UnloadWatcher.UnloadRequested -= OnUnloadRequested;
+        }
 
         private void EndSession()
         {

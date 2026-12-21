@@ -44,7 +44,7 @@ namespace IronSpan
         private static bool OnToggle(UnityModManager.ModEntry modEntry, bool enabled)
         {
             if (enabled) SaveGuard.Attach();
-            else SaveGuard.Detach();
+            else SaveGuard.Suspend();
             Log.Info(enabled ? "Enabled" : "Disabled");
             return true;
         }
