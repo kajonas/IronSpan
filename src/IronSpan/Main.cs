@@ -1,4 +1,5 @@
 using System;
+using IronSpan.Cargo;
 using IronSpan.Core;
 using IronSpan.Save;
 using UnityEngine;
@@ -51,6 +52,7 @@ namespace IronSpan
         private static bool OnUnload(UnityModManager.ModEntry modEntry)
         {
             SaveGuard.Detach();
+            Runner.DestroyInstance();
             return true;
         }
 
@@ -77,8 +79,22 @@ namespace IronSpan
             if (GUILayout.Button("Prepare for removal", GUILayout.Width(200)))
             {
                 SaveGuard.PrepareForRemoval();
-                _statusLine = "Iron Span data removed from this session. Save the game now, then you can uninstall the mod.";
+                _statusLine = "Iron Span cargo unloaded and Iron Span data removed from this session. Save the game now, then you can uninstall the mod.";
             }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(8);
+            GUILayout.Label("<b>Cargo spike</b>");
+            var molten = IronSpanCargo.Find(IronSpanCargo.MoltenIron);
+            GUILayout.Label(molten == null
+                ? "<color=red>Molten Iron is NOT registered. Is Custom Cargo installed and on?</color>"
+                : $"Molten Iron registered (id {molten.id}, value {(int)molten.v1}). Cars carrying Iron Span cargo: {DevCargoTools.CountCarsWithModCargo()}"
+                  + (SaveGuard.CargoRestorePending ? " (restoring saved cargo...)" : ""));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Load Molten Iron into nearest empty hopper", GUILayout.Width(320)))
+                _statusLine = DevCargoTools.LoadMoltenIronIntoNearestHopper();
+            if (GUILayout.Button("Unload nearest Iron Span cargo", GUILayout.Width(240)))
+                _statusLine = DevCargoTools.UnloadNearestModCargo();
             GUILayout.EndHorizontal();
 
             if (SaveGuard.RemovalPrepared)

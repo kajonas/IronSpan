@@ -24,5 +24,8 @@ namespace IronSpan.Save
         // Campaign progress (filled in by later milestones).
         public List<string> Licenses = new List<string>();
         public int Chapter;
+
+        // Vanilla cars carrying Iron Span cargo. Their vanilla save entry is written as empty.
+        public List<ModCargoRecord> ModCargo = new List<ModCargoRecord>();
     }
 }

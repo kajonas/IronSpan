@@ -2,10 +2,11 @@
   "Id": "IronSpan",
   "DisplayName": "Operation Iron Span",
   "Author": "Keith",
-  "Version": "0.0.1",
+  "Version": "0.0.2",
   "ManagerVersion": "0.27.0",
   "GameVersion": "",
-  "Requirements": [],
+  "Requirements": [ "DVCustomCargo" ],
+  "LoadAfter": [ "DVCustomCargo" ],
   "AssemblyName": "IronSpan.dll",
   "EntryMethod": "IronSpan.Main.Load",
   "HomePage": ""

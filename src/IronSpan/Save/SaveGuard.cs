@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using DV.Utils;
 using IronSpan.Core;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace IronSpan.Save
 {
@@ -27,6 +30,11 @@ namespace IronSpan.Save
         public bool HasSession => State != null;
         public bool FoundKeyOnLoad { get; private set; }
         public bool RemovalPrepared { get; private set; }
+
+        /// <summary>True from world load until saved mod cargo has been put back into its cars.</summary>
+        public bool CargoRestorePending { get; private set; }
+
+        private Coroutine _restoreRoutine;
 
         public void Attach()
         {
@@ -71,6 +79,9 @@ namespace IronSpan.Save
 
                 manager.OnInternalDataUpdate += OnSaving;
                 _subscribedTo = manager;
+
+                CargoRestorePending = true;
+                _restoreRoutine = Runner.Instance.StartCoroutine(RestoreCargoWhenCarsLoaded());
                 Log.Info(found
                     ? $"Save key '{SaveKey}' found: schema v{State.SchemaVersion}, loads {State.LoadCount}, saves {State.SaveCount}, test counter {State.TestCounter}"
                     : $"Save key '{SaveKey}' not present; starting fresh Iron Span state.");
@@ -82,15 +93,50 @@ namespace IronSpan.Save
             }
         }
 
-        private void OnSaving(SaveGameData data)
+        private IEnumerator RestoreCargoWhenCarsLoaded()
         {
-            if (State == null || RemovalPrepared) return;
+            // Vanilla spawns saved cars in a background routine that can finish after LoadingFinished.
+            while (!AStartGameData.carsAndJobsLoadingFinished) yield return null;
+            yield return null;
             try
             {
+                ModCargoGuard.RestoreIntoCars(State?.ModCargo);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Restoring mod cargo failed.", e);
+            }
+            CargoRestorePending = false;
+            _restoreRoutine = null;
+        }
+
+        private void OnSaving(SaveGameData data)
+        {
+            if (State == null) return;
+
+            // Always keep mod cargo out of the vanilla car data, even after Prepare for removal.
+            List<ModCargoRecord> stripped;
+            try
+            {
+                stripped = ModCargoGuard.StripFromVanillaSave(data);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Stripping mod cargo from the save failed.", e);
+                stripped = new List<ModCargoRecord>();
+            }
+
+            if (RemovalPrepared) return;
+            try
+            {
+                // Saved before the cars were refilled: keep the records we loaded with.
+                if (CargoRestorePending && State.ModCargo != null) stripped.AddRange(State.ModCargo);
+                State.ModCargo = stripped;
+
                 State.SaveCount++;
                 State.SchemaVersion = IronSpanState.CurrentSchema;
                 data.SetJObject(SaveKey, JObject.FromObject(State));
-                Log.Info($"Wrote '{SaveKey}' to save (saves {State.SaveCount}, test counter {State.TestCounter}).");
+                Log.Info($"Wrote '{SaveKey}' to save (saves {State.SaveCount}, test counter {State.TestCounter}, mod cargo cars {State.ModCargo.Count}).");
             }
             catch (Exception e)
             {
@@ -103,6 +149,9 @@ namespace IronSpan.Save
 
         private void EndSession()
         {
+            if (_restoreRoutine != null && Runner.Exists) Runner.Instance.StopCoroutine(_restoreRoutine);
+            _restoreRoutine = null;
+            CargoRestorePending = false;
             if (_subscribedTo != null)
             {
                 _subscribedTo.OnInternalDataUpdate -= OnSaving;
@@ -114,6 +163,11 @@ namespace IronSpan.Save
 
         public void PrepareForRemoval()
         {
+            int unloaded = 0;
+            try { unloaded = ModCargoGuard.UnloadAllModCargo(); }
+            catch (Exception e) { Log.Error("Unloading mod cargo failed.", e); }
+            if (unloaded > 0) Log.Info($"Unloaded Iron Span cargo from {unloaded} car(s).");
+
             var data = SaveGameManager.Instance?.data;
             bool removed = data != null && data.RemoveData(SaveKey);
             RemovalPrepared = true;

@@ -8,7 +8,7 @@ Design docs:
 - Technical architecture: https://claude.ai/artifact/SpeesQWptAbxsBDQTKMa3Z
 
 ## Status
-Development. Current milestone: **Spike 1, save key** (see [docs/TESTING.md](docs/TESTING.md)).
+Development. Spike 1 (save key) passed. Current milestone: **Spike 2, custom cargo** (see [docs/TESTING-Spike2.md](docs/TESTING-Spike2.md)).
 
 ## Rules the code follows
 - A true Unity Mod Manager mod: removable with no impact on vanilla.
@@ -31,5 +31,6 @@ folder and never committed.
 
 ## Layout
 - `src/IronSpan/Main.cs`: UMM entry point and settings panel.
-- `src/IronSpan/Save/`: Save Guard (the `ironSpan` save key) and the state it stores.
+- `src/IronSpan/Save/`: Save Guard (the `ironSpan` save key), the state it stores, and the mod-cargo guard.
+- `src/IronSpan/Cargo/`: Iron Span cargos; `Packs/` holds Custom Cargo `cargo.json` packs.
 - `docs/`: test plans for each milestone.

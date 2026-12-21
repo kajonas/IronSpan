@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>IronSpan</AssemblyName>
     <RootNamespace>IronSpan</RootNamespace>
-    <Version>0.0.1</Version>
+    <Version>0.0.2</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -44,12 +44,18 @@
 
   <ItemGroup>
     <None Include="info.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Custom Cargo packs: Custom Cargo finds every cargo.json under Mods/IronSpan. -->
+    <None Include="Cargo/Packs/**/*" Link="Cargo/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- On a machine with the game installed, a build also installs the mod into Mods\IronSpan. -->
   <Target Name="InstallIntoGame" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And Exists('$(DvInstallDir)\Mods')">
     <MakeDir Directories="$(DvModDir)" />
+    <ItemGroup>
+      <_IronSpanCargoFiles Include="$(OutDir)Cargo/**/*" />
+    </ItemGroup>
     <Copy SourceFiles="$(OutDir)IronSpan.dll;$(OutDir)IronSpan.pdb;$(OutDir)info.json" DestinationFolder="$(DvModDir)" SkipUnchangedFiles="true" ContinueOnError="true" />
+    <Copy SourceFiles="@(_IronSpanCargoFiles)" DestinationFolder="$(DvModDir)/Cargo/%(RecursiveDir)" SkipUnchangedFiles="true" ContinueOnError="true" />
     <Message Importance="high" Text="Installed IronSpan into $(DvModDir)" />
   </Target>
 

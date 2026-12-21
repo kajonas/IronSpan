@@ -1,0 +1,13 @@
+{
+  "Identifier": "IronSpan_MoltenIron",
+  "MassPerUnit": 60000.0,
+  "FullDamagePrice": 45000.0,
+  "EnvironmentDamagePrice": 15000.0,
+  "TranslationDataFull": { "Items": [ { "Value": "Molten Iron" } ] },
+  "TranslationDataShort": { "Items": [ { "Value": "Molten Iron" } ] },
+  "CargoGroups": [],
+  "VanillaTypesToLoad": [ 500 ],
+  "Licenses": [],
+  "Author": "Keith",
+  "Version": "0.0.1"
+}
