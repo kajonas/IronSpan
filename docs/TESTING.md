@@ -16,7 +16,13 @@ Saves live in `%USERPROFILE%\AppData\LocalLow\Altfuture\Derail Valley\`.
 2. Open the panel. Expect: *not in this save (new state)*, loads 1.
 3. Click **Bump test counter** three times (counter 3). Save the game from the pause menu.
 4. Quit to the main menu, load the same save again.
-5. Expect: *found in this save*, loads 2, saves 1, test counter 3.
+5. Open the panel again (Ctrl+F10, Mods, Operation Iron Span). Expect:
+   - *Save key 'ironSpan': found in this save*. This is the main proof: the data was in the save when it loaded.
+   - **loads 2**: second time the mod has loaded this save.
+   - **saves 1** or more: autosaves or a save on quit also count, so 2+ is fine.
+   - **test counter 3**: the three clicks from step 3. This is the key number.
+
+   Pass = "found in this save" and test counter 3. "Not in this save" or counter 0 = fail.
 
 ## B. Mod turned off (vanilla with our key in the save)
 1. In the UMM Mods tab, untick Iron Span (or delete `Mods\IronSpan`) and restart the game.
