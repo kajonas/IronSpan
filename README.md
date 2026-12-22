@@ -8,7 +8,7 @@ Design docs:
 - Technical architecture: https://claude.ai/artifact/SpeesQWptAbxsBDQTKMa3Z
 
 ## Status
-Development. Spike 1 (save key) passed. Current milestone: **Spike 2, custom cargo** (see [docs/TESTING-Spike2.md](docs/TESTING-Spike2.md)).
+Development. Spike 1 (save key) passed. Spike 2 (custom cargo) passed. Current milestone: **Spike 3, TrackPlacer job track** (see [docs/TESTING-Spike3.md](docs/TESTING-Spike3.md)).
 
 ## Rules the code follows
 - A true Unity Mod Manager mod: removable with no impact on vanilla.

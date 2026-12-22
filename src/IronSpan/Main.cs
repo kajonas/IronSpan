@@ -1,6 +1,7 @@
 using System;
 using IronSpan.Cargo;
 using IronSpan.Core;
+using IronSpan.Tracks;
 using IronSpan.Save;
 using UnityEngine;
 using UnityModManagerNet;
@@ -95,6 +96,15 @@ namespace IronSpan
                 _statusLine = DevCargoTools.LoadMoltenIronIntoNearestHopper();
             if (GUILayout.Button("Unload nearest Iron Span cargo", GUILayout.Width(240)))
                 _statusLine = DevCargoTools.UnloadNearestModCargo();
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(8);
+            GUILayout.Label("<b>TrackPlacer spike</b>");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("List TrackPlacer tracks", GUILayout.Width(240)))
+                _statusLine = DevTrackTools.ListTrackPlacerTracks();
+            if (GUILayout.Button("Find jobs on TrackPlacer tracks", GUILayout.Width(260)))
+                _statusLine = DevTrackTools.ListJobsOnTrackPlacerTracks();
             GUILayout.EndHorizontal();
 
             if (SaveGuard.RemovalPrepared)
