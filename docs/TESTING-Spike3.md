@@ -18,7 +18,15 @@ those registrations when it builds a scene. This test checks that it really work
 ## G. Build a test spur (editor)
 Pick a quiet station yard with room beside it. Any station works; somewhere near the Steel Mill
 is a good rehearsal for the story.
-1. Comms radio, TrackPlacer menu: **Switches → Lay switches**. Put a new switch on a yard track.
+
+**Using the editor menu:** on the comms radio, cycle modes until the screen says **3D Editor**
+(the other TrackPlacer mode, **Inspector**, isn't needed here). 3D Editor is the top of the menu:
+press the radio's select button to open it. Inside are **Track building**, **Switches**,
+**Track objects**, **Machines**, **Bridges** and more. Move with the radio's up/down buttons or
+the mouse wheel, click to open an item, and use the back entry to go up a level. Paths below
+like "Switches → Lay switches" mean: open 3D Editor, then Switches, then Lay switches.
+
+1. **Switches → Lay switches**. Put a new switch on a yard track.
 2. **Track building → Lay tracks → Single track → Ballast**: lay a straight spur of about
    150 to 200 m from the switch's diverging end.
 3. **Track objects → Buffer stop** at the far end.
