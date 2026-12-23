@@ -181,6 +181,8 @@ namespace IronSpan.Licenses
                 spec.localizationKeyName = l.TextKey + (isInfo ? "_info" : "_item");
                 HarmonyLib.AccessTools.Field(typeof(InventoryItemSpec), "itemPrefabName")?.SetValue(spec, prefab);
             }
+            // Our prefabs are kept inactive, so each copy starts hidden until switched on.
+            booklet.SetActive(true);
         }
 
         // ---------------- ownership ----------------
