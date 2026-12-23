@@ -1,4 +1,4 @@
-# Chapter 1 test plan (v0.1.0)
+# Chapter 1 test plan (v0.1.1)
 
 Use your test career. Track Placer Play and IronSpanSpike3 can stay on; the editor stays off.
 The Iron Span panel (Ctrl+F10, Operation Iron Span, sliders icon) now has a **Chapter 1: The
@@ -29,7 +29,7 @@ money with DV Utilities if needed (Surveyor costs $50,000).
    at the loading docks of Iron Ore Mine East, Steel Mill, Machine Factory, Goods Factory, and
    a placeholder spot at the Military Base for the viaduct).
 3. Stop within about 100 m of the site and wait. A message says to hold still; after 60 s,
-   "Reading recorded ... 1 of 5". The panel shows the countdown while measuring.
+   "Reading recorded ... 1 of 5". Messages at 40 and 20 seconds left show it is still recording; moving the caboose shows "Reading interrupted".
 
 ## M. Finish the chapter (shortcut)
 1. Press **"Test: record next reading"** until 5 of 5. On the last one, a message says the survey

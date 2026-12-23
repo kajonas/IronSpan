@@ -183,7 +183,13 @@ namespace IronSpan.Story
                     SurveySite here = null;
                     if (car != null && car.GetAbsSpeed() < StillSpeed)
                         here = Sites.FirstOrDefault(s => !st.Readings.Contains(s.Id) && DistanceTo(s, car) <= s.Radius);
-                    if (here == null) { site = null; seconds = 0f; }
+                    if (here == null)
+                    {
+                        if (site != null && seconds >= 2f)
+                            Notify.Show("Reading interrupted: the Survey Caboose moved or left the site. Stop again to restart the 60 seconds.", 6f);
+                        site = null;
+                        seconds = 0f;
+                    }
                     else
                     {
                         if (site != here.Id)
@@ -192,7 +198,11 @@ namespace IronSpan.Story
                             seconds = 0f;
                             Notify.Show($"Survey Caboose at {here.Name}. Hold still for {ReadingSeconds:0} seconds to record a reading.", 6f);
                         }
+                        float before = seconds;
                         seconds += dt;
+                        foreach (float mark in new[] { 20f, 40f })
+                            if (before < mark && seconds >= mark && seconds < ReadingSeconds)
+                                Notify.Show($"Recording reading at {here.Name}: {ReadingSeconds - mark:0} seconds left. Keep the caboose still.", 4f);
                         if (seconds >= ReadingSeconds)
                         {
                             Record(here);
