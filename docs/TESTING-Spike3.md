@@ -8,7 +8,7 @@ Gorge Viaduct and Site K-7 can have real job destinations.
 | Test | Result |
 |---|---|
 | G. Build a test spur | **Passed** (built by Claude by editing the layout file, see below) |
-| I. Jobs can use the new track | **Passed, in principle**: the spur is in the Steel Mill's job pool. No vanilla job has picked it yet (see below). |
+| I. Jobs can use the new track | **Passed** (2026-12-23): vanilla job SM-SL-24 (Shunting Load, SM to HB) ended on SM-Z1O; Keith loaded the cars, parked them on the spur, and the job completed and paid |
 | H. Run it as a scene mod without the editor | **Passed** (2026-12-23): Track Placer Play loaded 1 scene (3 tracks, 1 switch, 1 removed vanilla track, terrain cache included); spur drivable, ground level, SM-Z1O still in the job pool |
 
 ### What we built
@@ -42,6 +42,13 @@ Gorge Viaduct and Site K-7 can have real job destinations.
   short, so it only wins with small trains and some luck.
 - **Why that's good enough:** Iron Span's story jobs won't rely on that luck. The mod will create
   its own jobs aimed directly at its own tracks.
+
+- **Forced test job (v0.0.8):** the dev button **Generate jobs on our track (test)** steers the
+  generator onto our track for 30 seconds. It produced SM-SL-24, a shunting load job whose cars
+  end on SM-Z1O. Keith ran it to completion: the game accepted our spur as the job's destination
+  and paid out. v0.0.9 also adds **Abandon my active jobs (test)**.
+- Tip: a job is abandoned by dropping its **booklet** (the one you get after validating) into a
+  station office bin or dumpster. The loose job sheet doesn't count.
 
 ### Lessons for later track work
 - Claude can write TrackPlacer layouts directly, which is much faster than the radio editor.
