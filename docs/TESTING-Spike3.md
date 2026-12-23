@@ -9,7 +9,7 @@ Gorge Viaduct and Site K-7 can have real job destinations.
 |---|---|
 | G. Build a test spur | **Passed** (built by Claude by editing the layout file, see below) |
 | I. Jobs can use the new track | **Passed, in principle**: the spur is in the Steel Mill's job pool. No vanilla job has picked it yet (see below). |
-| H. Run it as a scene mod without the editor | **Not done yet**: next step |
+| H. Run it as a scene mod without the editor | **Passed** (2026-12-23): Track Placer Play loaded 1 scene (3 tracks, 1 switch, 1 removed vanilla track, terrain cache included); spur drivable, ground level, SM-Z1O still in the job pool |
 
 ### What we built
 - **Where:** the Steel Mill's south-west entry, on the single line between the first two vanilla
@@ -51,7 +51,7 @@ Gorge Viaduct and Site K-7 can have real job destinations.
 
 ## Next steps
 
-1. **Test H: scene mod (Claude builds it, Keith tests).** Claude packages the spur as its own
+1. **Done: test H.** Keith exported the scene from the editor (`Mods\\TrackPlacer\\Exports\\IronSpanSpike3.zip`, installed as `Mods\\IronSpanSpike3`), which also carries the terrain cache. Original plan: Claude packages the spur as its own
    small scene mod (`IronSpanSpike3`: `Info.json`, `layout.json`, `map_manifest.json`) from
    the working file, so the export menu isn't needed. Keith then unticks TrackPlacerEditor in
    Ctrl+F10, restarts, and checks:
