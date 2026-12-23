@@ -105,6 +105,8 @@ namespace IronSpan
                 _statusLine = DevTrackTools.ListTrackPlacerTracks();
             if (GUILayout.Button("Find jobs on TrackPlacer tracks", GUILayout.Width(260)))
                 _statusLine = DevTrackTools.ListJobsOnTrackPlacerTracks();
+            if (GUILayout.Button("Check station job track pools", GUILayout.Width(260)))
+                _statusLine = DevTrackTools.CheckStationTrackPools();
             GUILayout.EndHorizontal();
 
             if (SaveGuard.RemovalPrepared)

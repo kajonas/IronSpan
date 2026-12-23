@@ -112,6 +112,50 @@ namespace IronSpan.Tracks
             return $"{hits} of {jobs} current job(s) use TrackPlacer track. Details in Log.txt.";
         }
 
+        /// <summary>
+        /// Logs, for each station that has a TrackPlacer track linked to it, the station's outbound and inbound
+        /// track lists as the vanilla job generator sees them, with free space. Proves whether our track is
+        /// in the pool the generator picks from at random.
+        /// </summary>
+        public static string CheckStationTrackPools()
+        {
+            RefreshLinkedNames();
+            var yto = YardTracksOrganizer.Instance;
+            var sb = new StringBuilder();
+            int inPool = 0, ownLinked = 0;
+            foreach (var station in StationController.allStations)
+            {
+                var yard = station?.logicStation?.yard;
+                if (yard == null) continue;
+                bool hasOwn = yard.GetAllYardTracks().Any(IsTrackPlacerTrack);
+                var ownByName = RailTrackRegistry.LogicToRailTrack
+                    .Where(p => IsTrackPlacerRail(p.Value) && p.Key.ID != null && p.Key.ID.yardId == station.stationInfo.YardID && !p.Key.ID.IsGeneric())
+                    .Select(p => p.Key).ToList();
+                if (!hasOwn && ownByName.Count == 0) continue;
+                ownLinked += ownByName.Count;
+                var rules = station.proceduralJobsRuleset;
+                sb.AppendLine($"  {station.stationInfo.YardID}: cars per job {rules?.minCarsPerJob}-{rules?.maxCarsPerJob}, jobs now {station.logicStation.availableJobs.Count}/{rules?.jobsCapacity}");
+                void Dump(string label, List<Track> tracks)
+                {
+                    sb.AppendLine($"    {label} ({tracks.Count}):");
+                    foreach (var t in tracks)
+                    {
+                        bool own = IsTrackPlacerTrack(t);
+                        if (own) inPool++;
+                        string free = yto != null && yto.IsTrackManagedByOrganizer(t) ? $"{yto.GetFreeSpaceOnTrack(t):0}" : "not managed";
+                        sb.AppendLine($"      {(own ? "*" : " ")} {t.ID?.FullDisplayID,-10} length {t.length,5:0} m, free {free}");
+                    }
+                }
+                Dump("Outbound (O)", yard.TransferOutTracks);
+                Dump("Inbound (I)", yard.TransferInTracks);
+                foreach (var t in ownByName)
+                    if (!yard.TransferOutTracks.Contains(t) && !yard.TransferInTracks.Contains(t) && !yard.StorageTracks.Contains(t))
+                        sb.AppendLine($"    our track {t.ID.FullDisplayID} is NOT in any of this station's job lists");
+            }
+            Log.Info($"Station job track pools (* = TrackPlacer track): our linked tracks {ownLinked}, in a job pool {inPool}\n{sb}");
+            return $"{inPool} of {ownLinked} linked TrackPlacer track(s) are in a station job pool. Details in Log.txt.";
+        }
+
         private static void Collect(Task task, List<(string, Track)> into)
         {
             if (task == null) return;
