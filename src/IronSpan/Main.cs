@@ -81,7 +81,7 @@ namespace IronSpan
                 var car = IronSpan.Story.Chapter1.FindCaboose();
                 GUILayout.Label($"Readings {IronSpan.Story.Chapter1.ReadingCount} of {IronSpan.Story.Chapter1.Sites.Length}" +
                                 (IronSpan.Story.Chapter1.IsComplete ? " · chapter complete" : "") +
-                                (car == null ? " · Survey Caboose not found" : $" · Survey Caboose {car.ID}"));
+                                (car == null ? " · Survey Caboose not found" : $" · Survey Caboose {car.ID} on {car.logicCar?.CurrentTrack?.ID?.FullDisplayID ?? "no track"}"));
                 foreach (var site in IronSpan.Story.Chapter1.Sites)
                 {
                     bool done = SaveGuard.State.Chapter1.Readings.Contains(site.Id);
