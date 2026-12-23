@@ -115,6 +115,8 @@ namespace IronSpan
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Generate jobs on our track (test)", GUILayout.Width(260)))
                 _statusLine = DevJobForcing.ForceJobsAtStationsWithOwnTrack();
+            if (GUILayout.Button("Abandon my active jobs (test)", GUILayout.Width(260)))
+                _statusLine = DevJobForcing.AbandonMyJobs();
             GUILayout.EndHorizontal();
 
             if (SaveGuard.RemovalPrepared)

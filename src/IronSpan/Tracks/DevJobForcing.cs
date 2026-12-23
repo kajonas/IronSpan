@@ -38,6 +38,17 @@ namespace IronSpan.Tracks
                 : "Generating jobs now. Wait about 30 seconds, then press 'Find jobs on TrackPlacer tracks'.";
         }
 
+        /// <summary>Dev only: abandons every job the player has taken, the same way the station waste bin does.</summary>
+        public static string AbandonMyJobs()
+        {
+            var jm = DV.Utils.SingletonBehaviour<JobsManager>.Instance;
+            if (jm == null) return "No jobs manager (load a career first).";
+            var ids = jm.currentJobs.Select(j => j.ID).ToList();
+            jm.AbandonAllJobs();
+            Log.Info($"Abandoned {ids.Count} job(s): {string.Join(", ", ids)}");
+            return ids.Count == 0 ? "You have no active jobs." : $"Abandoned: {string.Join(", ", ids)}";
+        }
+
         private static void Postfix(ref List<Track> __result)
         {
             if (Time.time > _activeUntil || __result == null) return;
