@@ -4,6 +4,25 @@ Goal: Iron Span must be removable with no impact on vanilla. Its track ships as 
 TrackPlacer scene mod (like `IronSpanSpike3`). This test finds out what a player's save looks
 like after they remove that scene mod, and what **Prepare for removal** must do about track.
 
+## Results (2026-12-23)
+
+| Test | Result |
+|---|---|
+| R1. Remove everything, no cars on mod track | **Passed**: spur and switch gone, original main line back and drivable, all cars kept. Log: "Rail track hashes match". (A taken but unvalidated job was missing, which is normal vanilla behaviour: such jobs aren't saved.) |
+| R2. Car on spur, Track Placer Play kept | **As predicted**: only the car on the spur was lost; all other cars kept. |
+| R3. Car on spur, everything removed | **As predicted (the danger is real)**: log "Exception occurred while trying to load cars. Deleting all cars/jobs so game state is clean!" (IndexOutOfRange in InstantiateCarFromSavegame). The game showed "your ongoing order had to be cancelled" and moved the player to the nearest station. Restored from backup. |
+
+**Rule for Iron Span:** before removal, **no car may stand on Iron Span track**, or the
+player can lose every car and job. Prepare for removal must therefore:
+1. abandon all Iron Span jobs;
+2. find every car on Iron Span track (TrackPlacer track of the Iron Span scene) and either
+   move it to a free vanilla track nearby or, for cars that exist only for Iron Span, delete it;
+3. refuse to finish (and say which cars are left) if any car can't be moved;
+4. save.
+The uninstall note must say: run Prepare for removal, then remove Iron Span, its track scene mod,
+and Track Placer Play if nothing else needs it. Removing only the scene mod while keeping Track
+Placer Play is forgiving (only cars on mod track are lost), but we shouldn't rely on it.
+
 ## What the game code says (read before testing)
 - Vanilla saves every car under a key tied to a fingerprint of all track (`Cars#<hash>`). If the
   fingerprint changed, vanilla would load **no cars at all**. TrackPlacer avoids that: it takes
