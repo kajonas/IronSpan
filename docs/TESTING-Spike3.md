@@ -3,6 +3,82 @@
 Goal: prove that track we add with TrackPlacer can be part of vanilla jobs, so the Kestrel
 Gorge Viaduct and Site K-7 can have real job destinations.
 
+## Status (2026-12-23)
+
+| Test | Result |
+|---|---|
+| G. Build a test spur | **Passed** (built by Claude by editing the layout file, see below) |
+| I. Jobs can use the new track | **Passed, in principle**: the spur is in the Steel Mill's job pool. No vanilla job has picked it yet (see below). |
+| H. Run it as a scene mod without the editor | **Not done yet**: next step |
+
+### What we built
+- **Where:** the Steel Mill's south-west entry, on the single line between the first two vanilla
+  switches, with the spur branching **left** (facing north-east) into the open field.
+- **How:** placing switches by hand in the editor was slow and confusing, so Claude wrote the
+  track straight into TrackPlacer's working file, `Mods\TrackPlacer\placed_tracks.json`, while
+  the game was closed. Keith's own cuts (split twice, middle removed) stayed as the starting point.
+  The original file is backed up as `placed_tracks.before-ironspan-switch.json` in the same folder.
+- **Pieces:**
+  - a left-hand switch (`junc-left`, 24 m) about 10 m past the first vanilla switch;
+  - the two short main-line pieces either side of it, reshaped so the line stays smooth
+    (tightest curve about 250 m), because that stretch bends slightly;
+  - a 124 m spur that curves 30° left (radius 160 m) away from the main line, then runs straight
+    to a buffer stop. The ground under it is levelled by TrackPlacer.
+- **Track ID:** the spur is registered at the Steel Mill as **SM-Z1O** (Outbound).
+- **First try, fixed:** the first version put the switch right before the second vanilla switch,
+  which also branches left, so our spur ran through it. Moving the switch back and curving the
+  spur harder fixed it. Keith drove a DE2 both ways on the main line and up and down the spur
+  with no problems.
+
+### What the tests showed
+- **List TrackPlacer tracks:** 3 TrackPlacer tracks; the spur shows as `SM-Z1O`, 124 m.
+  (TrackPlacer renames a track once it's linked to a station, so v0.0.6 of the button now finds
+  those too.)
+- **Check station job track pools** (new in v0.0.7): the Steel Mill has 5 outbound tracks
+  and SM-Z1O is one of them, so the vanilla job generator can pick it.
+- **Find jobs on TrackPlacer tracks:** 0 of 11 jobs so far. That's expected rather than a fault.
+  For each new job the game picks one outbound track at random and skips any track without
+  enough free length for the whole train. Steel Mill jobs run 3 to 20 cars, and our spur is
+  short, so it only wins with small trains and some luck.
+- **Why that's good enough:** Iron Span's story jobs won't rely on that luck. The mod will create
+  its own jobs aimed directly at its own tracks.
+
+### Lessons for later track work
+- Claude can write TrackPlacer layouts directly, which is much faster than the radio editor.
+  Keith's part is: save and exit the game, let Claude write, start again and check it in game.
+- TrackPlacer switches are 24 m long and have no curve, so they need a fairly straight stretch.
+  Check which way the nearby vanilla switches branch before choosing a spot.
+
+## Next steps
+
+1. **Test H: scene mod (Claude builds it, Keith tests).** Claude packages the spur as its own
+   small scene mod (`IronSpanSpike3`: `Info.json`, `layout.json`, `map_manifest.json`) from
+   the working file, so the export menu isn't needed. Keith then unticks TrackPlacerEditor in
+   Ctrl+F10, restarts, and checks:
+   - TrackPlacerPlay reports the scene loaded;
+   - the switch and spur are there and drivable;
+   - **List TrackPlacer tracks** and **Check station job track pools** still show SM-Z1O.
+
+   Two things to watch: the editor saves a terrain cache when it exports, which a hand-built
+   package won't have, so the ground under the spur may not be levelled. If so, Keith does one
+   normal export from the editor instead. Also check that the vanilla piece TrackPlacer removed
+   ("Road 19") stays removed when only Play is running.
+2. **Removal check for track.** Vanilla saves car positions against a hash of all track
+   (`Cars#<hash>`). With the scene mod removed, the hash changes. Test what happens to a save
+   made with the spur installed and then loaded without it, with a car parked on the spur and
+   with none. The result decides what **Prepare for removal** must do with track (for example,
+   move vanilla cars off mod track first). This is required for the "removable with no impact"
+   rule.
+3. **Close Spike 3** and record it in the architecture doc: track as a separate TrackPlacer
+   scene mod, station-linked Track IDs, Iron Span jobs aimed at its own tracks.
+4. **Chapter 1 vertical slice.** With all three risky parts proven (save key, custom cargo,
+   job track), start the first playable chapter: the Surveyor story job, mod-created jobs,
+   and the license awarded at the end, using the patterns from the spikes.
+
+---
+
+## Original test plan (kept for reference)
+
 Good news from reading TrackPlacer's code: it already supports this. In the editor you can
 register a new track at a station as Storage (S), Inbound (I), Outbound (O) or Loading (L),
 and the vanilla job generator then uses it like any other yard track. Track Placer Play applies
