@@ -19,6 +19,7 @@ namespace IronSpan
         internal static SaveGuard SaveGuard { get; private set; }
 
         private static string _statusLine = "";
+        private static HarmonyLib.Harmony _harmony;
 
         // UMM calls this once at game start.
         public static bool Load(UnityModManager.ModEntry modEntry)
@@ -32,6 +33,8 @@ namespace IronSpan
                 modEntry.OnToggle = OnToggle;
                 modEntry.OnGUI = OnGUI;
                 modEntry.OnUnload = OnUnload;
+                _harmony = new HarmonyLib.Harmony(modEntry.Info.Id);
+                _harmony.CreateClassProcessor(typeof(DevJobForcing)).Patch();
                 Log.Info($"Loaded v{modEntry.Info.Version}");
                 return true;
             }
@@ -53,6 +56,7 @@ namespace IronSpan
         private static bool OnUnload(UnityModManager.ModEntry modEntry)
         {
             SaveGuard.Detach();
+            _harmony?.UnpatchAll(_harmony.Id);
             Runner.DestroyInstance();
             return true;
         }
@@ -107,6 +111,10 @@ namespace IronSpan
                 _statusLine = DevTrackTools.ListJobsOnTrackPlacerTracks();
             if (GUILayout.Button("Check station job track pools", GUILayout.Width(260)))
                 _statusLine = DevTrackTools.CheckStationTrackPools();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Generate jobs on our track (test)", GUILayout.Width(260)))
+                _statusLine = DevJobForcing.ForceJobsAtStationsWithOwnTrack();
             GUILayout.EndHorizontal();
 
             if (SaveGuard.RemovalPrepared)
