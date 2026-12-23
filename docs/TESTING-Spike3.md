@@ -51,7 +51,7 @@ Gorge Viaduct and Site K-7 can have real job destinations.
 
 ## Next steps
 
-1. **Done: test H.** Keith exported the scene from the editor (`Mods\\TrackPlacer\\Exports\\IronSpanSpike3.zip`, installed as `Mods\\IronSpanSpike3`), which also carries the terrain cache. Original plan: Claude packages the spur as its own
+1. **Done: test H.** Keith exported the scene from the editor (`Mods\TrackPlacer\Exports\IronSpanSpike3.zip`, installed as `Mods\IronSpanSpike3`), which also carries the terrain cache. Original plan: Claude packages the spur as its own
    small scene mod (`IronSpanSpike3`: `Info.json`, `layout.json`, `map_manifest.json`) from
    the working file, so the export menu isn't needed. Keith then unticks TrackPlacerEditor in
    Ctrl+F10, restarts, and checks:
