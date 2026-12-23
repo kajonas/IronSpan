@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using DV.Utils;
 using IronSpan.Cargo;
 using IronSpan.Core;
 using IronSpan.Tracks;
@@ -33,8 +35,9 @@ namespace IronSpan
                 modEntry.OnToggle = OnToggle;
                 modEntry.OnGUI = OnGUI;
                 modEntry.OnUnload = OnUnload;
+                IronSpan.Licenses.IronSpanLicenses.Register();
                 _harmony = new HarmonyLib.Harmony(modEntry.Info.Id);
-                _harmony.CreateClassProcessor(typeof(DevJobForcing)).Patch();
+                _harmony.PatchAll(typeof(Main).Assembly);
                 Log.Info($"Loaded v{modEntry.Info.Version}");
                 return true;
             }
@@ -59,6 +62,42 @@ namespace IronSpan
             _harmony?.UnpatchAll(_harmony.Id);
             Runner.DestroyInstance();
             return true;
+        }
+
+        private static void DrawChapter1()
+        {
+            GUILayout.Label("<b>Chapter 1: The Survey</b>");
+            var lic = IronSpan.Licenses.IronSpanLicenses.All
+                .Select(l => $"{l.Id.Substring(IronSpan.Licenses.IronSpanLicenses.IdPrefix.Length)}: " +
+                             (IronSpan.Licenses.IronSpanLicenses.Owns(l) ? "owned" : SingletonBehaviour<LicenseManager>.Instance != null && SingletonBehaviour<LicenseManager>.Instance.IsJobLicenseObtainable(l.Type) ? "for sale" : "locked"));
+            GUILayout.Label("Licenses: " + string.Join(" · ", lic));
+            IronSpan.Licenses.DevSettings.SkipSurveyorGate = GUILayout.Toggle(IronSpan.Licenses.DevSettings.SkipSurveyorGate,
+                " Test: sell Surveyor without owning every vanilla license");
+
+            if (!IronSpan.Story.Chapter1.IsStarted)
+                GUILayout.Label("Not started. Buy the Surveyor license at the Career Manager.");
+            else
+            {
+                var car = IronSpan.Story.Chapter1.FindCaboose();
+                GUILayout.Label($"Readings {IronSpan.Story.Chapter1.ReadingCount} of {IronSpan.Story.Chapter1.Sites.Length}" +
+                                (IronSpan.Story.Chapter1.IsComplete ? " · chapter complete" : "") +
+                                (car == null ? " · Survey Caboose not found" : $" · Survey Caboose {car.ID}"));
+                foreach (var site in IronSpan.Story.Chapter1.Sites)
+                {
+                    bool done = SaveGuard.State.Chapter1.Readings.Contains(site.Id);
+                    float d = IronSpan.Story.Chapter1.DistanceTo(site, car);
+                    GUILayout.Label($"   {(done ? "[x]" : "[ ]")} {site.Name}{(site.Placeholder ? " (placeholder spot)" : "")}" +
+                                    (car != null && !done ? $" · caboose {d / 1000f:0.0} km away" : ""));
+                }
+                if (IronSpan.Story.Chapter1.MeasuringSite != null)
+                    GUILayout.Label($"Measuring at {IronSpan.Story.Chapter1.MeasuringSite}: {IronSpan.Story.Chapter1.MeasuringSeconds:0} of {IronSpan.Story.Chapter1.ReadingSeconds:0} s");
+            }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Respawn Survey Caboose", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter1.RespawnCaboose();
+            if (GUILayout.Button("Test: record next reading", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter1.DevRecordNext();
+            GUILayout.EndHorizontal();
         }
 
         private static void OnGUI(UnityModManager.ModEntry modEntry)
@@ -87,6 +126,9 @@ namespace IronSpan
                 _statusLine = "Iron Span cargo unloaded and Iron Span data removed from this session. Save the game now, then you can uninstall the mod.";
             }
             GUILayout.EndHorizontal();
+
+            GUILayout.Space(8);
+            DrawChapter1();
 
             GUILayout.Space(8);
             GUILayout.Label("<b>Cargo spike</b>");

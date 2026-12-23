@@ -27,5 +27,18 @@ namespace IronSpan.Save
 
         // Vanilla cars carrying Iron Span cargo. Their vanilla save entry is written as empty.
         public List<ModCargoRecord> ModCargo = new List<ModCargoRecord>();
+
+        public Chapter1State Chapter1 = new Chapter1State();
+    }
+
+    /// <summary>Chapter 1, The Survey.</summary>
+    public class Chapter1State
+    {
+        public bool Started;
+        public bool Complete;
+        /// <summary>Car GUID of the vanilla caboose playing the Survey Caboose role.</summary>
+        public string SurveyCabooseGuid;
+        /// <summary>Site ids with a recorded reading.</summary>
+        public List<string> Readings = new List<string>();
     }
 }

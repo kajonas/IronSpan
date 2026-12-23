@@ -1,8 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using DV.Utils;
 using IronSpan.Core;
+using IronSpan.Licenses;
+using IronSpan.Story;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -123,7 +126,18 @@ namespace IronSpan.Save
             {
                 Log.Error("Restoring mod cargo failed.", e);
             }
+            try
+            {
+                IronSpanLicenses.Regrant(State?.Licenses);
+                if (State?.Licenses?.Count > 0) Log.Info($"Re-granted Iron Span licenses: {string.Join(", ", State.Licenses)}");
+            }
+            catch (Exception e)
+            {
+                Log.Error("Re-granting Iron Span licenses failed.", e);
+            }
             CargoRestorePending = false;
+            try { Chapter1.OnSessionStart(); }
+            catch (Exception e) { Log.Error("Starting the story failed.", e); }
             _restoreRoutine = null;
         }
 
@@ -143,12 +157,17 @@ namespace IronSpan.Save
                 stripped = new List<ModCargoRecord>();
             }
 
+            // Iron Span licenses never go into the vanilla license list.
+            try { IronSpanLicenses.StripFromVanillaSave(data); }
+            catch (Exception e) { Log.Error("Stripping Iron Span licenses from the save failed.", e); }
+
             if (RemovalPrepared) return;
             try
             {
                 // Saved before the cars were refilled: keep the records we loaded with.
                 if (CargoRestorePending && State.ModCargo != null) stripped.AddRange(State.ModCargo);
                 State.ModCargo = stripped;
+                if (!CargoRestorePending) State.Licenses = IronSpanLicenses.OwnedIds();
 
                 State.SaveCount++;
                 State.SchemaVersion = IronSpanState.CurrentSchema;
@@ -170,6 +189,7 @@ namespace IronSpan.Save
 
         private void EndSession()
         {
+            Chapter1.OnSessionEnd();
             if (_restoreRoutine != null && Runner.Exists) Runner.Instance.StopCoroutine(_restoreRoutine);
             _restoreRoutine = null;
             CargoRestorePending = false;
@@ -189,7 +209,23 @@ namespace IronSpan.Save
             catch (Exception e) { Log.Error("Unloading mod cargo failed.", e); }
             if (unloaded > 0) Log.Info($"Unloaded Iron Span cargo from {unloaded} car(s).");
 
+            try
+            {
+                if (Chapter1.RemoveCaboose()) Log.Info("Deleted the Survey Caboose.");
+            }
+            catch (Exception e) { Log.Error("Deleting the Survey Caboose failed.", e); }
+
+            try
+            {
+                var revoked = IronSpanLicenses.RevokeAll();
+                double refund = revoked.Sum(id => (double)IronSpanLicenses.ById(id).Price);
+                if (refund > 0) SingletonBehaviour<DV.InventorySystem.Inventory>.Instance?.AddMoney(refund);
+                if (revoked.Count > 0) Log.Info($"Removed Iron Span licenses {string.Join(", ", revoked)} and refunded ${refund:N0}.");
+            }
+            catch (Exception e) { Log.Error("Removing Iron Span licenses failed.", e); }
+
             var data = SaveGameManager.Instance?.data;
+            if (data != null) IronSpanLicenses.StripFromVanillaSave(data);
             bool removed = data != null && data.RemoveData(SaveKey);
             RemovalPrepared = true;
             Log.Info(removed

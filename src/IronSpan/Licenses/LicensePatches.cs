@@ -1,0 +1,173 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using DV.Booklets;
+using DV.Booklets.Rendered;
+using DV.RenderTextureSystem.BookletRender;
+using DV.ServicePenalty.UI;
+using DV.ThingTypes;
+using DV.Utils;
+using HarmonyLib;
+using IronSpan.Core;
+using UnityEngine;
+
+namespace IronSpan.Licenses
+{
+    /// <summary>Adds Iron Span licenses to the end of the Career Manager's license list.</summary>
+    [HarmonyPatch(typeof(CareerManagerLicensesScreen), "Awake")]
+    internal static class LicensesScreenPatch
+    {
+        private static void Prefix(CareerManagerLicensesScreen __instance)
+        {
+            try
+            {
+                var list = (IList)AccessTools.Field(typeof(CareerManagerLicensesScreen), "licensesDisplayOrder").GetValue(__instance);
+                var entryType = AccessTools.Inner(typeof(CareerManagerLicensesScreen), "GeneralOrJobLicense");
+                var jobField = AccessTools.Field(entryType, "jobLicense");
+                foreach (var l in IronSpanLicenses.All)
+                {
+                    bool present = false;
+                    foreach (var e in list) if (jobField.GetValue(e) == (object)l.Type) present = true;
+                    if (present) continue;
+                    var entry = Activator.CreateInstance(entryType);
+                    jobField.SetValue(entry, l.Type);
+                    list.Add(entry);
+                }
+            }
+            catch (Exception e) { Log.Error("Adding Iron Span licenses to the Career Manager failed.", e); }
+        }
+    }
+
+    /// <summary>Gates: Iron Span licenses can only be bought when the story allows it.</summary>
+    [HarmonyPatch(typeof(LicenseManager), nameof(LicenseManager.IsJobLicenseObtainable))]
+    internal static class ObtainablePatch
+    {
+        private static void Postfix(JobLicenseType_v2 license, ref bool __result)
+        {
+            var l = IronSpanLicenses.ByType(license);
+            if (l == null) return;
+            bool gate;
+            try { gate = l.Gate(); } catch { gate = false; }
+            __result = !IronSpanLicenses.Owns(l) && gate;
+        }
+    }
+
+    /// <summary>Keeps Iron Span ids out of the user's cross-career unlock list.</summary>
+    [HarmonyPatch(typeof(UnlockablesManager), nameof(UnlockablesManager.UnlockJobLicense))]
+    internal static class UnlockPatch
+    {
+        private static bool Prefix(string licenseId, ref bool __result)
+        {
+            if (!IronSpanLicenses.IsOurs(licenseId)) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    /// <summary>Names our booklets when the Career Manager prints them.</summary>
+    [HarmonyPatch(typeof(BookletCreator_Licenses))]
+    internal static class BookletPatch
+    {
+        [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicense), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
+        [HarmonyPostfix]
+        private static void License(JobLicenseType_v2 license, GameObject __result)
+        {
+            var l = IronSpanLicenses.ByType(license);
+            if (l != null) IronSpanLicenses.DressBooklet(__result, l, false);
+        }
+
+        [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
+        [HarmonyPostfix]
+        private static void Info(JobLicenseType_v2 license, GameObject __result)
+        {
+            var l = IronSpanLicenses.ByType(license);
+            if (l != null) IronSpanLicenses.DressBooklet(__result, l, true);
+        }
+    }
+
+    /// <summary>Our booklet render prefabs aren't in Resources; hand them over by name.</summary>
+    [HarmonyPatch(typeof(BookletCreator_StaticRenderBooklet), nameof(BookletCreator_StaticRenderBooklet.Render))]
+    internal static class RenderPatch
+    {
+        private static bool Prefix(GameObject existingBooklet, string renderPrefabName, ref RenderedTexturesBase __result)
+        {
+            GameObject prefab = null;
+            foreach (var l in IronSpanLicenses.All)
+            {
+                if (renderPrefabName == l.BookletRenderName) prefab = l.BookletRender;
+                else if (renderPrefabName == l.InfoRenderName) prefab = l.InfoRender;
+            }
+            if (prefab == null) return true;
+
+            var go = UnityEngine.Object.Instantiate(prefab, SingletonBehaviour<DV.RenderTextureSystem.RenderTextureSystem>.Instance.transform.position, Quaternion.identity);
+            go.SetActive(true);
+            var render = go.GetComponent<StaticTextureRenderBase>();
+            var textures = existingBooklet.GetComponent<RenderedTexturesBase>();
+            textures.RegisterTexturesGeneratedEvent(render);
+            render.GenerateStaticPagesTextures();
+            __result = textures;
+            return false;
+        }
+    }
+
+    /// <summary>Restores our booklets from the save (their prefabs aren't in Resources).</summary>
+    [HarmonyPatch(typeof(StartingItemsController), "InstantiateItem")]
+    internal static class StartingItemsPatch
+    {
+        private static readonly Vector3 SafetyPosition = new Vector3(0f, 5000f, 0f);
+        private static readonly Vector3 SafetyOffset = new Vector3(0f, 1.5f, 0f);
+
+        private static bool Prefix(StartingItemsController __instance, StorageItemData itemData, ref GameObject __result)
+        {
+            string name = itemData?.itemPrefabName;
+            if (string.IsNullOrEmpty(name) || !IronSpanLicenses.IsOurs(name)) return true;
+            var l = IronSpanLicenses.ByPrefabName(name, out bool isInfo);
+            if (l == null) return true;
+            try
+            {
+                var count = Traverse.Create(__instance).Field("instantiatedItemCount");
+                int n = count.GetValue<int>();
+                count.SetValue(n + 1);
+                var pos = SafetyPosition + SafetyOffset * n;
+                __result = isInfo
+                    ? BookletCreator_Licenses.CreateLicenseInfo(l.Type, pos, Quaternion.identity)
+                    : BookletCreator_Licenses.CreateLicense(l.Type, pos, Quaternion.identity);
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"Could not restore booklet '{name}': {e.Message}");
+                __result = null;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Makes our license flags known to code that lists or converts JobLicenses values.</summary>
+    [HarmonyPatch(typeof(Enum), nameof(Enum.GetValues))]
+    internal static class EnumValuesPatch
+    {
+        private static void Postfix(Type enumType, ref Array __result)
+        {
+            if (enumType != typeof(JobLicenses) || !IronSpanLicenses.Registered) return;
+            var values = __result.Cast<JobLicenses>().ToList();
+            var add = IronSpanLicenses.All.Select(l => l.Flag).Where(f => !values.Contains(f)).ToList();
+            if (add.Count == 0) return;
+            var result = Array.CreateInstance(typeof(JobLicenses), values.Count + add.Count);
+            for (int i = 0; i < values.Count; i++) result.SetValue(values[i], i);
+            for (int i = 0; i < add.Count; i++) result.SetValue(add[i], values.Count + i);
+            __result = result;
+        }
+    }
+
+    [HarmonyPatch(typeof(JobLicenseType_v2), nameof(JobLicenseType_v2.ToV2List))]
+    internal static class ToV2ListPatch
+    {
+        private static void Postfix(JobLicenses flags, ref List<JobLicenseType_v2> __result)
+        {
+            if (!IronSpanLicenses.Registered) return;
+            foreach (var l in IronSpanLicenses.All)
+                if ((flags & l.Flag) != 0 && !__result.Contains(l.Type)) __result.Add(l.Type);
+        }
+    }
+}
