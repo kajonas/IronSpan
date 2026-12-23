@@ -26,7 +26,18 @@ press the radio's select button to open it. Inside are **Track building**, **Swi
 the mouse wheel, click to open an item, and use the back entry to go up a level. Paths below
 like "Switches → Lay switches" mean: open 3D Editor, then Switches, then Lay switches.
 
-1. **Switches → Lay switches**. Put a new switch on a yard track.
+1. Put a new switch into an existing track. TrackPlacer switches don't cut into track by
+   themselves: they snap to a **free track end**. Placed in the middle of a track, a switch just
+   sits on top of it. So first make a gap:
+   - **Track building → Change tracks → Split track**: aim at the existing track and click. The
+     radio says *Original track (gets converted)*; that's expected. Split it twice, about 40 m apart.
+     Pick a plain lead or siding, not a numbered yard track, so you don't disturb vanilla track IDs.
+   - **Remove**: aim at the short middle piece and click to delete it. You now have two free ends.
+   - **Switches → Lay switches**, pick a type, aim at one free end. The radio shows
+     *Snaps to: Switch start*; the mouse wheel cycles which end of the switch snaps. Click to place.
+   - **Track building → Lay tracks → Single track → Ballast**: join the switch's through end to the
+     other free end (both ends snap), so the original line is whole again.
+   - If a switch lands on top of a track by mistake: **Remove**, aim at the new switch, click.
 2. **Track building → Lay tracks → Single track → Ballast**: lay a straight spur of about
    150 to 200 m from the switch's diverging end.
 3. **Track objects → Buffer stop** at the far end.
