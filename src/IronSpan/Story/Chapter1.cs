@@ -80,6 +80,13 @@ namespace IronSpan.Story
             _licenses = SingletonBehaviour<LicenseManager>.Instance;
             if (_licenses != null) _licenses.JobLicenseAcquired += OnLicenseAcquired;
             _tick = Runner.Instance.StartCoroutine(Tick());
+            // Careers from v0.1.2 and earlier didn't record the caboose's number and track.
+            var found = State != null && State.Started && string.IsNullOrEmpty(State.SurveyCabooseNumber) ? FindCaboose() : null;
+            if (found != null)
+            {
+                State.SurveyCabooseNumber = found.ID;
+                State.SurveyCabooseTrack = found.logicCar?.CurrentTrack?.ID?.FullDisplayID;
+            }
             if (State != null && State.Started && !State.Complete && FindCaboose() == null)
                 Log.Warn("Chapter 1 is running but the Survey Caboose wasn't found. Use 'Respawn Survey Caboose' in the panel.");
             LogSites();
@@ -114,6 +121,16 @@ namespace IronSpan.Story
 
         // ---------------- Survey Caboose ----------------
 
+        /// <summary>Surveyor booklet text once the chapter has started: names the caboose and where it was left.
+        /// Booklets render their text when printed or reloaded, so this is read at that moment.</summary>
+        public static string SurveyorBookletText()
+        {
+            var st = State;
+            if (st == null || !st.Started || string.IsNullOrEmpty(st.SurveyCabooseNumber)) return null;
+            return $"Operation Iron Span. Your Survey Caboose is {st.SurveyCabooseNumber}, delivered to City West, " +
+                   $"track {st.SurveyCabooseTrack}. Take it to the five survey sites and stop for 60 seconds at each.";
+        }
+
         public static TrainCar FindCaboose()
         {
             string guid = State?.SurveyCabooseGuid;
@@ -143,6 +160,8 @@ namespace IronSpan.Story
                 var car = cars?.FirstOrDefault();
                 if (car == null) continue;
                 State.SurveyCabooseGuid = car.CarGUID;
+                State.SurveyCabooseNumber = car.ID;
+                State.SurveyCabooseTrack = track.ID?.FullDisplayID;
                 where = "track " + track.ID?.FullDisplayID;
                 Log.Info($"Survey Caboose spawned: {car.ID} ({car.CarGUID}) on {track.ID?.FullDisplayID}.");
                 return car;

@@ -38,6 +38,9 @@ namespace IronSpan.Save
         public bool Complete;
         /// <summary>Car GUID of the vanilla caboose playing the Survey Caboose role.</summary>
         public string SurveyCabooseGuid;
+        /// <summary>The caboose's car number and the City West track it was delivered to, for the license booklet.</summary>
+        public string SurveyCabooseNumber;
+        public string SurveyCabooseTrack;
         /// <summary>Site ids with a recorded reading.</summary>
         public List<string> Readings = new List<string>();
     }

@@ -36,9 +36,17 @@ namespace IronSpan.Core
             ["ironspan/license_blasting_info"] = "Blasting Certificate Info",
         };
 
+        /// <summary>Supplies the Surveyor description once the chapter has started (set by the story code).</summary>
+        public static System.Func<string> LicenseOwnedHook = () => IronSpan.Story.Chapter1.SurveyorBookletText();
+
         public static bool TryGet(string key, out string text)
         {
             text = null;
+            if (key == "ironspan/license_surveyor_desc" && LicenseOwnedHook != null)
+            {
+                text = LicenseOwnedHook();
+                if (text != null) return true;
+            }
             return key != null && key.StartsWith(KeyPrefix) && English.TryGetValue(key, out text);
         }
 
