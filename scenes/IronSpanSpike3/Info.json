@@ -1,0 +1,10 @@
+{
+  "Id": "TrackPlacerScene_IronSpanSpike3",
+  "DisplayName": "Iron Span Spike 3 (test spur)",
+  "Author": "IronSpan",
+  "Version": "0.0.1",
+  "ManagerVersion": "0.27.3",
+  "Requirements": [
+    "TrackPlacerPlay"
+  ]
+}

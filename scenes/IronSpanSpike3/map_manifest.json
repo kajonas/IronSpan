@@ -1,0 +1,9 @@
+{
+  "format": "TrackPlacerMap",
+  "version": 2,
+  "name": "IronSpanSpike3",
+  "author": "IronSpan",
+  "exportedUtc": "2026-12-23T19:47:12.193017Z",
+  "sourceLayoutVersion": 3,
+  "requires": "TrackPlacerPlay"
+}

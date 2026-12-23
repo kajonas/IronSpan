@@ -1,0 +1,319 @@
+{
+  "version": 3,
+  "tracks": [
+    {
+      "id": "03703c9e121449f687174d9953c5a86f",
+      "created": "2026-12-23T02:50:34.2012444Z",
+      "a": [
+        7559.63965,
+        131.9816,
+        6981.217
+      ],
+      "b": [
+        7552.778,
+        131.9816,
+        6973.93945
+      ],
+      "sagitta": 0.05024,
+      "radius": 248.911,
+      "length": 10.0027,
+      "railType": "Rail_050",
+      "baseType": "Gravel_000",
+      "style": "ballast",
+      "age": 0.0,
+      "overlay": "",
+      "overlayWidth": 0.0,
+      "clearVegetation": false,
+      "yardId": "",
+      "subYard": "",
+      "number": "",
+      "trackType": "",
+      "anchors": [
+        {
+          "p": [
+            7559.63965,
+            131.9816,
+            6981.217
+          ],
+          "h1": [
+            0.2014,
+            0.0,
+            0.2224
+          ],
+          "h2": [
+            -2.2378,
+            0.0,
+            -2.4714
+          ]
+        },
+        {
+          "p": [
+            7552.778,
+            131.9816,
+            6973.93945
+          ],
+          "h1": [
+            2.3353,
+            0.0,
+            2.3795
+          ],
+          "h2": [
+            -0.2101,
+            0.0,
+            -0.2141
+          ]
+        }
+      ],
+      "bump": 0.0,
+      "cantMm": 0.0,
+      "handle": 0.3333,
+      "terrain": false,
+      "terrainWidth": 3.5,
+      "terrainSlope": 10.0,
+      "terrainMaxHeight": 8.0
+    },
+    {
+      "id": "5d7c86e4f240416f809642ab1a31fe9d",
+      "created": "2026-12-23T03:21:48.7372285Z",
+      "a": [
+        7588.3457,
+        131.9816,
+        7013.34375
+      ],
+      "b": [
+        7575.74854,
+        131.9816,
+        6999.00732
+      ],
+      "sagitta": 0.03867,
+      "radius": 1177.271,
+      "length": 19.0849,
+      "railType": "Rail_050",
+      "baseType": "Gravel_000",
+      "style": "ballast",
+      "age": 0.0,
+      "overlay": "",
+      "overlayWidth": 0.0,
+      "clearVegetation": false,
+      "yardId": "",
+      "subYard": "",
+      "number": "",
+      "trackType": "",
+      "anchors": [
+        {
+          "p": [
+            7588.3457,
+            131.9816,
+            7013.34375
+          ],
+          "h1": [
+            0.1986,
+            0.0,
+            0.2248
+          ],
+          "h2": [
+            -4.2117,
+            0.0,
+            -4.7677
+          ]
+        },
+        {
+          "p": [
+            7575.74854,
+            131.9816,
+            6999.00732
+          ],
+          "h1": [
+            4.2699,
+            0.0,
+            4.7157
+          ],
+          "h2": [
+            -0.2014,
+            0.0,
+            -0.2224
+          ]
+        }
+      ],
+      "bump": 0.0,
+      "cantMm": 0.0,
+      "handle": 0.3333,
+      "terrain": false,
+      "terrainWidth": 3.5,
+      "terrainSlope": 10.0,
+      "terrainMaxHeight": 8.0
+    },
+    {
+      "id": "815095335b5f4f1bb20389e6b12c0bc2",
+      "created": "2026-12-23T04:00:00.0000000Z",
+      "a": [
+        7574.38965,
+        131.9816,
+        7000.2373
+      ],
+      "b": [
+        7605.33936,
+        131.9816,
+        7118.14258
+      ],
+      "sagitta": -9.52266,
+      "radius": 199.816,
+      "length": 123.7741,
+      "railType": "Rail_050",
+      "baseType": "Gravel_050",
+      "style": "ballast",
+      "age": 0.0,
+      "overlay": "",
+      "overlayWidth": 0.0,
+      "clearVegetation": false,
+      "yardId": "SM",
+      "subYard": "Z",
+      "number": "01",
+      "trackType": "O",
+      "anchors": [
+        {
+          "p": [
+            7574.38965,
+            131.9816,
+            7000.2373
+          ],
+          "h1": [
+            -0.1703,
+            0.0,
+            -0.247
+          ],
+          "h2": [
+            7.902,
+            0.0,
+            11.4631
+          ]
+        },
+        {
+          "p": [
+            7593.4043,
+            131.9816,
+            7037.427
+          ],
+          "h1": [
+            -4.6658,
+            0.0,
+            -13.1177
+          ],
+          "h2": [
+            4.6658,
+            0.0,
+            13.1177
+          ]
+        },
+        {
+          "p": [
+            7602.14551,
+            131.9816,
+            7078.27051
+          ],
+          "h1": [
+            -1.1117,
+            0.0,
+            -13.8783
+          ],
+          "h2": [
+            1.0647,
+            0.0,
+            13.2908
+          ]
+        },
+        {
+          "p": [
+            7605.33936,
+            131.9816,
+            7118.14258
+          ],
+          "h1": [
+            -1.0647,
+            0.0,
+            -13.2908
+          ],
+          "h2": [
+            0.024,
+            0.0,
+            0.299
+          ]
+        }
+      ],
+      "bump": 0.0,
+      "cantMm": 0.0,
+      "handle": 0.3333,
+      "terrain": true,
+      "terrainWidth": 3.5,
+      "terrainSlope": 10.0,
+      "terrainMaxHeight": 3.0
+    }
+  ],
+  "switches": [
+    {
+      "id": "d88e42eb1f8f4492be6ae0869d548b98",
+      "prefab": "junc-left",
+      "position": [
+        7559.63965,
+        131.9816,
+        6981.217
+      ],
+      "yaw": 42.16,
+      "grade": 0.0,
+      "selectedBranch": 1,
+      "age": -1.0,
+      "covered": false,
+      "switchId": "W-9001",
+      "terrain": false,
+      "terrainWidth": 3.5,
+      "terrainSlope": 10.0,
+      "terrainMaxHeight": 8.0,
+      "leverSkin": 0
+    }
+  ],
+  "buffers": [
+    {
+      "id": "3a2eecbe20f24cd5a4b4d2db9e4d8e0a",
+      "position": [
+        7605.33936,
+        131.9816,
+        7118.14258
+      ],
+      "yaw": 184.58
+    }
+  ],
+  "caps": [
+    {
+      "id": "8b7b2e2a38a14a10863cfa449e88ebda",
+      "position": [
+        7605.33936,
+        131.9816,
+        7118.14258
+      ]
+    }
+  ],
+  "removedVanilla": [
+    {
+      "id": "b5f7ff55f7bf4827a49676d3a3c9e4d8",
+      "name": "[#] Road 19",
+      "mid": [
+        7571.062,
+        131.9599,
+        6993.25635
+      ]
+    }
+  ],
+  "machines": [],
+  "vanillaTrackIds": [],
+  "vanillaTrackEdits": [],
+  "vanillaSwitchEdits": [],
+  "vanillaMachines": [],
+  "disabledObjects": [],
+  "signs": [],
+  "clones": [],
+  "pitstopModules": [],
+  "vegetationMasks": [],
+  "bridges": [],
+  "signalEdits": [],
+  "speedSigns": []
+}
