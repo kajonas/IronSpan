@@ -72,8 +72,8 @@ Gorge Viaduct and Site K-7 can have real job destinations.
 3. **Close Spike 3** and record it in the architecture doc: track as a separate TrackPlacer
    scene mod, station-linked Track IDs, Iron Span jobs aimed at its own tracks.
 4. **Chapter 1 vertical slice.** With all three risky parts proven (save key, custom cargo,
-   job track), start the first playable chapter: the Surveyor story job, mod-created jobs,
-   and the license awarded at the end, using the patterns from the spikes.
+   job track), start the first playable chapter (Survey): its story jobs created by the mod,
+   and the licenses it unlocks at the end, using the patterns from the spikes.
 
 ---
 
