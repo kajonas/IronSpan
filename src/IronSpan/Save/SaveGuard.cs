@@ -233,6 +233,17 @@ namespace IronSpan.Save
                 : $"No '{SaveKey}' key in the in-memory save; nothing to remove. Iron Span will not write again this session.");
         }
 
+        /// <summary>Reads Iron Span data straight from the loaded save, for things drawn before the world finishes loading.</summary>
+        public static IronSpanState Peek()
+        {
+            try
+            {
+                var data = SaveGameManager.Instance?.data;
+                return data == null ? null : Read(data, out _);
+            }
+            catch { return null; }
+        }
+
         private static IronSpanState Read(SaveGameData data, out bool found)
         {
             JObject obj = data.GetJObject(SaveKey);

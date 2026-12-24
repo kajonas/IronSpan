@@ -95,7 +95,8 @@ namespace IronSpan.Licenses
 
         public static LicenseTemplatePaperData PageData()
         {
-            var st = Chapter1.State;
+            // Saved orders are recreated before Iron Span reads its save data: read it directly then.
+            var st = Chapter1.State ?? SaveGuard.Peek()?.Chapter1;
             var sb = new StringBuilder();
             foreach (var site in Chapter1.Sites)
             {
