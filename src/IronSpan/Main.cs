@@ -107,8 +107,6 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter1.DevRecordNext();
             if (GUILayout.Button("Test: set viaduct site here", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.DevSites.SetHere("viaduct");
-            if (GUILayout.Button("Test: log nearby maps", GUILayout.Width(220)))
-                _statusLine = IronSpan.Story.SiteMarkers.LogNearbyMaps();
             GUILayout.EndHorizontal();
         }
 

@@ -247,24 +247,6 @@ namespace IronSpan.Story
             r.material.color = color;
         }
 
-        /// <summary>Test: logs map-like objects near the player, to find the office wall map.</summary>
-        public static string LogNearbyMaps()
-        {
-            var player = PlayerManager.PlayerTransform;
-            if (player == null) return "Load a career first.";
-            int n = 0;
-            foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>())
-            {
-                if (r == null || (r.bounds.center - player.position).sqrMagnitude > 25f * 25f) continue;
-                string mats = string.Join(",", r.sharedMaterials.Where(m => m != null).Select(m => m.name + (m.mainTexture != null ? "[" + m.mainTexture.name + "]" : "")));
-                string path = r.name; var t = r.transform.parent;
-                for (int i = 0; t != null && i < 4; i++, t = t.parent) path = t.name + "/" + path;
-                if ((mats + path).IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                Log.Info($"Map candidate: {path} | {mats} | centre {r.bounds.center - player.position} size {r.bounds.size} | comps {string.Join(",", r.GetComponents<Component>().Select(c => c.GetType().Name))}");
-                n++;
-            }
-            return $"Logged {n} map-like objects near you. Tell Claude.";
-        }
     }
 
     /// <summary>
