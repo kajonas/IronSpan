@@ -156,10 +156,7 @@ namespace IronSpan.Story
             foreach (var track in candidates)
             {
                 if (!RailTrackRegistry.LogicToRailTrack.TryGetValue(track, out var rail) || rail == null) continue;
-                var cars = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrack(
-                    new List<TrainCarLivery> { livery }, new List<bool> { false }, rail,
-                    preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true, playerSpawnedCars: true);
-                var car = cars?.FirstOrDefault();
+                var car = SpawnAtTrackEnd(livery, rail, track.length);
                 if (car == null) continue;
                 State.SurveyCabooseGuid = car.CarGUID;
                 State.SurveyCabooseNumber = car.ID;
@@ -169,6 +166,26 @@ namespace IronSpan.Story
                 return car;
             }
             Log.Warn("No free track at City West for the Survey Caboose.");
+            return null;
+        }
+
+        /// <summary>
+        /// Places the caboose near one end of the track, so it's never boxed in between other cars:
+        /// on an empty track that's simply an end; on an occupied one it lands beyond the last car.
+        /// The game refuses a spot that overlaps a car, so each end is tried in turn.
+        /// </summary>
+        private static TrainCar SpawnAtTrackEnd(TrainCarLivery livery, RailTrack rail, double length)
+        {
+            const double EndMargin = 15.0, CarRoom = 14.0;
+            var spawner = SingletonBehaviour<CarSpawner>.Instance;
+            foreach (double span in new[] { EndMargin, length - EndMargin - CarRoom })
+            {
+                if (span < 0 || span + CarRoom > length) continue;
+                var cars = spawner.SpawnCarTypesOnTrackStrict(new List<TrainCarLivery> { livery }, rail,
+                    preventAutoCoupleOnLastcars: true, applyHandbrakeOnLastCars: true, startSpan: span, playerSpawnedCars: true);
+                var car = cars?.FirstOrDefault();
+                if (car != null) return car;
+            }
             return null;
         }
 
