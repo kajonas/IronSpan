@@ -89,7 +89,9 @@ namespace IronSpan.Story
         private static bool SignSpot(SurveySite site, out Vector3 pos, out Quaternion rot, out Transform parent)
         {
             pos = default; rot = Quaternion.identity; parent = null;
-            if (DevSites.TryGet(site.Id, out var abs))
+            bool fixedSpot = DevSites.TryGet(site.Id, out var abs);
+            if (!fixedSpot && site.AbsPos.HasValue) { abs = site.AbsPos.Value; fixedSpot = true; }
+            if (fixedSpot)
             {
                 pos = abs + CurrentMove();
                 parent = StationController.GetStationByYardID(site.YardId)?.transform;

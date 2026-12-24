@@ -25,6 +25,7 @@ namespace IronSpan.Story
         public bool AtDock;
         public float Radius;
         public bool Placeholder;
+        public Vector3? AbsPos;  // a fixed spot (absolute world position) instead of a station or dock
 
         public WarehouseMachineController Machine() => WarehouseMachineController.allControllers.FirstOrDefault(m =>
             m != null && m.warehouseMachine?.WarehouseTrack?.ID?.yardId == YardId);
@@ -33,6 +34,7 @@ namespace IronSpan.Story
         public Vector3? Position()
         {
             if (DevSites.TryGet(Id, out var abs)) return abs + SiteMarkers.CurrentMove();
+            if (AbsPos.HasValue) return AbsPos.Value + SiteMarkers.CurrentMove();
             var station = StationController.GetStationByYardID(YardId);
             if (station == null) return null;
             if (AtDock)
@@ -57,7 +59,9 @@ namespace IronSpan.Story
 
         public static readonly SurveySite[] Sites =
         {
-            new SurveySite { Id = "viaduct", Name = "Kestrel Gorge Viaduct", Station = "Military Base", Spot = "the broken viaduct nearby", YardId = "MB", AtDock = false, Radius = 250f, Placeholder = true },
+            new SurveySite { Id = "viaduct", Name = "Kestrel Gorge Viaduct", Station = "Military Base", Spot = "the broken viaduct nearby", YardId = "MB", AtDock = false, Radius = 250f,
+                // Picked by Keith in game on 2026-12-23 (near edge of the gorge).
+                AbsPos = new Vector3(12797.70f, 170.76f, 14859.59f) },
             new SurveySite { Id = "ime_dock", Name = "Iron Ore Mine East loading dock", Station = "Iron Ore Mine East", Spot = "loading dock", YardId = "IME", AtDock = true, Radius = 120f },
             new SurveySite { Id = "sm_dock", Name = "Steel Mill rolling-mill dock", Station = "Steel Mill", Spot = "rolling-mill dock", YardId = "SM", AtDock = true, Radius = 120f },
             new SurveySite { Id = "mf_crane", Name = "Machine Factory heavy crane", Station = "Machine Factory", Spot = "heavy crane", YardId = "MF", AtDock = true, Radius = 120f },
@@ -311,6 +315,20 @@ namespace IronSpan.Story
                        (p == null ? "STATION NOT FOUND" : $"world {p.Value} r {s.Radius:0} m");
             });
             Log.Info("Survey sites:\n" + string.Join("\n", lines));
+            // How far the fixed spots are from the nearest track: the caboose has to get within the radius.
+            foreach (var s in Sites.Where(x => x.AbsPos.HasValue || DevSites.TryGet(x.Id, out _)))
+            {
+                try
+                {
+                    var p = s.Position();
+                    if (p == null) continue;
+                    var all = new HashSet<RailTrack>(SingletonBehaviour<RailTrackRegistryBase>.Instance.AllTracks);
+                    var near = RailTrack.GetClosest(p.Value, 0f, all);
+                    float d = near.Item2.HasValue ? Vector3.Distance(p.Value, (Vector3)near.Item2.Value.position + SiteMarkers.CurrentMove()) : -1f;
+                    Log.Info($"  {s.Id}: nearest track {near.Item1?.name} at {d:0} m (reading radius {s.Radius:0} m).");
+                }
+                catch (Exception e) { Log.Warn($"Nearest track for {s.Id}: {e.Message}"); }
+            }
         }
 
         /// <summary>Prepare for removal: deletes the Survey Caboose. Returns true if one was deleted.</summary>
