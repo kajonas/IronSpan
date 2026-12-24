@@ -322,10 +322,12 @@ namespace IronSpan.Story
                 {
                     var p = s.Position();
                     if (p == null) continue;
-                    var all = new HashSet<RailTrack>(SingletonBehaviour<RailTrackRegistryBase>.Instance.AllTracks);
+                    // Skip road splines (named "Road ..."): only rail a train can use counts.
+                    var all = new HashSet<RailTrack>(SingletonBehaviour<RailTrackRegistryBase>.Instance.AllTracks
+                        .Where(t => t != null && !t.name.StartsWith("Road", StringComparison.OrdinalIgnoreCase)));
                     var near = RailTrack.GetClosest(p.Value, 0f, all);
                     float d = near.Item2.HasValue ? Vector3.Distance(p.Value, (Vector3)near.Item2.Value.position + SiteMarkers.CurrentMove()) : -1f;
-                    Log.Info($"  {s.Id}: nearest track {near.Item1?.name} at {d:0} m (reading radius {s.Radius:0} m).");
+                    Log.Info($"  {s.Id}: nearest rail track {near.Item1?.name} at {d:0} m (reading radius {s.Radius:0} m).");
                 }
                 catch (Exception e) { Log.Warn($"Nearest track for {s.Id}: {e.Message}"); }
             }

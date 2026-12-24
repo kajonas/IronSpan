@@ -78,7 +78,10 @@ namespace IronSpan.Licenses
             IronSpanLicenses.DressBooklet(__result, l, false);
             // Buying Surveyor starts Chapter 1 just before this booklet prints: print the order with it.
             if (l == IronSpanLicenses.Surveyor && SurveyOrder.Available && !dontAddToStorage && __result != null)
+            {
                 SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
+                Notify.Show("A Survey Order printed with your Surveyor license. It lists where to take the Survey Caboose. Pick up both pages from the printer.", 10f);
+            }
         }
 
         [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
@@ -89,6 +92,7 @@ namespace IronSpan.Licenses
             if (license == null || license != IronSpanLicenses.Surveyor.Type || dontAddToStorage) return true;
             if (!IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) || !SurveyOrder.Available) return true;
             SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
+            Notify.Show("A Survey Order printed with the license info. Pick up both pages from the printer.", 8f);
             return true;
         }
 
