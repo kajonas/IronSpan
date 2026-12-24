@@ -78,9 +78,15 @@ namespace IronSpan.Licenses
         {
             try
             {
-                foreach (var b in UnityEngine.Object.FindObjectsOfType<RuntimeRenderedStaticTextureBooklet>())
-                    if (b != null && b.gameObject.name == PrefabName)
-                        BookletCreator_StaticRenderBooklet.Render(b.gameObject, RenderName);
+                // Include inactive ones: a booklet in the inventory or hotbar is switched off.
+                int n = 0;
+                foreach (var b in Resources.FindObjectsOfTypeAll<RuntimeRenderedStaticTextureBooklet>())
+                {
+                    if (b == null || b.gameObject == Prefab || !b.gameObject.scene.IsValid() || b.gameObject.name != PrefabName) continue;
+                    BookletCreator_StaticRenderBooklet.Render(b.gameObject, RenderName);
+                    n++;
+                }
+                Log.Info($"Redrew {n} Survey Order(s).");
             }
             catch (Exception e) { Log.Warn($"Redrawing the Survey Order failed: {e.Message}"); }
         }
