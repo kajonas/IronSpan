@@ -18,6 +18,8 @@ namespace IronSpan.Story
     {
         public string Id;
         public string Name;
+        public string Station;   // where to drive, as on the station signs
+        public string Spot;      // what to stop at there
         public string YardId;
         /// <summary>True: the site is the station's loading dock (first warehouse machine). False: station centre.</summary>
         public bool AtDock;
@@ -52,11 +54,11 @@ namespace IronSpan.Story
 
         public static readonly SurveySite[] Sites =
         {
-            new SurveySite { Id = "viaduct", Name = "Kestrel Gorge Viaduct", YardId = "MB", AtDock = false, Radius = 250f, Placeholder = true },
-            new SurveySite { Id = "ime_dock", Name = "Iron Ore Mine East loading dock", YardId = "IME", AtDock = true, Radius = 120f },
-            new SurveySite { Id = "sm_dock", Name = "Steel Mill rolling-mill dock", YardId = "SM", AtDock = true, Radius = 120f },
-            new SurveySite { Id = "mf_crane", Name = "Machine Factory heavy crane", YardId = "MF", AtDock = true, Radius = 120f },
-            new SurveySite { Id = "gf_shed", Name = "Goods Factory coating shed", YardId = "GF", AtDock = true, Radius = 120f },
+            new SurveySite { Id = "viaduct", Name = "Kestrel Gorge Viaduct", Station = "Military Base", Spot = "the broken viaduct nearby", YardId = "MB", AtDock = false, Radius = 250f, Placeholder = true },
+            new SurveySite { Id = "ime_dock", Name = "Iron Ore Mine East loading dock", Station = "Iron Ore Mine East", Spot = "loading dock", YardId = "IME", AtDock = true, Radius = 120f },
+            new SurveySite { Id = "sm_dock", Name = "Steel Mill rolling-mill dock", Station = "Steel Mill", Spot = "rolling-mill dock", YardId = "SM", AtDock = true, Radius = 120f },
+            new SurveySite { Id = "mf_crane", Name = "Machine Factory heavy crane", Station = "Machine Factory", Spot = "heavy crane", YardId = "MF", AtDock = true, Radius = 120f },
+            new SurveySite { Id = "gf_shed", Name = "Goods Factory coating shed", Station = "Goods Factory", Spot = "coating shed", YardId = "GF", AtDock = true, Radius = 120f },
         };
 
         private static SaveGuard Guard => Main.SaveGuard;

@@ -94,7 +94,7 @@ namespace IronSpan.Licenses
             foreach (var site in Chapter1.Sites)
             {
                 bool done = st?.Readings?.Contains(site.Id) == true;
-                sb.AppendLine($"{(done ? "DONE" : "OPEN")}   {site.Name}");
+                sb.AppendLine($"{(done ? "DONE" : "TO DO")}   {site.Station} ({site.YardId}), {site.Spot}");
             }
             var l = IronSpanLicenses.Surveyor;
             return new LicenseTemplatePaperData(
@@ -117,12 +117,12 @@ namespace IronSpan.Licenses
                 if (t == null || dataFields.Contains(t)) continue;
                 string s = (t.text ?? "").ToLowerInvariant();
                 if (!_loggedLabels) Log.Info($"Survey Order label '{t.name}': '{t.text}'");
-                if (s.Contains("congratulation") || s.Contains("sample")) t.text = "DVRA SURVEY ORDER";
+                if (s.Contains("congratulation") || s.Contains("sample")) t.text = "Bring the Survey Caboose to:";
                 else if (s.Contains("cost")) t.text = "Survey Caboose:";
                 else if (s.Contains("insurance")) t.text = "Delivered to:";
                 else if (s.Contains("time bonus") || s.Contains("deadline")) t.text = "Readings:";
                 else if (s.Contains("prerequisite")) t.text = "";
-                else if (s.Contains("note")) t.text = "Stop the caboose for 60 seconds near each site. Lost this? Select Surveyor at any Career Manager and press Print.";
+                else if (s.Contains("note")) t.text = "At each place, stop within 100 m and hold still for 60 seconds. Lost this? Select Surveyor at any Career Manager and press Print.";
             }
             _loggedLabels = true;
             if (paper.description != null)
