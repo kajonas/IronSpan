@@ -2,7 +2,7 @@
   "Id": "IronSpan",
   "DisplayName": "Operation Iron Span",
   "Author": "Keith",
-  "Version": "0.1.9",
+  "Version": "0.1.10",
   "ManagerVersion": "0.27.0",
   "GameVersion": "",
   "Requirements": [ "DVCustomCargo" ],

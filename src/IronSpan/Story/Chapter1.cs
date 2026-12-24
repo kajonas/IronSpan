@@ -89,6 +89,8 @@ namespace IronSpan.Story
                 State.SurveyCabooseNumber = found.ID;
                 State.SurveyCabooseTrack = found.logicCar?.CurrentTrack?.ID?.FullDisplayID;
             }
+            // Orders kept in the save are recreated before our save data loads, so they first draw blank.
+            Licenses.SurveyOrder.RefreshAll();
             if (State != null && State.Started && !State.Complete && FindCaboose() == null)
                 Log.Warn("Chapter 1 is running but the Survey Caboose wasn't found. Use 'Respawn Survey Caboose' in the panel.");
             LogSites();
