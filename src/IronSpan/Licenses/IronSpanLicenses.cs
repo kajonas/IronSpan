@@ -131,6 +131,7 @@ namespace IronSpan.Licenses
                     BuildPrefabs(l, template);
                     Globals.G.Types.jobLicenses.Add(t);
                 }
+                SurveyOrder.Build();
                 Registered = true;
                 Log.Info($"Registered {All.Length} Iron Span licenses: {string.Join(", ", All.Select(l => l.Id))}");
                 return true;
@@ -158,7 +159,7 @@ namespace IronSpan.Licenses
         }
 
         /// <summary>An inactive, persistent copy of a prefab to use as our own prefab.</summary>
-        private static GameObject MockPrefab(GameObject source, string name)
+        internal static GameObject MockPrefab(GameObject source, string name)
         {
             bool wasActive = source.activeSelf;
             source.SetActive(false);
@@ -172,7 +173,7 @@ namespace IronSpan.Licenses
         /// <summary>Names a freshly created license booklet so it's saved, shown and restored as ours.</summary>
         public static void DressBooklet(GameObject booklet, IronSpanLicense l, bool isInfo)
         {
-            if (booklet == null) return;
+            if (booklet == null || booklet.name == SurveyOrder.PrefabName) return;
             string prefab = isInfo ? l.InfoPrefabName : l.BookletPrefabName;
             booklet.name = prefab;
             var spec = booklet.GetComponent<InventoryItemSpec>();

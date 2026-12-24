@@ -60,7 +60,7 @@ namespace IronSpan.Story
         };
 
         private static SaveGuard Guard => Main.SaveGuard;
-        private static Chapter1State State => Guard?.State?.Chapter1;
+        internal static Chapter1State State => Guard?.State?.Chapter1;
 
         public static bool IsComplete => State?.Complete == true;
         public static bool IsStarted => State?.Started == true;
@@ -250,6 +250,7 @@ namespace IronSpan.Story
             var st = State;
             st.Readings.Add(site.Id);
             Log.Info($"Survey reading recorded: {site.Id} ({st.Readings.Count}/{Sites.Length}).");
+            Licenses.SurveyOrder.RefreshAll();
             if (st.Readings.Count < Sites.Length)
             {
                 Notify.Show($"Reading recorded: {site.Name}. {st.Readings.Count} of {Sites.Length} sites surveyed.", 10f);

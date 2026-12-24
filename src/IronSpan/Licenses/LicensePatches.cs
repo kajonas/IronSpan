@@ -71,10 +71,25 @@ namespace IronSpan.Licenses
     {
         [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicense), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
         [HarmonyPostfix]
-        private static void License(JobLicenseType_v2 license, GameObject __result)
+        private static void License(JobLicenseType_v2 license, Vector3 position, Quaternion rotation, Transform parent, bool dontAddToStorage, GameObject __result)
         {
             var l = IronSpanLicenses.ByType(license);
-            if (l != null) IronSpanLicenses.DressBooklet(__result, l, false);
+            if (l == null) return;
+            IronSpanLicenses.DressBooklet(__result, l, false);
+            // Buying Surveyor starts Chapter 1 just before this booklet prints: print the order with it.
+            if (l == IronSpanLicenses.Surveyor && SurveyOrder.Available && !dontAddToStorage && __result != null)
+                SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
+        }
+
+        [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
+        [HarmonyPrefix]
+        private static bool ReprintOrder(JobLicenseType_v2 license, Vector3 position, Quaternion rotation, Transform parent, bool dontAddToStorage, ref GameObject __result)
+        {
+            // "Print" on an owned Surveyor gives a fresh Survey Order instead of the info sample.
+            if (license == null || license != IronSpanLicenses.Surveyor.Type || dontAddToStorage) return true;
+            if (!IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) || !SurveyOrder.Available) return true;
+            __result = SurveyOrder.Spawn(position, rotation, parent, true);
+            return __result == null;
         }
 
         [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
@@ -92,7 +107,7 @@ namespace IronSpan.Licenses
     {
         private static bool Prefix(GameObject existingBooklet, string renderPrefabName, ref RenderedTexturesBase __result)
         {
-            GameObject prefab = null;
+            GameObject prefab = renderPrefabName == SurveyOrder.RenderName ? SurveyOrder.RenderPrefab : null;
             foreach (var l in IronSpanLicenses.All)
             {
                 if (renderPrefabName == l.BookletRenderName) prefab = l.BookletRender;
@@ -122,6 +137,14 @@ namespace IronSpan.Licenses
         {
             string name = itemData?.itemPrefabName;
             if (string.IsNullOrEmpty(name) || !IronSpanLicenses.IsOurs(name)) return true;
+            if (name == SurveyOrder.PrefabName)
+            {
+                var c = Traverse.Create(__instance).Field("instantiatedItemCount");
+                int k = c.GetValue<int>();
+                c.SetValue(k + 1);
+                __result = SurveyOrder.Spawn(SafetyPosition + SafetyOffset * k, Quaternion.identity, null, false);
+                return false;
+            }
             var l = IronSpanLicenses.ByPrefabName(name, out bool isInfo);
             if (l == null) return true;
             try

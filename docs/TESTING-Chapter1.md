@@ -1,4 +1,4 @@
-# Chapter 1 test plan (v0.1.1)
+# Chapter 1 test plan (v0.1.4)
 
 Use your test career. Track Placer Play and IronSpanSpike3 can stay on; the editor stays off.
 The Iron Span panel (Ctrl+F10, Operation Iron Span, sliders icon) now has a **Chapter 1: The
@@ -45,3 +45,12 @@ money with DV Utilities if needed (Surveyor costs $50,000).
 3. Tick Iron Span back on afterwards (the career starts Chapter 1 fresh, which is expected).
 
 Report pass or fail for J to N, and anything that looks odd (wrong text, missing booklet, errors).
+
+## O. DVRA Survey Order (v0.1.4)
+1. At a Career Manager, select **Surveyor** (owned) and press **Print**. Expect a **Survey Order**
+   paper instead of the info sample: caboose number, "Delivered to: City West, track ...",
+   "Readings: n of 5", and the five sites marked DONE or OPEN.
+2. Record a reading (or use the test button). The order you're holding should redraw with the new
+   DONE line. If it doesn't, it will after a reload; tell me which.
+3. Save and reload: the order is still there and correct.
+4. On a fresh career, buying Surveyor prints the order together with the license.
