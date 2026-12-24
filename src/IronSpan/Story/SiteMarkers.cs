@@ -168,25 +168,27 @@ namespace IronSpan.Story
             return _material;
         }
 
+        /// <summary>
+        /// One face of the board's text. TextMeshPro, not TextMesh: the built-in TextMesh shader draws through
+        /// everything, so the back face showed mirrored through the board. The font is borrowed from the game.
+        /// </summary>
         private static void Label(GameObject root, Vector3 localPos, Quaternion localRot)
         {
             var go = new GameObject("Text");
             go.transform.SetParent(root.transform, false);
             go.transform.localPosition = localPos;
             go.transform.localRotation = localRot;
-            var tm = go.AddComponent<TextMesh>();
-            tm.text = "DVRA SURVEY\nSTOP HERE\n60 SECONDS";
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
-            tm.fontSize = 64;
-            tm.characterSize = 0.035f;
-            tm.color = Color.black;
-            var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            if (font != null)
-            {
-                tm.font = font;
-                go.GetComponent<MeshRenderer>().material = font.material;
-            }
+            var tmp = go.AddComponent<TMPro.TextMeshPro>();
+            var font = TMPro.TMP_Settings.defaultFontAsset ?? Resources.FindObjectsOfTypeAll<TMPro.TMP_FontAsset>().FirstOrDefault();
+            if (font != null) tmp.font = font;
+            tmp.text = "DVRA SURVEY\nSTOP HERE\n60 SECONDS";
+            tmp.alignment = TMPro.TextAlignmentOptions.Center;
+            tmp.color = Color.black;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 0.5f;
+            tmp.fontSizeMax = 3f;
+            tmp.fontStyle = TMPro.FontStyles.Bold;
+            tmp.rectTransform.sizeDelta = new Vector2(1.15f, 0.75f);
         }
 
         // ---------- world map pins ----------
