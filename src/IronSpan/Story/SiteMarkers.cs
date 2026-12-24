@@ -225,15 +225,45 @@ namespace IronSpan.Story
             var pin = new GameObject(PinPrefix + site.Id);
             pin.transform.SetParent(ctrl.transform, false);
             pin.transform.localPosition = new Vector3(Mathf.Lerp(-bounds.x, bounds.x, nx), yOff, Mathf.Lerp(-bounds.y, bounds.y, nz));
+            // A magenta dot in a white ring: no vanilla marker uses either colour, so it stands out on the map.
+            PinDisc(pin.transform, d * 1.35f, d * 0.12f, Color.white);
+            PinDisc(pin.transform, d, d * 0.2f, PinColor);
+        }
+
+        private static readonly Color PinColor = new Color(1f, 0f, 0.8f);
+
+        private static void PinDisc(Transform parent, float diameter, float height, Color color)
+        {
             var dot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             var col = dot.GetComponent<Collider>();
             if (col != null) UnityEngine.Object.Destroy(col);
-            dot.transform.SetParent(pin.transform, false);
-            dot.transform.localScale = new Vector3(d, d * 0.25f, d);
-            dot.transform.localPosition = new Vector3(0f, d * 0.25f, 0f);
+            dot.transform.SetParent(parent, false);
+            dot.transform.localScale = new Vector3(diameter, height * 0.5f, diameter);
+            dot.transform.localPosition = new Vector3(0f, height * 0.5f, 0f);
             var r = dot.GetComponent<Renderer>();
-            if (Mat() != null) r.material = Mat();
-            r.material.color = Orange;
+            var shader = Shader.Find("Unlit/Color");
+            if (shader != null) r.material = new Material(shader);
+            else if (Mat() != null) r.material = Mat();
+            r.material.color = color;
+        }
+
+        /// <summary>Test: logs map-like objects near the player, to find the office wall map.</summary>
+        public static string LogNearbyMaps()
+        {
+            var player = PlayerManager.PlayerTransform;
+            if (player == null) return "Load a career first.";
+            int n = 0;
+            foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>())
+            {
+                if (r == null || (r.bounds.center - player.position).sqrMagnitude > 25f * 25f) continue;
+                string mats = string.Join(",", r.sharedMaterials.Where(m => m != null).Select(m => m.name + (m.mainTexture != null ? "[" + m.mainTexture.name + "]" : "")));
+                string path = r.name; var t = r.transform.parent;
+                for (int i = 0; t != null && i < 4; i++, t = t.parent) path = t.name + "/" + path;
+                if ((mats + path).IndexOf("map", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                Log.Info($"Map candidate: {path} | {mats} | centre {r.bounds.center - player.position} size {r.bounds.size} | comps {string.Join(",", r.GetComponents<Component>().Select(c => c.GetType().Name))}");
+                n++;
+            }
+            return $"Logged {n} map-like objects near you. Tell Claude.";
         }
     }
 
