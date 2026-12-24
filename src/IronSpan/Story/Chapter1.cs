@@ -26,15 +26,18 @@ namespace IronSpan.Story
         public float Radius;
         public bool Placeholder;
 
+        public WarehouseMachineController Machine() => WarehouseMachineController.allControllers.FirstOrDefault(m =>
+            m != null && m.warehouseMachine?.WarehouseTrack?.ID?.yardId == YardId);
+
         /// <summary>World position this frame, or null if the station isn't found.</summary>
         public Vector3? Position()
         {
+            if (DevSites.TryGet(Id, out var abs)) return abs + SiteMarkers.CurrentMove();
             var station = StationController.GetStationByYardID(YardId);
             if (station == null) return null;
             if (AtDock)
             {
-                var machine = WarehouseMachineController.allControllers.FirstOrDefault(m =>
-                    m != null && m.warehouseMachine?.WarehouseTrack?.ID?.yardId == YardId);
+                var machine = Machine();
                 if (machine != null) return machine.transform.position;
             }
             return station.transform.position;
@@ -104,6 +107,7 @@ namespace IronSpan.Story
             _tick = null;
             MeasuringSite = null;
             MeasuringSeconds = 0f;
+            SiteMarkers.ClearAll();
         }
 
         private static void OnLicenseAcquired(JobLicenseType_v2 license)
@@ -215,6 +219,8 @@ namespace IronSpan.Story
             while (true)
             {
                 yield return wait;
+                try { SiteMarkers.Update(State); }
+                catch (Exception e) { Log.Warn($"Site markers: {e.Message}"); }
                 float dt = Time.time - last;
                 last = Time.time;
                 try

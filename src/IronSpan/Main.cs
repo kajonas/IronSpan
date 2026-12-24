@@ -105,6 +105,8 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter1.RespawnCaboose();
             if (GUILayout.Button("Test: record next reading", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter1.DevRecordNext();
+            if (GUILayout.Button("Test: set viaduct site here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.SetHere("viaduct");
             GUILayout.EndHorizontal();
         }
 

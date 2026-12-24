@@ -212,6 +212,7 @@ namespace IronSpan.Save
             try
             {
                 if (Chapter1.RemoveCaboose()) Log.Info("Deleted the Survey Caboose.");
+                SiteMarkers.ClearAll();
             }
             catch (Exception e) { Log.Error("Deleting the Survey Caboose failed.", e); }
 

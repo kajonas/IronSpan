@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>IronSpan</AssemblyName>
     <RootNamespace>IronSpan</RootNamespace>
-    <Version>0.1.13</Version>
+    <Version>0.2.0</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -41,6 +41,11 @@
     <Reference Include="DV.Inventory"><HintPath>$(DvManagedDir)\DV.Inventory.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.TextMeshPro"><HintPath>$(DvManagedDir)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(DvManagedDir)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(DvManagedDir)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(DvManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(DvManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.PointSet"><HintPath>$(DvManagedDir)\DV.PointSet.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="net.smkd.vector3d"><HintPath>$(DvManagedDir)\net.smkd.vector3d.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(DvManagedDir)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(DvManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(DvManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
@@ -66,4 +71,7 @@
     <Message Importance="high" Text="Installed IronSpan into $(DvModDir)" />
   </Target>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Icons\*.png" LogicalName="IronSpan.Icons.%(Filename).png" />
+  </ItemGroup>
 </Project>

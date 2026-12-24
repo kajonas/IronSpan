@@ -123,7 +123,7 @@ namespace IronSpan.Licenses
                     t.localizationKeysDescription = new[] { l.TextKey + "_desc" };
                     t.color = l.Color;
                     t.price = l.Price;
-                    t.icon = l.IconFrom.ToV2().icon;
+                    t.icon = LoadIcon(l.Id.Substring(IdPrefix.Length)) ?? l.IconFrom.ToV2().icon;
                     t.insuranceFeeQuotaIncrease = 0f;
                     t.bonusTimeDecreasePercentage = 0f;
                     t.requiredJobLicense = l.ShownRequirement.ToV2();
@@ -141,6 +141,26 @@ namespace IronSpan.Licenses
                 Log.Error("Registering Iron Span licenses failed.", e);
                 return false;
             }
+        }
+
+        /// <summary>Our own license icon, embedded in the DLL (Assets/Icons/&lt;name&gt;.png); null if missing.</summary>
+        private static Sprite LoadIcon(string name)
+        {
+            try
+            {
+                using (var stream = typeof(IronSpanLicenses).Assembly.GetManifestResourceStream($"IronSpan.Icons.{name}.png"))
+                {
+                    if (stream == null) return null;
+                    var bytes = new byte[stream.Length];
+                    stream.Read(bytes, 0, bytes.Length);
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (!ImageConversion.LoadImage(tex, bytes)) return null;
+                    tex.name = "IronSpan_Icon_" + name;
+                    UnityEngine.Object.DontDestroyOnLoad(tex);
+                    return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                }
+            }
+            catch (Exception e) { Log.Warn($"Icon {name} not loaded: {e.Message}"); return null; }
         }
 
         private static void BuildPrefabs(IronSpanLicense l, JobLicenseType_v2 template)

@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DV;
+using HarmonyLib;
+using IronSpan.Core;
+using IronSpan.Save;
+using Newtonsoft.Json;
+using UnityEngine;
+
+namespace IronSpan.Story
+{
+    /// <summary>
+    /// Survey site markers: an orange pin on every world map and a DVRA sign beside the track at each site
+    /// that still needs a reading. Both are built at runtime and never saved; a site's markers go once its
+    /// reading is recorded, and all of them go when the session ends or the mod is prepared for removal.
+    /// </summary>
+    internal static class SiteMarkers
+    {
+        private const string PinPrefix = "IronSpan_Pin_";
+        private static readonly Dictionary<string, GameObject> Signs = new Dictionary<string, GameObject>();
+        private static readonly Color Orange = new Color(1f, 0.45f, 0.05f);
+        private static readonly Dictionary<string, float> RetryAt = new Dictionary<string, float>();
+        private static float _nextPinCheck;
+        private static Material _material;
+
+        // ---------- origin shift (the world moves around the player; absolute = scene - currentMove) ----------
+
+        private static Func<Vector3> _currentMove;
+        public static Vector3 CurrentMove()
+        {
+            if (_currentMove == null)
+            {
+                var prop = AccessTools.Property(AccessTools.TypeByName("DV.OriginShift.OriginShift"), "currentMove");
+                _currentMove = prop != null ? (Func<Vector3>)(() => (Vector3)prop.GetValue(null)) : () => Vector3.zero;
+            }
+            return _currentMove();
+        }
+
+        // ---------- per-tick update ----------
+
+        public static void Update(Chapter1State st)
+        {
+            bool active = st != null && st.Started && !st.Complete;
+            foreach (var site in Chapter1.Sites)
+            {
+                bool want = active && !st.Readings.Contains(site.Id);
+                Signs.TryGetValue(site.Id, out var sign);
+                if (want && sign == null)
+                {
+                    if (RetryAt.TryGetValue(site.Id, out var at) && Time.time < at) continue;
+                    sign = BuildSign(site);
+                    if (sign != null) Signs[site.Id] = sign; else RetryAt[site.Id] = Time.time + 15f;
+                }
+                else if (!want && sign != null) { UnityEngine.Object.Destroy(sign); Signs.Remove(site.Id); }
+            }
+            if (Time.time >= _nextPinCheck)
+            {
+                _nextPinCheck = Time.time + 2f;
+                UpdatePins(active ? Chapter1.Sites.Where(s => !st.Readings.Contains(s.Id)).ToList() : new List<SurveySite>());
+            }
+        }
+
+        /// <summary>Forgets one site's sign and pins so they're rebuilt (after its position changed).</summary>
+        public static void Rebuild(string id)
+        {
+            if (Signs.TryGetValue(id, out var s) && s != null) UnityEngine.Object.Destroy(s);
+            Signs.Remove(id);
+            RetryAt.Remove(id);
+            foreach (var ctrl in Resources.FindObjectsOfTypeAll<MapMarkersController>())
+            {
+                var pin = ctrl != null ? ctrl.transform.Find(PinPrefix + id) : null;
+                if (pin != null) UnityEngine.Object.Destroy(pin.gameObject);
+            }
+            _nextPinCheck = 0f;
+        }
+
+        public static void ClearAll()
+        {
+            foreach (var s in Signs.Values) if (s != null) UnityEngine.Object.Destroy(s);
+            Signs.Clear();
+            try { UpdatePins(new List<SurveySite>()); } catch { }
+        }
+
+        // ---------- signs ----------
+
+        /// <summary>Where the sign stands, its facing, and what to parent it to (something that moves with the world).</summary>
+        private static bool SignSpot(SurveySite site, out Vector3 pos, out Quaternion rot, out Transform parent)
+        {
+            pos = default; rot = Quaternion.identity; parent = null;
+            if (DevSites.TryGet(site.Id, out var abs))
+            {
+                pos = abs + CurrentMove();
+                parent = StationController.GetStationByYardID(site.YardId)?.transform;
+                return true;
+            }
+            var machine = site.AtDock ? site.Machine() : null;
+            if (machine != null)
+            {
+                var track = machine.warehouseMachine?.WarehouseTrack;
+                if (track != null && RailTrackRegistry.LogicToRailTrack.TryGetValue(track, out var rail) && rail != null)
+                {
+                    var hit = RailTrack.GetClosestPoint(rail, machine.transform.position);
+                    if (hit.closestPoint.HasValue)
+                    {
+                        var p = hit.closestPoint.Value;
+                        Vector3 centre = (Vector3)p.position + CurrentMove();
+                        Vector3 fwd = Vector3.ProjectOnPlane(p.forward, Vector3.up).normalized;
+                        Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized;
+                        // Stand on the far side from the warehouse machine, clear of the loading area.
+                        if (Vector3.Dot(machine.transform.position - centre, side) > 0) side = -side;
+                        pos = centre + side * 3.2f;
+                        rot = Quaternion.LookRotation(fwd, Vector3.up);
+                        parent = rail.transform;
+                        return true;
+                    }
+                }
+            }
+            var station = StationController.GetStationByYardID(site.YardId);
+            if (station == null) return false;
+            pos = station.transform.position;
+            parent = station.transform;
+            return true;
+        }
+
+        private static GameObject BuildSign(SurveySite site)
+        {
+            try
+            {
+                if (!SignSpot(site, out var pos, out var rot, out var parent)) return null;
+                var root = new GameObject("IronSpan_SurveySign_" + site.Id);
+                root.transform.SetParent(parent, true);
+                root.transform.position = pos;
+                root.transform.rotation = rot;
+
+                Part(root, PrimitiveType.Cylinder, new Vector3(0f, 1.25f, 0f), new Vector3(0.1f, 1.25f, 0.1f), new Color(0.25f, 0.25f, 0.25f));
+                Part(root, PrimitiveType.Cube, new Vector3(0f, 2.75f, 0f), new Vector3(1.3f, 0.9f, 0.06f), Orange);
+                Label(root, new Vector3(0f, 2.75f, -0.04f), Quaternion.identity);
+                Label(root, new Vector3(0f, 2.75f, 0.04f), Quaternion.Euler(0f, 180f, 0f));
+                Log.Info($"Survey sign placed at {site.Name}.");
+                return root;
+            }
+            catch (Exception e) { Log.Warn($"Survey sign at {site.Name} failed: {e.Message}"); return null; }
+        }
+
+        private static void Part(GameObject root, PrimitiveType type, Vector3 localPos, Vector3 scale, Color color)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            var r = go.GetComponent<Renderer>();
+            if (r != null)
+            {
+                if (Mat() != null) r.material = Mat();
+                r.material.color = color;
+            }
+        }
+
+        private static Material Mat()
+        {
+            if (_material != null) return _material;
+            var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse") ?? Shader.Find("Unlit/Color");
+            if (shader != null) _material = new Material(shader);
+            return _material;
+        }
+
+        private static void Label(GameObject root, Vector3 localPos, Quaternion localRot)
+        {
+            var go = new GameObject("Text");
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = "DVRA SURVEY\nSTOP HERE\n60 SECONDS";
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.fontSize = 64;
+            tm.characterSize = 0.035f;
+            tm.color = Color.black;
+            var font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (font != null)
+            {
+                tm.font = font;
+                go.GetComponent<MeshRenderer>().material = font.material;
+            }
+        }
+
+        // ---------- world map pins ----------
+
+        private static void UpdatePins(List<SurveySite> wanted)
+        {
+            var wantedIds = new HashSet<string>(wanted.Select(s => s.Id));
+            foreach (var ctrl in Resources.FindObjectsOfTypeAll<MapMarkersController>())
+            {
+                if (ctrl == null || !ctrl.gameObject.scene.IsValid()) continue;
+                var t = ctrl.transform;
+                for (int i = t.childCount - 1; i >= 0; i--)
+                {
+                    var c = t.GetChild(i);
+                    if (c.name.StartsWith(PinPrefix) && !wantedIds.Contains(c.name.Substring(PinPrefix.Length)))
+                        UnityEngine.Object.Destroy(c.gameObject);
+                }
+                foreach (var site in wanted)
+                    if (t.Find(PinPrefix + site.Id) == null) AddPin(ctrl, site);
+            }
+        }
+
+        private static void AddPin(MapMarkersController ctrl, SurveySite site)
+        {
+            var scenePos = site.Position();
+            if (scenePos == null) return;
+            Vector3 abs = scenePos.Value - CurrentMove();
+            var bounds = (Vector2)AccessTools.Field(typeof(MapMarkersController), "mapBounds").GetValue(ctrl);
+            float yOff = (float)AccessTools.Field(typeof(MapMarkersController), "dynamicMarkerYOffset").GetValue(ctrl);
+            if (bounds.x <= 0f) return; // not awake yet; try again next check
+            Vector3 size = LevelInfo.WorldSize, offset = LevelInfo.WorldOffset;
+            float nx = Mathf.InverseLerp(0f, size.x, abs.x - offset.x);
+            float nz = Mathf.InverseLerp(0f, size.z, abs.z - offset.z);
+
+            float d = bounds.x * 2f * 0.018f; // about 2% of the map's width
+            var pin = new GameObject(PinPrefix + site.Id);
+            pin.transform.SetParent(ctrl.transform, false);
+            pin.transform.localPosition = new Vector3(Mathf.Lerp(-bounds.x, bounds.x, nx), yOff, Mathf.Lerp(-bounds.y, bounds.y, nz));
+            var dot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var col = dot.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            dot.transform.SetParent(pin.transform, false);
+            dot.transform.localScale = new Vector3(d, d * 0.25f, d);
+            dot.transform.localPosition = new Vector3(0f, d * 0.25f, 0f);
+            var r = dot.GetComponent<Renderer>();
+            if (Mat() != null) r.material = Mat();
+            r.material.color = Orange;
+        }
+    }
+
+    /// <summary>
+    /// Test-only site positions picked in game ("Set viaduct site here"), kept in Mods/IronSpan/dev_sites.json
+    /// as absolute world positions. Claude turns a picked spot into the permanent one.
+    /// </summary>
+    internal static class DevSites
+    {
+        private static Dictionary<string, float[]> _sites;
+        private static string FilePath => Path.Combine(Main.Mod.Path, "dev_sites.json");
+
+        private static Dictionary<string, float[]> Sites
+        {
+            get
+            {
+                if (_sites != null) return _sites;
+                try { _sites = File.Exists(FilePath) ? JsonConvert.DeserializeObject<Dictionary<string, float[]>>(File.ReadAllText(FilePath)) : null; }
+                catch (Exception e) { Log.Warn($"dev_sites.json unreadable: {e.Message}"); }
+                return _sites ?? (_sites = new Dictionary<string, float[]>());
+            }
+        }
+
+        public static bool TryGet(string id, out Vector3 abs)
+        {
+            abs = default;
+            if (!Sites.TryGetValue(id, out var v) || v == null || v.Length < 3) return false;
+            abs = new Vector3(v[0], v[1], v[2]);
+            return true;
+        }
+
+        public static string SetHere(string id)
+        {
+            var player = PlayerManager.PlayerTransform;
+            if (player == null) return "Load a career first.";
+            Vector3 abs = player.position - SiteMarkers.CurrentMove();
+            Sites[id] = new[] { abs.x, abs.y, abs.z };
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(Sites, Formatting.Indented));
+            Log.Info($"Dev site '{id}' set to absolute {abs} (saved in dev_sites.json).");
+            SiteMarkers.Rebuild(id);
+            return $"Viaduct site set here: {abs.x:0.0}, {abs.y:0.0}, {abs.z:0.0}. Tell Claude when you're happy with it.";
+        }
+    }
+}
