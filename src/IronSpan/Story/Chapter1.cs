@@ -150,7 +150,9 @@ namespace IronSpan.Story
             var livery = TrainCarType.CabooseRed.ToV2();
             var candidates = yard.StorageTracks.Concat(yard.TransferInTracks).Concat(yard.TransferOutTracks)
                 .Where(t => yto.IsTrackManagedByOrganizer(t) && yto.GetFreeSpaceOnTrack(t) > 30.0)
-                .OrderByDescending(t => yto.GetFreeSpaceOnTrack(t));
+                // An empty track first, so the caboose is never boxed in between other cars.
+                .OrderByDescending(t => t.OccupiedLength <= 0.01f && (t.GetCarsPartiallyOnTrack()?.Count ?? 0) == 0)
+                .ThenByDescending(t => yto.GetFreeSpaceOnTrack(t));
             foreach (var track in candidates)
             {
                 if (!RailTrackRegistry.LogicToRailTrack.TryGetValue(track, out var rail) || rail == null) continue;
