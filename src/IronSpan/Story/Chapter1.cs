@@ -280,7 +280,7 @@ namespace IronSpan.Story
             st.Complete = true;
             Guard.State.Chapter = Math.Max(Guard.State.Chapter, 2);
             Log.Info("Chapter 1 (The Survey) complete.");
-            Notify.Show("Survey complete. The DVRA now knows what is broken. Heavy Industry and Blasting Certificate can be bought at the Career Manager.", 15f);
+            Notify.Show("Survey complete. The DVRA has its damage report: the collapsed Kestrel Gorge Viaduct, and the docks, crane and shed need to be rebuilt. Heavy Industry and Blasting Certificate are now for sale at the Career Manager.", 15f);
         }
 
         /// <summary>Dev: record the next missing reading without driving there.</summary>
