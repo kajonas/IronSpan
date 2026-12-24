@@ -83,12 +83,46 @@ namespace IronSpan.Licenses
                 foreach (var b in Resources.FindObjectsOfTypeAll<RuntimeRenderedStaticTextureBooklet>())
                 {
                     if (b == null || b.gameObject == Prefab || !b.gameObject.scene.IsValid() || b.gameObject.name != PrefabName) continue;
-                    BookletCreator_StaticRenderBooklet.Render(b.gameObject, RenderName);
+                    Redraw(b.gameObject);
                     n++;
                 }
                 Log.Info($"Redrew {n} Survey Order(s).");
             }
             catch (Exception e) { Log.Warn($"Redrawing the Survey Order failed: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// Draws the page again and swaps the new texture onto the existing page. The game builds a booklet's
+        /// pages only once (it throws away its page template), so a second normal render can't be shown.
+        /// </summary>
+        private static void Redraw(GameObject booklet)
+        {
+            var pageBook = booklet.GetComponent<RenderedTexturesBooklet>()?.pageBook;
+            if (pageBook == null || pageBook.pages.Count == 0)
+            {
+                // Pages not built yet: a normal render will build them with the current data.
+                BookletCreator_StaticRenderBooklet.Render(booklet, RenderName);
+                return;
+            }
+            var go = UnityEngine.Object.Instantiate(RenderPrefab, SingletonBehaviour<DV.RenderTextureSystem.RenderTextureSystem>.Instance.transform.position, Quaternion.identity);
+            go.SetActive(true);
+            var render = go.GetComponent<StaticTextureRenderBase>();
+            Action<Texture[], BookletTextureRender> onDone = null;
+            onDone = (textures, r) =>
+            {
+                r.TexturesGenerated -= onDone;
+                if (pageBook == null || textures == null) return;
+                for (int i = 0; i < pageBook.pages.Count && i < textures.Length; i++)
+                {
+                    var page = pageBook.pages[i];
+                    if (page == null || page.renderer == null) continue;
+                    page.renderer.material.mainTexture = textures[i];
+                    if (page.pageMaterial != null) page.pageMaterial.mainTexture = textures[i];
+                }
+                pageBook.pageTextures = textures;
+            };
+            render.TexturesGenerated += onDone;
+            render.GenerateStaticPagesTextures();
         }
 
         public static bool IsOrderRender(Component c) => c != null && c.transform.root.name.StartsWith(RenderName);
