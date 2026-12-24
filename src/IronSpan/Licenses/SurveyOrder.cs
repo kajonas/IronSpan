@@ -129,7 +129,7 @@ namespace IronSpan.Licenses
                 else if (s.Contains("insurance")) t.text = "Delivered to:";
                 else if (s.Contains("time bonus") || s.Contains("deadline")) t.text = "Readings:";
                 else if (s.Contains("prerequisite")) t.text = "";
-                else if (s.Contains("note")) t.text = "At each place, stop within 100 m and hold still for 60 seconds. Lost this? Select Surveyor at any Career Manager and press Print.";
+                else if (s.Contains("note")) t.text = "At each place, stop within 100 m and hold still for 60 seconds. Lost this? Press Print on Surveyor at any Career Manager.";
             }
             _loggedLabels = true;
             if (paper.description != null)

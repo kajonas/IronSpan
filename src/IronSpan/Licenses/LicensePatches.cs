@@ -85,11 +85,11 @@ namespace IronSpan.Licenses
         [HarmonyPrefix]
         private static bool ReprintOrder(JobLicenseType_v2 license, Vector3 position, Quaternion rotation, Transform parent, bool dontAddToStorage, ref GameObject __result)
         {
-            // "Print" on an owned Surveyor gives a fresh Survey Order instead of the info sample.
+            // "Print" on an owned Surveyor gives a fresh Survey Order as well as the usual info sample.
             if (license == null || license != IronSpanLicenses.Surveyor.Type || dontAddToStorage) return true;
             if (!IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) || !SurveyOrder.Available) return true;
-            __result = SurveyOrder.Spawn(position, rotation, parent, true);
-            return __result == null;
+            SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
+            return true;
         }
 
         [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
