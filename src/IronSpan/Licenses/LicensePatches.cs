@@ -48,7 +48,7 @@ namespace IronSpan.Licenses
             var l = IronSpanLicenses.ByType(license);
             if (l == null) return;
             bool gate;
-            try { gate = l.Gate(); } catch { gate = false; }
+            try { gate = DevSettings.Skips(l) || l.Gate(); } catch { gate = false; }
             __result = !IronSpanLicenses.Owns(l) && gate;
         }
     }

@@ -71,8 +71,16 @@ namespace IronSpan
                 .Select(l => $"{l.Id.Substring(IronSpan.Licenses.IronSpanLicenses.IdPrefix.Length)}: " +
                              (IronSpan.Licenses.IronSpanLicenses.Owns(l) ? "owned" : SingletonBehaviour<LicenseManager>.Instance != null && SingletonBehaviour<LicenseManager>.Instance.IsJobLicenseObtainable(l.Type) ? "for sale" : "locked"));
             GUILayout.Label("Licenses: " + string.Join(" · ", lic));
-            IronSpan.Licenses.DevSettings.SkipSurveyorGate = GUILayout.Toggle(IronSpan.Licenses.DevSettings.SkipSurveyorGate,
-                " Test: sell Surveyor without owning every vanilla license");
+            GUILayout.Label("Test: put a license on sale without its requirements (not saved; resets on restart):");
+            GUILayout.BeginHorizontal();
+            foreach (var l in IronSpan.Licenses.IronSpanLicenses.All)
+            {
+                var skips = IronSpan.Licenses.DevSettings.SkipRequirements;
+                bool on = skips.Contains(l.Id);
+                bool now = GUILayout.Toggle(on, " " + IronSpan.Core.Text.Get(l.TextKey) + "   ");
+                if (now && !on) skips.Add(l.Id); else if (!now && on) skips.Remove(l.Id);
+            }
+            GUILayout.EndHorizontal();
 
             if (!IronSpan.Story.Chapter1.IsStarted)
                 GUILayout.Label("Not started. Buy the Surveyor license at the Career Manager.");

@@ -53,7 +53,7 @@ namespace IronSpan.Licenses
             Color = new Color(0.55f, 0.42f, 0.25f),
             IconFrom = JobLicenses.FreightHaul,
             ShownRequirement = JobLicenses.Military3,
-            Gate = () => DevSettings.SkipSurveyorGate || OwnsAllVanillaLicenses(),
+            Gate = () => OwnsAllVanillaLicenses(),
         };
 
         public static readonly IronSpanLicense HeavyIndustry = new IronSpanLicense
@@ -238,7 +238,8 @@ namespace IronSpan.Licenses
     /// <summary>Development switches (not saved).</summary>
     internal static class DevSettings
     {
-        /// <summary>Lets Surveyor be bought without owning every vanilla license.</summary>
-        public static bool SkipSurveyorGate;
+        /// <summary>Licenses that may be bought without their requirements (story progress, vanilla licenses).</summary>
+        public static readonly HashSet<string> SkipRequirements = new HashSet<string>();
+        public static bool Skips(IronSpanLicense l) => SkipRequirements.Contains(l.Id);
     }
 }

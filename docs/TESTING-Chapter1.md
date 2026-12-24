@@ -5,7 +5,8 @@ The Iron Span panel (Ctrl+F10, Operation Iron Span, sliders icon) now has a **Ch
 Survey** section.
 
 Your test career doesn't own every vanilla license, so for testing tick
-**"Test: sell Surveyor without owning every vanilla license"** in that section. Give yourself
+**Surveyor** under "Test: put a license on sale without its requirements" (v0.1.11: one box per
+Iron Span license; tick Heavy Industry or Blasting Certificate the same way if you lack Hazmat 1/2). Give yourself
 money with DV Utilities if needed (Surveyor costs $50,000).
 
 ## J. Buy Surveyor at the Career Manager
