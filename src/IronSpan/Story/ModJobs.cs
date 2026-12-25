@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DV;
+using DV.Logic.Job;
+using DV.ThingTypes;
+using DV.ThingTypes.TransitionHelpers;
+using DV.Utils;
+using IronSpan.Core;
+using IronSpan.Save;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace IronSpan.Story
+{
+    /// <summary>
+    /// Jobs that Iron Span creates for its story tasks. They are ordinary vanilla haul jobs (same booklets,
+    /// validation and pay) built the way the station job generator builds them, with freshly spawned cars.
+    ///
+    /// Save handling: when the game saves, each of our job chains is taken out of the vanilla job list and
+    /// kept, exactly as vanilla wrote it, in the ironSpan key. On load we hand it back to the game's own
+    /// chain loader. So a save made with Iron Span holds none of our jobs in its vanilla data: removing the
+    /// mod leaves only their (empty) cars, which the game clears away as unused.
+    /// </summary>
+    internal static class ModJobs
+    {
+        private static readonly Dictionary<string, JobChainController> Live = new Dictionary<string, JobChainController>();
+
+        /// <summary>Called with the task id when a job's cars reach their destination and the job is completed.</summary>
+        public static Action<string, List<Car>> Delivered;
+
+        public static IEnumerable<string> LiveTaskIds => Live.Where(kv => IsAlive(kv.Value)).Select(kv => kv.Key);
+
+        private static bool IsAlive(JobChainController c) =>
+            c != null && c.jobChainGO != null && c.currentJobInChain != null &&
+            (c.currentJobInChain.State == JobState.Available || c.currentJobInChain.State == JobState.InProgress);
+
+        public static bool Has(string taskId) => Live.TryGetValue(taskId, out var c) && IsAlive(c);
+
+        public static Job JobFor(string taskId) => Has(taskId) ? Live[taskId].currentJobInChain : null;
+
+        public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);
+
+        // ---------------- creating ----------------
+
+        /// <summary>
+        /// Spawns <paramref name="carCount"/> loaded cars on a free outbound track at <paramref name="src"/> and
+        /// offers a haul job to <paramref name="destTrack"/> (or a free inbound track at <paramref name="dst"/>).
+        /// Returns null on success, otherwise why it couldn't.
+        /// </summary>
+        public static string Create(string taskId, StationController src, StationController dst, Track destTrack,
+            CargoType cargo, int carCount, JobLicenses extraLicenses)
+        {
+            if (Has(taskId)) return null;
+            if (src == null || dst == null) return "station not found";
+            var cargoV2 = cargo.ToV2();
+            var carType = Globals.G.Types.CargoToLoadableCarTypes.TryGetValue(cargoV2, out var types)
+                ? types.FirstOrDefault(t => t.liveries != null && t.liveries.Count > 0) : null;
+            if (carType == null) return $"no car type can carry {cargoV2?.id}";
+            var liveries = Enumerable.Repeat(carType.liveries[0], carCount).ToList();
+
+            var spawner = SingletonBehaviour<CarSpawner>.Instance;
+            var yto = YardTracksOrganizer.Instance;
+            float length = spawner.GetTotalCarLiveriesLength(liveries, includeSeparationBetweenCars: true);
+
+            var yard = src.logicStation.yard;
+            var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length);
+            if (startTrack == null) return $"no free track for {carCount} cars at {src.stationInfo.YardID}";
+            var dstYard = dst.logicStation.yard;
+            destTrack = destTrack
+                ?? PickTrack(yto, dstYard.TransferInTracks, length, onlyEmpty: false)
+                ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false);
+            if (destTrack == null) return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
+
+            var rail = startTrack.RailTrack();
+            var trainCars = spawner.SpawnCarTypesOnTrackRandomOrientation(liveries, rail, preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true);
+            if (trainCars == null || trainCars.Count == 0) return $"cars could not be placed on {startTrack.ID?.FullDisplayID}";
+            var cars = TrainCar.ExtractLogicCars(trainCars);
+
+            var go = new GameObject($"ChainJob[Transport]: {src.stationInfo.YardID} - {dst.stationInfo.YardID} (Iron Span {taskId})");
+            go.transform.SetParent(src.transform);
+            var chain = new JobChainController(go) { carsForJobChain = cars };
+
+            var lm = SingletonBehaviour<LicenseManager>.Instance;
+            var licenses = new HashSet<JobLicenseType_v2>(lm.GetRequiredLicensesForCargoTypes(new[] { cargo }));
+            licenses.UnionWith(lm.GetRequiredLicensesForJobType(JobType.Transport));
+            var forLength = lm.GetRequiredLicenseForNumberOfTransportedCars(carCount);
+            if (forLength != null) licenses.Add(forLength);
+            var flags = JobLicenseType_v2.ListToFlags(licenses) | extraLicenses;
+
+            float distance = JobPaymentCalculator.GetDistanceBetweenStations(src, dst);
+            var pay = new PaymentCalculationData(
+                new Dictionary<TrainCarLivery, int> { [carType.liveries[0]] = carCount },
+                new Dictionary<CargoType, int> { [cargo] = carCount });
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay);
+            float bonusTime = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance);
+
+            var def = go.AddComponent<StaticTransportJobDefinition>();
+            def.PopulateBaseJobDefinition(src.logicStation, bonusTime, wage, new StationsChainData(src.stationInfo.YardID, dst.stationInfo.YardID), flags);
+            def.startingTrack = startTrack;
+            def.destinationTrack = destTrack;
+            def.carsToTransport = cars;
+            def.transportedCargoPerCar = Enumerable.Repeat(cargo, carCount).ToList();
+            def.cargoAmountPerCar = Enumerable.Repeat(1f, carCount).ToList();
+            def.forceCorrectCargoStateOnCars = true;
+
+            try
+            {
+                chain.AddJobDefinitionToChain(def);
+                chain.FinalizeSetupAndGenerateFirstJob();
+            }
+            catch (Exception e)
+            {
+                chain.DestroyChain();
+                spawner.DeleteTrainCars(trainCars, forceInstantDestroy: true);
+                return "the game refused the job: " + e.Message;
+            }
+            Track(taskId, chain);
+            Log.Info($"Created job {chain.currentJobInChain?.ID} for task '{taskId}': {carCount} x {cargoV2.id} " +
+                     $"{startTrack.ID?.FullDisplayID} -> {destTrack.ID?.FullDisplayID}, pay {wage:0}.");
+            return null;
+        }
+
+        private static Track PickTrack(YardTracksOrganizer yto, List<Track> tracks, float length, bool onlyEmpty = true)
+        {
+            if (tracks == null || tracks.Count == 0) return null;
+            var list = onlyEmpty ? yto.FilterOutOccupiedTracks(tracks) : tracks;
+            list = yto.FilterOutTracksWithoutRequiredFreeSpace(list, length);
+            return list.OrderByDescending(t => yto.GetFreeSpaceOnTrack(t)).FirstOrDefault();
+        }
+
+        private static void Track(string taskId, JobChainController chain)
+        {
+            if (Live.TryGetValue(taskId, out var old) && old != null && old != chain) Unhook(old);
+            Live[taskId] = chain;
+            chain.JobChainCompleted += OnCompleted;
+            chain.JobOfChainExpired += OnGone;
+            chain.JobOfChainAbandoned += OnGone;
+        }
+
+        private static void Unhook(JobChainController chain)
+        {
+            chain.JobChainCompleted -= OnCompleted;
+            chain.JobOfChainExpired -= OnGone;
+            chain.JobOfChainAbandoned -= OnGone;
+        }
+
+        private static string TaskOf(JobChainController chain) => Live.FirstOrDefault(kv => kv.Value == chain).Key;
+
+        private static void OnCompleted(JobChainController chain)
+        {
+            string task = TaskOf(chain);
+            Unhook(chain);
+            if (task == null) return;
+            Live.Remove(task);
+            Log.Info($"Job for task '{task}' completed.");
+            try { Delivered?.Invoke(task, chain.carsForJobChain); }
+            catch (Exception e) { Log.Error($"Handling delivery of '{task}' failed.", e); }
+        }
+
+        private static void OnGone(JobChainController chain)
+        {
+            string task = TaskOf(chain);
+            Unhook(chain);
+            if (task == null) return;
+            Live.Remove(task);
+            Log.Info($"Job for task '{task}' expired or was abandoned; a new one is offered next time you visit.");
+        }
+
+        // ---------------- save and load ----------------
+
+        /// <summary>While the game saves: take our job chains out of the vanilla job list and return them.</summary>
+        public static List<ModJobRecord> StripFromVanillaSave(SaveGameData data)
+        {
+            var records = new List<ModJobRecord>();
+            var byJobId = Live.Where(kv => IsAlive(kv.Value)).ToDictionary(kv => kv.Value.currentJobInChain.ID, kv => kv.Key);
+            if (byJobId.Count == 0) return records;
+
+            string key = SaveGameKeys.Jobs;
+            JObject jobs = data.GetJObject(key);
+            if (jobs?["jobChains"] is not JArray chains) { Log.Warn($"No vanilla job list under '{key}'."); return records; }
+            for (int i = chains.Count - 1; i >= 0; i--)
+            {
+                string id = chains[i]?.Value<string>("firstJobId");
+                if (id == null || !byJobId.TryGetValue(id, out var task)) continue;
+                records.Add(new ModJobRecord { TaskId = task, JobId = id, ChainJson = chains[i].ToString(Formatting.None) });
+                chains.RemoveAt(i);
+            }
+            data.SetJObject(key, jobs);
+            return records;
+        }
+
+        /// <summary>After the save's cars, cargo and vanilla jobs are back: recreate our jobs with the game's own loader.</summary>
+        public static void Restore(List<ModJobRecord> records)
+        {
+            if (records == null || records.Count == 0) return;
+            var manager = SingletonBehaviour<JobSaveManager>.Instance;
+            int ok = 0;
+            foreach (var r in records)
+            {
+                try
+                {
+                    var save = JsonConvert.DeserializeObject<JobChainSaveData>(r.ChainJson, JobSaveManager.serializeSettings);
+                    var go = save == null ? null : manager.LoadJobChain(save, new List<JobBooklet>());
+                    if (go == null) { Log.Warn($"Job {r.JobId} for task '{r.TaskId}' could not be restored; a new one will be offered."); continue; }
+                    var chain = StationController.allStations
+                        .SelectMany(s => s.ProceduralJobsController?.GetCurrentJobChains() ?? new List<JobChainController>())
+                        .FirstOrDefault(c => c.jobChainGO == go);
+                    if (chain == null) { Log.Warn($"Restored job {r.JobId} but could not find its chain."); continue; }
+                    Track(r.TaskId, chain);
+                    // Vanilla marked every car without a vanilla job as unused right after loading: take ours back.
+                    var trainCars = chain.carsForJobChain?.Select(c => c.TrainCar()).Where(t => t != null).ToList();
+                    if (trainCars != null) SingletonBehaviour<UnusedTrainCarDeleter>.Instance?.UnmarkFromDeleteList(trainCars);
+                    ok++;
+                }
+                catch (Exception e) { Log.Error($"Restoring job {r.JobId} for task '{r.TaskId}' failed.", e); }
+            }
+            Log.Info($"Restored {ok} of {records.Count} Iron Span job(s).");
+        }
+
+        /// <summary>Session end: forget the chains (the game destroys them with the world).</summary>
+        public static void Clear()
+        {
+            foreach (var c in Live.Values) if (c != null) Unhook(c);
+            Live.Clear();
+        }
+
+        /// <summary>Prepare for removal: abandon or withdraw every Iron Span job and delete its cars.</summary>
+        public static int RemoveAll()
+        {
+            int n = 0;
+            foreach (var task in Live.Keys.ToList()) if (Withdraw(task)) n++;
+            Live.Clear();
+            return n;
+        }
+
+        /// <summary>Abandons (if taken) or withdraws (if on the board) one task's job, and deletes its cars.</summary>
+        public static bool Withdraw(string taskId)
+        {
+            if (!Live.TryGetValue(taskId, out var chain)) return false;
+            Live.Remove(taskId);
+            if (chain == null) return false;
+            var jm = SingletonBehaviour<JobsManager>.Instance;
+            Unhook(chain);
+            var job = chain.currentJobInChain;
+            var cars = chain.carsForJobChain?.Select(c => c.TrainCar()).Where(t => t != null).ToList() ?? new List<TrainCar>();
+            try
+            {
+                if (job != null && job.State == JobState.InProgress) jm.AbandonJob(job);
+                else if (job != null && job.State == JobState.Available)
+                {
+                    foreach (var overview in UnityEngine.Object.FindObjectsOfType<JobOverview>())
+                        if (overview != null && overview.job == job) overview.DestroyJobOverview();
+                    StationController.allStations.FirstOrDefault(s => s.logicStation?.availableJobs?.Contains(job) == true)
+                        ?.logicStation.availableJobs.Remove(job);
+                    job.ExpireJob();
+                }
+            }
+            catch (Exception e) { Log.Warn($"Withdrawing job for '{taskId}': {e.Message}"); }
+            if (cars.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
+            Log.Info($"Withdrew the job for task '{taskId}' and deleted its {cars.Count} car(s).");
+            return true;
+        }
+    }
+}

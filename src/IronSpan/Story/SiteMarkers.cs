@@ -25,6 +25,17 @@ namespace IronSpan.Story
         private static float _nextPinCheck;
         private static Material _material;
 
+        /// <summary>A map pin: a unique id and where it goes (scene position this frame, or null if unknown).</summary>
+        public struct Pin
+        {
+            public string Id;
+            public Func<Vector3?> Position;
+            public Pin(string id, Func<Vector3?> position) { Id = id; Position = position; }
+        }
+
+        /// <summary>Pins from later chapters (set by the chapter); drawn with the survey pins.</summary>
+        public static Func<IEnumerable<Pin>> ExtraPins;
+
         // ---------- origin shift (the world moves around the player; absolute = scene - currentMove) ----------
 
         private static Func<Vector3> _currentMove;
@@ -58,7 +69,11 @@ namespace IronSpan.Story
             if (Time.time >= _nextPinCheck)
             {
                 _nextPinCheck = Time.time + 2f;
-                UpdatePins(active ? Chapter1.Sites.Where(s => !st.Readings.Contains(s.Id)).ToList() : new List<SurveySite>());
+                var pins = (active ? Chapter1.Sites.Where(s => !st.Readings.Contains(s.Id)) : Enumerable.Empty<SurveySite>())
+                    .Select(s => new Pin(s.Id, s.Position)).ToList();
+                try { if (ExtraPins != null) pins.AddRange(ExtraPins()); }
+                catch (Exception e) { Log.Warn($"Chapter pins: {e.Message}"); }
+                UpdatePins(pins);
             }
         }
 
@@ -80,7 +95,7 @@ namespace IronSpan.Story
         {
             foreach (var s in Signs.Values) if (s != null) UnityEngine.Object.Destroy(s);
             Signs.Clear();
-            try { UpdatePins(new List<SurveySite>()); } catch { }
+            try { UpdatePins(new List<Pin>()); } catch { }
         }
 
         // ---------- signs ----------
@@ -195,7 +210,7 @@ namespace IronSpan.Story
 
         // ---------- world map pins ----------
 
-        private static void UpdatePins(List<SurveySite> wanted)
+        private static void UpdatePins(List<Pin> wanted)
         {
             var wantedIds = new HashSet<string>(wanted.Select(s => s.Id));
             foreach (var ctrl in Resources.FindObjectsOfTypeAll<MapMarkersController>())
@@ -208,14 +223,14 @@ namespace IronSpan.Story
                     if (c.name.StartsWith(PinPrefix) && !wantedIds.Contains(c.name.Substring(PinPrefix.Length)))
                         UnityEngine.Object.Destroy(c.gameObject);
                 }
-                foreach (var site in wanted)
-                    if (t.Find(PinPrefix + site.Id) == null) AddPin(ctrl, site);
+                foreach (var pin in wanted)
+                    if (t.Find(PinPrefix + pin.Id) == null) AddPin(ctrl, pin);
             }
         }
 
-        private static void AddPin(MapMarkersController ctrl, SurveySite site)
+        private static void AddPin(MapMarkersController ctrl, Pin site)
         {
-            var scenePos = site.Position();
+            var scenePos = site.Position?.Invoke();
             if (scenePos == null) return;
             Vector3 abs = scenePos.Value - CurrentMove();
             var bounds = (Vector2)AccessTools.Field(typeof(MapMarkersController), "mapBounds").GetValue(ctrl);

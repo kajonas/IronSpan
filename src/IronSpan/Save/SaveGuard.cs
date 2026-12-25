@@ -135,9 +135,13 @@ namespace IronSpan.Save
             {
                 Log.Error("Re-granting Iron Span licenses failed.", e);
             }
+            try { ModJobs.Restore(State?.ModJobs); }
+            catch (Exception e) { Log.Error("Restoring Iron Span jobs failed.", e); }
             CargoRestorePending = false;
             try { Chapter1.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting the story failed.", e); }
+            try { Chapter2.OnSessionStart(); }
+            catch (Exception e) { Log.Error("Starting Chapter 2 failed.", e); }
             _restoreRoutine = null;
         }
 
@@ -157,6 +161,15 @@ namespace IronSpan.Save
                 stripped = new List<ModCargoRecord>();
             }
 
+            // Iron Span jobs never stay in the vanilla job list.
+            List<ModJobRecord> jobs;
+            try { jobs = ModJobs.StripFromVanillaSave(data); }
+            catch (Exception e)
+            {
+                Log.Error("Stripping Iron Span jobs from the save failed.", e);
+                jobs = new List<ModJobRecord>();
+            }
+
             // Iron Span licenses never go into the vanilla license list.
             try { IronSpanLicenses.StripFromVanillaSave(data); }
             catch (Exception e) { Log.Error("Stripping Iron Span licenses from the save failed.", e); }
@@ -167,12 +180,14 @@ namespace IronSpan.Save
                 // Saved before the cars were refilled: keep the records we loaded with.
                 if (CargoRestorePending && State.ModCargo != null) stripped.AddRange(State.ModCargo);
                 State.ModCargo = stripped;
+                // Saved before our jobs were recreated: keep the ones we loaded with.
+                State.ModJobs = CargoRestorePending && State.ModJobs != null ? State.ModJobs : jobs;
                 if (!CargoRestorePending) State.Licenses = IronSpanLicenses.OwnedIds();
 
                 State.SaveCount++;
                 State.SchemaVersion = IronSpanState.CurrentSchema;
                 data.SetJObject(SaveKey, JObject.FromObject(State));
-                Log.Info($"Wrote '{SaveKey}' to save (saves {State.SaveCount}, test counter {State.TestCounter}, mod cargo cars {State.ModCargo.Count}).");
+                Log.Info($"Wrote '{SaveKey}' to save (saves {State.SaveCount}, test counter {State.TestCounter}, mod cargo cars {State.ModCargo.Count}, jobs {State.ModJobs.Count}).");
             }
             catch (Exception e)
             {
@@ -189,7 +204,9 @@ namespace IronSpan.Save
 
         private void EndSession()
         {
+            Chapter2.OnSessionEnd();
             Chapter1.OnSessionEnd();
+            ModJobs.Clear();
             if (_restoreRoutine != null && Runner.Exists) Runner.Instance.StopCoroutine(_restoreRoutine);
             _restoreRoutine = null;
             CargoRestorePending = false;
@@ -204,6 +221,14 @@ namespace IronSpan.Save
 
         public void PrepareForRemoval()
         {
+            try
+            {
+                int jobs = ModJobs.RemoveAll();
+                if (jobs > 0) Log.Info($"Withdrew {jobs} Iron Span job(s) and deleted their cars.");
+                Chapter2.OnSessionEnd(); // removes the rockslide
+            }
+            catch (Exception e) { Log.Error("Withdrawing Iron Span jobs failed.", e); }
+
             int unloaded = 0;
             try { unloaded = ModCargoGuard.UnloadAllModCargo(); }
             catch (Exception e) { Log.Error("Unloading mod cargo failed.", e); }

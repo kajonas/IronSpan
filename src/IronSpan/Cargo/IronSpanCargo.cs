@@ -16,6 +16,7 @@ namespace IronSpan.Cargo
         public const string IdPrefix = "IronSpan_";
 
         public const string MoltenIron = IdPrefix + "MoltenIron";
+        public const string DemolitionCharges = IdPrefix + "DemolitionCharges";
 
         private static bool _visualsPatched;
 

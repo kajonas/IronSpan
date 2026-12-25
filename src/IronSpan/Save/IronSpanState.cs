@@ -29,6 +29,33 @@ namespace IronSpan.Save
         public List<ModCargoRecord> ModCargo = new List<ModCargoRecord>();
 
         public Chapter1State Chapter1 = new Chapter1State();
+        public Chapter2State Chapter2 = new Chapter2State();
+
+        /// <summary>Jobs Iron Span created. They're kept out of the vanilla job list and recreated on load.</summary>
+        public List<ModJobRecord> ModJobs = new List<ModJobRecord>();
+    }
+
+    /// <summary>Chapter 2, Breaking Ground.</summary>
+    public class Chapter2State
+    {
+        public bool Started;
+        public bool Complete;
+        /// <summary>The demolition charges were delivered and the slide blasted.</summary>
+        public bool Blasted;
+        /// <summary>Task ids delivered (charges, machinery).</summary>
+        public List<string> TasksDone = new List<string>();
+        /// <summary>Tonnes delivered to the Steel Mill since the chute was cleared.</summary>
+        public float OreTonnes;
+        public float CoalTonnes;
+    }
+
+    /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>
+    public class ModJobRecord
+    {
+        public string TaskId;
+        public string JobId;
+        /// <summary>Vanilla JobChainSaveData as JSON (vanilla's serializer settings), taken out of the vanilla job list.</summary>
+        public string ChainJson;
     }
 
     /// <summary>Chapter 1, The Survey.</summary>

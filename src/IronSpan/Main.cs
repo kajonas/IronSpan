@@ -110,6 +110,39 @@ namespace IronSpan
             GUILayout.EndHorizontal();
         }
 
+        private static void DrawChapter2()
+        {
+            GUILayout.Label("<b>Chapter 2: Breaking Ground</b>");
+            var st = SaveGuard.State.Chapter2;
+            if (!st.Started)
+                GUILayout.Label("Not started. Finish Chapter 1 and buy Blasting Certificate.");
+            else
+            {
+                GUILayout.Label($"Stage {IronSpan.Story.Chapter2.StageName(st)}" + (st.Complete ? " · chapter complete" : ""));
+                foreach (var t in IronSpan.Story.Chapter2.Tasks)
+                {
+                    bool done = st.TasksDone.Contains(t.Id);
+                    bool open = IronSpan.Story.Chapter2.IsOpen(t, st);
+                    var job = IronSpan.Story.ModJobs.JobFor(t.Id);
+                    string state = done ? "[x]" : open ? "[ ]" : "[later]";
+                    string jobText = job == null ? (open ? " · no job yet (offered when you're at the pickup station)" : "")
+                        : $" · job {job.ID} {(job.State == DV.ThingTypes.JobState.InProgress ? "taken" : "on the board")}";
+                    GUILayout.Label($"   {state} {t.OrderLine()}{jobText}");
+                }
+                GUILayout.Label("   " + IronSpan.Story.Chapter2.StockpileLine(st));
+            }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: offer job here now", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevOfferHere();
+            if (GUILayout.Button("Test: complete next task", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevCompleteNext();
+            if (GUILayout.Button("Test: reset Chapter 2", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevReset();
+            GUILayout.EndHorizontal();
+        }
+
+        private static bool _showSpikes;
+
         private static void OnGUI(UnityModManager.ModEntry modEntry)
         {
             GUILayout.Label("<b>Operation Iron Span</b>  (development build)");
@@ -141,6 +174,21 @@ namespace IronSpan
             DrawChapter1();
 
             GUILayout.Space(8);
+            DrawChapter2();
+
+            GUILayout.Space(8);
+            _showSpikes = GUILayout.Toggle(_showSpikes, " Show spike test tools");
+            if (_showSpikes) DrawSpikes();
+
+            if (SaveGuard.RemovalPrepared)
+                GUILayout.Label("<color=orange>Removal prepared: Iron Span will not write to this save again until it is reloaded.</color>");
+
+            if (!string.IsNullOrEmpty(_statusLine))
+                GUILayout.Label(_statusLine);
+        }
+
+        private static void DrawSpikes()
+        {
             GUILayout.Label("<b>Cargo spike</b>");
             var molten = IronSpanCargo.Find(IronSpanCargo.MoltenIron);
             GUILayout.Label(molten == null
@@ -170,12 +218,6 @@ namespace IronSpan
             if (GUILayout.Button("Abandon my active jobs (test)", GUILayout.Width(260)))
                 _statusLine = DevJobForcing.AbandonMyJobs();
             GUILayout.EndHorizontal();
-
-            if (SaveGuard.RemovalPrepared)
-                GUILayout.Label("<color=orange>Removal prepared: Iron Span will not write to this save again until it is reloaded.</color>");
-
-            if (!string.IsNullOrEmpty(_statusLine))
-                GUILayout.Label(_statusLine);
         }
     }
 }

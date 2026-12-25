@@ -1,0 +1,13 @@
+{
+  "Identifier": "IronSpan_DemolitionCharges",
+  "MassPerUnit": 20000.0,
+  "FullDamagePrice": 60000.0,
+  "EnvironmentDamagePrice": 40000.0,
+  "TranslationDataFull": { "Items": [ { "Value": "Demolition Charges" } ] },
+  "TranslationDataShort": { "Items": [ { "Value": "Charges" } ] },
+  "CargoGroups": [],
+  "VanillaTypesToLoad": [ 400 ],
+  "Licenses": [],
+  "Author": "Keith",
+  "Version": "0.0.1"
+}

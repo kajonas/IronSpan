@@ -76,11 +76,18 @@ namespace IronSpan.Licenses
             var l = IronSpanLicenses.ByType(license);
             if (l == null) return;
             IronSpanLicenses.DressBooklet(__result, l, false);
-            // Buying Surveyor starts Chapter 1 just before this booklet prints: print the order with it.
-            if (l == IronSpanLicenses.Surveyor && SurveyOrder.Available && !dontAddToStorage && __result != null)
+            if (dontAddToStorage || __result == null) return;
+            // Buying the license starts its chapter just before this booklet prints: print the order with it.
+            var pos = position + rotation * new Vector3(0f, 0.01f, 0.05f);
+            if (l == IronSpanLicenses.Surveyor && SurveyOrder.Available)
             {
-                SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
+                SurveyOrder.Spawn(pos, rotation, parent, true);
                 Notify.Show("A Survey Order printed with your Surveyor license. It lists where to take the Survey Caboose. Pick up both pages from the printer.", 10f);
+            }
+            else if (l == IronSpanLicenses.BlastingCertificate && WorkOrder.Available)
+            {
+                WorkOrder.Spawn(pos, rotation, parent, true);
+                Notify.Show("A Work Order printed with your Blasting Certificate. It lists the Chapter 2 jobs and where to pick them up. Pick up both pages from the printer.", 10f);
             }
         }
 
@@ -88,11 +95,19 @@ namespace IronSpan.Licenses
         [HarmonyPrefix]
         private static bool ReprintOrder(JobLicenseType_v2 license, Vector3 position, Quaternion rotation, Transform parent, bool dontAddToStorage, ref GameObject __result)
         {
-            // "Print" on an owned Surveyor gives a fresh Survey Order as well as the usual info sample.
-            if (license == null || license != IronSpanLicenses.Surveyor.Type || dontAddToStorage) return true;
-            if (!IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) || !SurveyOrder.Available) return true;
-            SurveyOrder.Spawn(position + rotation * new Vector3(0f, 0.01f, 0.05f), rotation, parent, true);
-            Notify.Show("A Survey Order printed with the license info. Pick up both pages from the printer.", 8f);
+            // "Print" on an owned license that carries an order gives a fresh order as well as the usual info sample.
+            if (license == null || dontAddToStorage) return true;
+            var pos = position + rotation * new Vector3(0f, 0.01f, 0.05f);
+            if (license == IronSpanLicenses.Surveyor.Type && IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) && SurveyOrder.Available)
+            {
+                SurveyOrder.Spawn(pos, rotation, parent, true);
+                Notify.Show("A Survey Order printed with the license info. Pick up both pages from the printer.", 8f);
+            }
+            else if (license == IronSpanLicenses.HeavyIndustry.Type && IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry) && WorkOrder.Available)
+            {
+                WorkOrder.Spawn(pos, rotation, parent, true);
+                Notify.Show("A Work Order printed with the license info. Pick up both pages from the printer.", 8f);
+            }
             return true;
         }
 
@@ -111,7 +126,7 @@ namespace IronSpan.Licenses
     {
         private static bool Prefix(GameObject existingBooklet, string renderPrefabName, ref RenderedTexturesBase __result)
         {
-            GameObject prefab = renderPrefabName == SurveyOrder.RenderName ? SurveyOrder.RenderPrefab : null;
+            GameObject prefab = OrderPaper.ByRenderName(renderPrefabName)?.RenderPrefab;
             foreach (var l in IronSpanLicenses.All)
             {
                 if (renderPrefabName == l.BookletRenderName) prefab = l.BookletRender;
@@ -141,12 +156,13 @@ namespace IronSpan.Licenses
         {
             string name = itemData?.itemPrefabName;
             if (string.IsNullOrEmpty(name) || !IronSpanLicenses.IsOurs(name)) return true;
-            if (name == SurveyOrder.PrefabName)
+            var order = OrderPaper.ByPrefabName(name);
+            if (order != null)
             {
                 var c = Traverse.Create(__instance).Field("instantiatedItemCount");
                 int k = c.GetValue<int>();
                 c.SetValue(k + 1);
-                __result = SurveyOrder.Spawn(SafetyPosition + SafetyOffset * k, Quaternion.identity, null, false);
+                __result = order.Spawn(SafetyPosition + SafetyOffset * k, Quaternion.identity, null, false);
                 return false;
             }
             var l = IronSpanLicenses.ByPrefabName(name, out bool isInfo);

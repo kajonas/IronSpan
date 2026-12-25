@@ -24,6 +24,7 @@ namespace IronSpan.Core
             ["ironspan/license_surveyor_info"] = "Surveyor License Info",
 
             ["ironspan/survey_order_item"] = "DVRA Survey Order",
+            ["ironspan/work_order_item"] = "DVRA Work Order",
 
             ["ironspan/license_heavy"] = "Heavy Industry",
             ["ironspan/license_heavy_desc"] = "Operation Iron Span. Unit trains of ore and coal for the Steel Mill. " +

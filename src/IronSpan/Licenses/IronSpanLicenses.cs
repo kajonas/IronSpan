@@ -132,6 +132,7 @@ namespace IronSpan.Licenses
                     Globals.G.Types.jobLicenses.Add(t);
                 }
                 SurveyOrder.Build();
+                WorkOrder.Build();
                 Registered = true;
                 Log.Info($"Registered {All.Length} Iron Span licenses: {string.Join(", ", All.Select(l => l.Id))}");
                 return true;
@@ -193,7 +194,7 @@ namespace IronSpan.Licenses
         /// <summary>Names a freshly created license booklet so it's saved, shown and restored as ours.</summary>
         public static void DressBooklet(GameObject booklet, IronSpanLicense l, bool isInfo)
         {
-            if (booklet == null || booklet.name == SurveyOrder.PrefabName) return;
+            if (booklet == null || OrderPaper.ByPrefabName(booklet.name) != null) return;
             string prefab = isInfo ? l.InfoPrefabName : l.BookletPrefabName;
             booklet.name = prefab;
             var spec = booklet.GetComponent<InventoryItemSpec>();
