@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using DV.Booklets;
 using DV.Booklets.Rendered;
@@ -47,14 +48,20 @@ namespace IronSpan.Licenses
         {
             var st = Chapter2.State ?? SaveGuard.Peek()?.Chapter2;
             var sb = new StringBuilder();
-            foreach (var task in Chapter2.Tasks)
+            string[] headings = { "Stage 1: blast the slide", "Stage 2: bring the machinery" };
+            for (int stage = 1; stage <= 2; stage++)
             {
-                bool done = st?.TasksDone?.Contains(task.Id) == true;
-                bool open = st != null && Chapter2.IsOpen(task, st);
-                string mark = done ? "DONE " : open ? "TO DO" : "LATER";
-                sb.AppendLine($"{mark}  {task.OrderLine()}");
+                sb.AppendLine(headings[stage - 1]);
+                foreach (var task in Chapter2.Tasks.Where(t => t.Stage == stage))
+                {
+                    bool done = st?.TasksDone?.Contains(task.Id) == true;
+                    bool open = st != null && Chapter2.IsOpen(task, st);
+                    string mark = done ? "DONE " : open ? "TO DO" : "LATER";
+                    sb.AppendLine($"   {mark}  {task.OrderLine()}");
+                }
             }
-            sb.AppendLine(Chapter2.StockpileLine(st));
+            sb.AppendLine("Stage 3: stockpile at the Steel Mill");
+            foreach (var line in Chapter2.StockpileLines(st)) sb.AppendLine("   " + line);
             var l = IronSpanLicenses.HeavyIndustry;
             return new LicenseTemplatePaperData(
                 "Work Order",

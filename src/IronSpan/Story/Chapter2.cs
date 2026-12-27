@@ -148,6 +148,15 @@ namespace IronSpan.Story
             return $"Stockpile at the Steel Mill: iron ore from {FeederText(CargoType.IronOre)}; coal from {FeederText(CargoType.Coal)}";
         }
 
+        /// <summary>Work Order lines for stage 3: one per cargo, with its feeder stations.</summary>
+        public static IEnumerable<string> StockpileLines(Chapter2State st)
+        {
+            bool open = ChuteCleared(st);
+            string Mark(float have, float target) => !open ? "LATER" : have >= target ? "DONE " : "TO DO";
+            yield return $"{Mark(st?.OreTonnes ?? 0f, OreTarget)}  Iron ore, {OreTarget:N0} t: {FeederText(CargoType.IronOre)} to {StationName(MillYard)} ({MillYard})";
+            yield return $"{Mark(st?.CoalTonnes ?? 0f, CoalTarget)}  Coal, {CoalTarget:N0} t: {FeederText(CargoType.Coal)} to {StationName(MillYard)} ({MillYard})";
+        }
+
         public static string TonnesLine(float have, float target, Chapter2State st) =>
             ChuteCleared(st) ? $"{have:N0} of {target:N0} t" : $"later ({target:N0} t)";
 
