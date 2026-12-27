@@ -145,7 +145,8 @@ namespace IronSpan.Story
         public static string StockpileLine(Chapter2State st)
         {
             if (!ChuteCleared(st)) return "LATER  Stockpile at the Steel Mill: opens when the chute is cleared";
-            return $"Stockpile at the Steel Mill: iron ore from {FeederText(CargoType.IronOre)}; coal from {FeederText(CargoType.Coal)}";
+            string mark = st.OreTonnes >= OreTarget && st.CoalTonnes >= CoalTarget ? "DONE " : "TO DO";
+            return $"{mark}  Stockpile at the Steel Mill: iron ore from {FeederText(CargoType.IronOre)}; coal from {FeederText(CargoType.Coal)}";
         }
 
         /// <summary>Work Order lines for stage 3: one per cargo, with its feeder stations.</summary>
