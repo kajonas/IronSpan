@@ -20,18 +20,19 @@ One game session, no restart needed after the first load. Exiting to the main me
 ## W. Map pin
 1. Open your handheld map. There's one magenta pin, on the Harbor. The survey pins are gone (the survey is complete).
 
-## X. Charges job
+## X. Charges job (PASSED 2026-12-27)
 1. Go to the Harbor office. A job for 2 boxcars of Demolition Charges to IME should be on the board, needing Blasting Certificate.
    If it isn't there after a minute, press "Test: offer job here now" in the panel.
 2. Take the job. The panel shows it as "taken".
 3. Exit to the main menu, then Continue. The job booklet is back in your inventory (the game may hand you a fresh copy), the panel still shows the job as taken, and the two boxcars are still loaded.
 
-## Y. Blast
-1. Either haul the charges to the IME loading dock and turn the job in, or press "Test: complete next task".
-2. Near the IME chute you'll first see a heap of grey boulders beside the loading dock. When the charges are delivered: a 10 second countdown, "3... 2... 1...", a dust cloud, and the boulders are gone.
-3. Message: "The rockslide is blasted. Now bring excavators and mining trucks from the Machine Factory and crane parts from the Harbor..."
-4. The Work Order in your hotbar updates by itself: charges DONE, the three machinery lines TO DO, Stage "2 of 3".
-5. Handheld map: pins on the Machine Factory and the Harbor.
+## Y. Blast (v0.3.6, after a restart)
+1. Before the blast: at IME-A1L, smooth granite boulders cover the green loader panel. Pulling its lever does nothing and shows "The loading dock controls are buried under the rockslide." The IME board offers no loading or unloading jobs.
+2. Haul the charges to IME-A1L and turn the job in, or press "Test: complete next task". Message: "Go to the green loading dock control panel on track IME-A1L to set off the blast" (up to 5 times, 2 minutes apart).
+3. Walk within about 60 m of the panel: "Stand back: blasting in 10 seconds", "3... 2... 1...", then the tank car explosion (fire and smoke), an orange flash, a loud bang that carries, and the boulders are gone.
+4. Message: "The rockslide is blasted. Now bring excavators and mining trucks from the Machine Factory and crane parts from the Harbor..."
+5. The Work Order in your hotbar updates by itself: charges DONE, the three machinery lines TO DO, Stage "2 of 3".
+6. Handheld map: pins on the Machine Factory and the Harbor.
 
 ## Z. Machinery
 1. At the Machine Factory office, two jobs should be on the board: Excavators and Mining trucks to IME. At the Harbor, Crane parts to IME.
