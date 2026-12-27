@@ -575,13 +575,19 @@ namespace IronSpan.Story
     {
         public const int MinCars = 20;
         public const float Bonus = 0.25f;
+        private static readonly HashSet<string> Logged = new HashSet<string>();
 
         private static void Postfix(Job __instance, ref float __result)
         {
             try
             {
                 if (__result <= 0f || !IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return;
-                if (JobCargo.LargestBlock(__instance) >= MinCars) __result *= 1f + Bonus;
+                int block = JobCargo.LargestBlock(__instance);
+                if (block < MinCars) return;
+                float before = __result;
+                __result *= 1f + Bonus;
+                if (Logged.Add(__instance.ID))
+                    Log.Info($"Unit Train: job {__instance.ID} has {block} cars of one cargo; base pay {before:N0} -> {__result:N0} (+{Bonus:P0}).");
             }
             catch { }
         }
