@@ -95,18 +95,19 @@ namespace IronSpan.Licenses
         [HarmonyPrefix]
         private static bool ReprintOrder(JobLicenseType_v2 license, Vector3 position, Quaternion rotation, Transform parent, bool dontAddToStorage, ref GameObject __result)
         {
-            // "Print" on an owned license that carries an order gives a fresh order as well as the usual info sample.
+            // "Print" on an owned license that carries an order prints just the order (Keith's call): the
+            // license itself printed once, when it was bought.
             if (license == null || dontAddToStorage) return true;
             var pos = position + rotation * new Vector3(0f, 0.01f, 0.05f);
             if (license == IronSpanLicenses.Surveyor.Type && IronSpanLicenses.Owns(IronSpanLicenses.Surveyor) && SurveyOrder.Available)
             {
-                SurveyOrder.Spawn(pos, rotation, parent, true);
-                Notify.Show("A Survey Order printed with the license info. Pick up both pages from the printer.", 8f);
+                __result = SurveyOrder.Spawn(pos, rotation, parent, true);
+                return __result == null;
             }
-            else if (license == IronSpanLicenses.HeavyIndustry.Type && IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry) && WorkOrder.Available)
+            if (license == IronSpanLicenses.HeavyIndustry.Type && IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry) && WorkOrder.Available)
             {
-                WorkOrder.Spawn(pos, rotation, parent, true);
-                Notify.Show("A Work Order printed with the license info. Pick up both pages from the printer.", 8f);
+                __result = WorkOrder.Spawn(pos, rotation, parent, true);
+                return __result == null;
             }
             return true;
         }
