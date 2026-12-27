@@ -1,4 +1,4 @@
-# Chapter 2, round 1 tests (v0.3.0)
+# Chapter 2, round 1 tests (v0.3.1)
 
 One game session, no restart needed after the first load. Exiting to the main menu and pressing Continue counts as a reload, not a restart.
 
@@ -9,7 +9,7 @@ One game session, no restart needed after the first load. Exiting to the main me
 
 ## V. Work Order
 1. At any Career Manager, open Licenses, pick Heavy Industry and press Print.
-2. Two pages print, with the message "A Work Order printed with the license info. Pick up both pages from the printer."
+2. Only the Work Order prints: no License Info sheet and no message.
 3. The Work Order shows:
    - TO DO  Demolition charges: Harbor (HB) to Iron Ore Mine East (IME)
    - LATER  for Excavators and Mining trucks (from the Machine Factory) and Crane parts (from the Harbor)
