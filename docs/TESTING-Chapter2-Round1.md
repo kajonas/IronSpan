@@ -26,7 +26,7 @@ One game session, no restart needed after the first load. Exiting to the main me
 2. Take the job. The panel shows it as "taken".
 3. Exit to the main menu, then Continue. The job booklet is back in your inventory (the game may hand you a fresh copy), the panel still shows the job as taken, and the two boxcars are still loaded.
 
-## Y. Blast (v0.3.6, after a restart)
+## Y. Blast (PASSED 2026-12-27 on v0.3.7; tank car sound in v0.3.8 still to hear)
 1. Before the blast: at IME-A1L, smooth granite boulders cover the green loader panel. Pulling its lever does nothing and shows "The loading dock controls are buried under the rockslide." The IME board offers no loading or unloading jobs.
 2. Haul the charges to IME-A1L and turn the job in, or press "Test: complete next task". Message: "Go to the green loading dock control panel on track IME-A1L to set off the blast" (up to 5 times, 2 minutes apart).
 3. Walk within about 60 m of the panel: "Stand back: blasting in 10 seconds", "3... 2... 1...", then the tank car explosion (fire and smoke), an orange flash, a loud bang that carries, and the boulders are gone.
@@ -34,7 +34,7 @@ One game session, no restart needed after the first load. Exiting to the main me
 5. The Work Order in your hotbar updates by itself: charges DONE, the three machinery lines TO DO, Stage "2 of 3".
 6. Handheld map: pins on the Machine Factory and the Harbor.
 
-## Z. Machinery
+## Z. Machinery (PASSED 2026-12-27)
 1. At the Machine Factory office, two jobs should be on the board: Excavators and Mining trucks to IME. At the Harbor, Crane parts to IME.
 2. Haul one for real if you like, or use "Test: complete next task" for each.
 3. After each, a message counts down the deliveries left. After the last: "The machinery is at Iron Ore Mine East and the chute is clear... Your Work Order lists the feeder stations."
