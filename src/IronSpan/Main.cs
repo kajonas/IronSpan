@@ -146,6 +146,8 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter2.DevAddTonnes(500f, 0f);
             if (GUILayout.Button("Test: add 500 t coal", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter2.DevAddTonnes(0f, 500f);
+            if (GUILayout.Button("Test: offer 20-car job here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevOfferUnitTrain();
             GUILayout.EndHorizontal();
         }
 

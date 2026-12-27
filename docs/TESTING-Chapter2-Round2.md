@@ -16,7 +16,7 @@ Install happens while the game is closed; then one session covers everything. St
 2. Message: "Steel Mill stockpile: N t of iron ore (N of 1,200 t)". The Work Order in your hotbar updates its ore line.
 
 ## AD. Unit Train
-1. Find or build a job with 20 or more cars of one cargo (vanilla long-haul jobs often have them). Its booklet's payment is 25% higher than the same job would be without Heavy Industry. If you can't find one quickly, skip it; the log of job completion will show it later.
+1. At a feeder station (IME, IMW, CMS or CME), press "Test: offer 20-car job here". The panel shows the job ID and its pay; the log shows the pay before and after the +25% bonus. The booklet on the board shows the higher number.
 
 ## AE. Targets and completion
 1. Press "Test: add 500 t ore" three times. After the third: message "The iron ore target is met; only coal is needed now". The ore feeder pins (IME, IMW) go; coal pins stay. Any untaken Supply Priority ore job is withdrawn.

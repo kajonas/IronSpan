@@ -429,6 +429,28 @@ namespace IronSpan.Story
             src.logicStation.availableJobs.Any(j => JobCargo.Transports(j).Any(d =>
                 d.destinationTrack?.ID?.yardId == destYard && d.cargoTypePerCar != null && d.cargoTypePerCar.Contains(cargo)));
 
+        /// <summary>Test: offer a 20-car job of this feeder station's cargo to the Steel Mill (checks the Unit Train bonus).</summary>
+        public static string DevOfferUnitTrain()
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            foreach (var cargo in new[] { CargoType.IronOre, CargoType.Coal })
+                foreach (var yard in Feeders(cargo))
+                {
+                    if (!PlayerNear(yard)) continue;
+                    var src = StationController.GetStationByYardID(yard);
+                    var mill = StationController.GetStationByYardID(MillYard);
+                    string id = "ut_test_" + yard;
+                    ModJobs.Withdraw(id);
+                    var why = ModJobs.Create(id, src, mill, null, cargo, UnitTrainPatch.MinCars, (JobLicenses)0);
+                    if (why == null && ModJobs.JobFor(id) is Job j)
+                        return $"Offered job {j.ID}: {UnitTrainPatch.MinCars} cars of {cargo} to the Steel Mill, pay {j.GetBasePaymentForTheJob():N0} " +
+                               $"(includes the Unit Train bonus if you own Heavy Industry).";
+                    return $"Couldn't offer a 20-car job at {yard}: {why}.";
+                }
+            return "Stand at an ore or coal feeder station (IME, IMW, CMS or CME) first.";
+        }
+
         /// <summary>Test: add tonnes to the stockpile without hauling.</summary>
         public static string DevAddTonnes(float ore, float coal)
         {
