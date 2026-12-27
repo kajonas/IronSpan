@@ -2,12 +2,12 @@
 
 One game session, no restart needed after the first load. Exiting to the main menu and pressing Continue counts as a reload, not a restart.
 
-## U. Load and panel
+## U. Load and panel (PASSED 2026-12-27)
 1. Start the game and load your career.
 2. You should see a message: "Chapter 2: Breaking Ground. A rockslide buried the ore chute at Iron Ore Mine East... Press Print on Heavy Industry at a Career Manager for your Work Order."
 3. Press Ctrl+F10. The panel shows 0.3.0 and a new "Chapter 2: Breaking Ground" section: stage "1 of 3, blast the slide", Demolition charges `[ ]`, the three machinery lines `[later]`, and the stockpile line. The spike tools are now hidden behind "Show spike test tools".
 
-## V. Work Order
+## V. Work Order (PASSED 2026-12-27)
 1. At any Career Manager, open Licenses, pick Heavy Industry and press Print.
 2. Only the Work Order prints: no License Info sheet and no message.
 3. The Work Order shows:
@@ -17,7 +17,7 @@ One game session, no restart needed after the first load. Exiting to the main me
    - Iron ore and Coal lines say "later (1,200 t)" and "later (800 t)"; Stage says "1 of 3, blast the slide".
 4. Keep the Work Order in your hotbar for the rest of the round.
 
-## W. Map pin
+## W. Map pin (PASSED 2026-12-27)
 1. Open your handheld map. There's one magenta pin, on the Harbor. The survey pins are gone (the survey is complete).
 
 ## X. Charges job (PASSED 2026-12-27)
