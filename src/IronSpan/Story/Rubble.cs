@@ -215,30 +215,134 @@ namespace IronSpan.Story
                 root.transform.SetParent(rail.transform, true);
                 root.transform.position = centre;
                 root.transform.rotation = Quaternion.LookRotation(flip ? -fwd : fwd, Vector3.up);
+                var shapes = GameRocks(machine.transform.position);
                 var look = RockLook();
                 var rng = new System.Random(2026);
-                // Big rocks low and wide over the panel, smaller ones stacked higher against the building.
-                // Inner edges stay at least 2.2 m from the track centre, so passing cars never clip a rock.
-                for (int i = 0; i < 16; i++)
+                // A real pile, centred on the panel so it is fully buried: a wide bottom layer, a middle layer
+                // resting on it, and a cap. Every rock overlaps the ones below, so none floats. Inner edges stay
+                // at least 2.2 m from the track centre, so passing cars never clip a rock.
+                float panelX = root.transform.InverseTransformPoint(machine.transform.position).x;
+                float panelZ = root.transform.InverseTransformPoint(machine.transform.position).z;
+                var layers = new[]
                 {
-                    bool upper = i >= 10;
-                    float along = (float)(rng.NextDouble() * 16 - 8);
-                    float size = upper ? 1.5f + (float)rng.NextDouble() * 1.5f : 2.5f + (float)rng.NextDouble() * 2.5f;
-                    float across = 2.2f + size * 0.5f + (float)rng.NextDouble() * (upper ? 2f : 3f);
-                    float height = upper ? 2f + (float)rng.NextDouble() * 2.5f : size * 0.25f;
-                    var rock = new GameObject("IronSpan_Rock");
-                    rock.transform.SetParent(root.transform, false);
-                    rock.transform.localPosition = new Vector3(across, height, along);
-                    rock.transform.localRotation = Quaternion.Euler(rng.Next(-25, 25), rng.Next(0, 360), rng.Next(-25, 25));
-                    rock.transform.localScale = new Vector3(size, size * (0.55f + (float)rng.NextDouble() * 0.25f), size * (0.85f + (float)rng.NextDouble() * 0.3f)) * 0.5f;
-                    rock.AddComponent<MeshFilter>().sharedMesh = RockMesh(i % 5, roughness: 0.35f);
-                    rock.AddComponent<MeshRenderer>().sharedMaterial = look;
-                }
+                    new { count = 8, minSize = 3.0f, maxSize = 4.5f, y = 0.35f, spread = 6.5f },
+                    new { count = 5, minSize = 2.5f, maxSize = 3.5f, y = 1.9f,  spread = 4.0f },
+                    new { count = 2, minSize = 2.0f, maxSize = 3.0f, y = 3.2f,  spread = 1.8f },
+                };
+                int made = 0;
+                foreach (var L in layers)
+                    for (int i = 0; i < L.count; i++, made++)
+                    {
+                        float size = L.minSize + (float)rng.NextDouble() * (L.maxSize - L.minSize);
+                        // The first rock of the bottom layer sits right on the panel.
+                        float along = (made == 0) ? panelZ : panelZ + (float)(rng.NextDouble() * 2 - 1) * L.spread;
+                        float across = Mathf.Max(2.2f + size * 0.5f, panelX + (float)(rng.NextDouble() * 2 - 1) * 1.2f);
+                        var rock = new GameObject("IronSpan_Rock");
+                        rock.transform.SetParent(root.transform, false);
+                        rock.transform.localPosition = new Vector3(across, L.y + size * (L.y < 1f ? 0.25f : 0.1f), along);
+                        rock.transform.localRotation = Quaternion.Euler(rng.Next(-20, 20), rng.Next(0, 360), rng.Next(-20, 20));
+                        if (shapes.Count > 0)
+                        {
+                            var sh = shapes[made % shapes.Count];
+                            var e = sh.Mesh.bounds.size;
+                            float m = Mathf.Max(e.x, Mathf.Max(e.y, e.z));
+                            rock.transform.localScale = Vector3.one * (size / Mathf.Max(m, 0.01f));
+                            rock.AddComponent<MeshFilter>().sharedMesh = sh.Mesh;
+                            rock.AddComponent<MeshRenderer>().sharedMaterials = sh.Materials;
+                        }
+                        else
+                        {
+                            rock.transform.localScale = new Vector3(size, size * (0.6f + (float)rng.NextDouble() * 0.25f), size * (0.85f + (float)rng.NextDouble() * 0.3f)) * 0.5f;
+                            rock.AddComponent<MeshFilter>().sharedMesh = RockMesh(made % 5, roughness: 0.35f);
+                            rock.AddComponent<MeshRenderer>().sharedMaterial = look;
+                        }
+                    }
                 int loaders = WarehouseMachineController.allControllers.Count(m => m != null && m.warehouseMachine?.WarehouseTrack?.ID?.yardId == "IME");
-                Log.Info($"Rockslide placed at the Iron Ore Mine East chute (16 rocks; IME has {loaders} loading machine(s), the one on {TrackName()} is buried).");
+                Log.Info($"Rockslide placed at the Iron Ore Mine East chute ({made} rocks, {(shapes.Count > 0 ? "game rock models" : "mod rocks")}; IME has {loaders} loading machine(s), the one on {TrackName()} is buried).");
                 return root;
             }
             catch (Exception e) { Log.Warn($"Rockslide at IME failed: {e.Message}"); return null; }
+        }
+
+        private struct Shape { public Mesh Mesh; public Material[] Materials; public string Name; }
+        private static List<Shape> _shapes;
+        private static bool _surveyed;
+
+        private static readonly string[] RockWords = { "rock", "stone", "boulder", "cliff", "crag", "scree", "outcrop", "pebble", "granite" };
+        private static bool IsRockName(string n)
+        {
+            n = (n ?? "").ToLowerInvariant();
+            return RockWords.Any(n.Contains) && !n.Contains("rocket") && !n.Contains("collider") && !n.Contains("ironspan");
+        }
+
+        private static Shape? ShapeOf(GameObject go)
+        {
+            if (go == null) return null;
+            var lod = go.GetComponent<LODGroup>();
+            Renderer r = null;
+            if (lod != null) r = lod.GetLODs().SelectMany(l => l.renderers ?? new Renderer[0]).FirstOrDefault(x => x is MeshRenderer);
+            if (r == null) r = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault();
+            var mf = r != null ? r.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null || r.sharedMaterials == null || r.sharedMaterials.Length == 0 || r.sharedMaterials.Any(m => m == null)) return null;
+            var e = mf.sharedMesh.bounds.size;
+            float big = Mathf.Max(e.x, Mathf.Max(e.y, e.z));
+            if (big < 0.3f || big > 60f) return null;
+            return new Shape { Mesh = mf.sharedMesh, Materials = r.sharedMaterials, Name = go.name + "/" + mf.sharedMesh.name };
+        }
+
+        /// <summary>
+        /// The game's own rock models: first from the terrain's placed objects (tree prototypes, where map rocks
+        /// usually live), then from loaded scene objects. Writes Mods/IronSpan/rock_survey.txt once per session
+        /// listing what was seen, so the right models can be picked by name if none matched.
+        /// </summary>
+        private static List<Shape> GameRocks(Vector3 near)
+        {
+            if (_shapes != null && _shapes.All(x => x.Mesh != null)) return _shapes;
+            _shapes = new List<Shape>();
+            var survey = new System.Text.StringBuilder();
+            try
+            {
+                var protos = new List<GameObject>();
+                foreach (var t in Terrain.activeTerrains)
+                {
+                    if (t == null || t.terrainData == null) continue;
+                    foreach (var tp in t.terrainData.treePrototypes) if (tp?.prefab != null && !protos.Contains(tp.prefab)) protos.Add(tp.prefab);
+                }
+                survey.AppendLine($"Terrain tree prototypes ({protos.Count}): " + string.Join(", ", protos.Select(p => p.name)));
+                foreach (var p in protos.Where(p => IsRockName(p.name)))
+                {
+                    var sh = ShapeOf(p);
+                    if (sh.HasValue && _shapes.All(x => x.Mesh != sh.Value.Mesh)) _shapes.Add(sh.Value);
+                }
+                var layers = Terrain.activeTerrains.Where(t => t?.terrainData != null).SelectMany(t => t.terrainData.terrainLayers ?? new TerrainLayer[0]).Where(l => l != null).Distinct();
+                survey.AppendLine("Terrain layers: " + string.Join(", ", layers.Select(l => $"{l.name} ({(l.diffuseTexture != null ? l.diffuseTexture.name : "-")})")));
+
+                var nearby = Resources.FindObjectsOfTypeAll<MeshFilter>()
+                    .Where(f => f != null && f.sharedMesh != null && f.gameObject.scene.IsValid())
+                    .Select(f => new { f, d = Vector3.Distance(f.transform.position, near) })
+                    .Where(x => x.d < 600f).ToList();
+                survey.AppendLine($"Meshes within 600 m of the IME loader ({nearby.Count}):");
+                foreach (var g in nearby.GroupBy(x => x.f.gameObject.name + " | " + x.f.sharedMesh.name).OrderBy(g => g.Min(x => x.d)).Take(400))
+                    survey.AppendLine($"  {g.Key}  x{g.Count()}  nearest {g.Min(x => x.d):F0} m");
+                if (_shapes.Count < 3)
+                    foreach (var x in nearby.Where(x => IsRockName(x.f.gameObject.name) || IsRockName(x.f.sharedMesh.name)).OrderBy(x => x.d))
+                    {
+                        var sh = ShapeOf(x.f.gameObject);
+                        if (sh.HasValue && _shapes.All(y => y.Mesh != sh.Value.Mesh)) _shapes.Add(sh.Value);
+                        if (_shapes.Count >= 6) break;
+                    }
+                survey.AppendLine("Picked: " + (_shapes.Count > 0 ? string.Join(", ", _shapes.Select(x => x.Name)) : "none"));
+                Log.Info(_shapes.Count > 0 ? $"Rockslide uses the game's rock models: {string.Join(", ", _shapes.Select(x => x.Name))}."
+                                           : "No game rock models matched; using mod rocks. See rock_survey.txt.");
+            }
+            catch (Exception e) { Log.Warn($"Looking for game rocks failed: {e.Message}"); survey.AppendLine("Error: " + e); }
+            if (!_surveyed)
+            {
+                _surveyed = true;
+                try { System.IO.File.WriteAllText(System.IO.Path.Combine(Main.Mod.Path, "rock_survey.txt"), survey.ToString()); }
+                catch (Exception e) { Log.Warn($"Writing rock_survey.txt failed: {e.Message}"); }
+            }
+            return _shapes;
         }
 
         private static readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
@@ -327,29 +431,52 @@ namespace IronSpan.Story
             }
         }
 
-        /// <summary>A granite-like material: grey-brown with darker veins and light speckles, matte.</summary>
+        /// <summary>
+        /// Rock material for the mod's own stones: the game's terrain rock texture (with its normal map) when one
+        /// is found, else a plain speckled grey.
+        /// </summary>
         private static Material RockLook()
         {
             if (_rockMat != null) return _rockMat;
-            const int size = 512;
-            var tex = new Texture2D(size, size, TextureFormat.RGB24, true) { name = "IronSpan_RockTex", wrapMode = TextureWrapMode.Repeat };
-            var px = new Color32[size * size];
-            var rng = new System.Random(7);
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float u = x / (float)size * 8f, v = y / (float)size * 8f;
-                    float n = Mathf.PerlinNoise(u, v) * 0.55f + Mathf.PerlinNoise(u * 3f + 9f, v * 3f) * 0.3f + Mathf.PerlinNoise(u * 9f, v * 9f + 4f) * 0.15f;
-                    float vein = Mathf.Abs(Mathf.PerlinNoise(u * 1.5f + 20f, v * 0.6f) - 0.5f) < 0.03f ? 0.7f : 1f;
-                    float speck = rng.NextDouble() < 0.04 ? 1.25f : 1f;
-                    float g = (0.32f + n * 0.3f) * vein * speck;
-                    px[y * size + x] = new Color(g * 1.05f, g * 1.0f, g * 0.92f);
-                }
-            tex.SetPixels32(px);
-            tex.Apply(true);
             var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
-            _rockMat = new Material(shader) { name = "IronSpan_Rock", mainTexture = tex };
-            if (_rockMat.HasProperty("_Glossiness")) _rockMat.SetFloat("_Glossiness", 0.08f);
+            _rockMat = new Material(shader) { name = "IronSpan_Rock" };
+            TerrainLayer layer = null;
+            try
+            {
+                layer = Terrain.activeTerrains.Where(t => t?.terrainData != null)
+                    .SelectMany(t => t.terrainData.terrainLayers ?? new TerrainLayer[0])
+                    .Where(l => l != null && l.diffuseTexture != null)
+                    .OrderByDescending(l => IsRockName(l.name) || IsRockName(l.diffuseTexture.name))
+                    .FirstOrDefault(l => IsRockName(l.name) || IsRockName(l.diffuseTexture.name));
+            }
+            catch (Exception e) { Log.Warn($"Terrain rock texture lookup failed: {e.Message}"); }
+            if (layer != null)
+            {
+                _rockMat.mainTexture = layer.diffuseTexture;
+                _rockMat.mainTextureScale = Vector2.one * 0.5f;
+                if (layer.normalMapTexture != null && _rockMat.HasProperty("_BumpMap"))
+                {
+                    _rockMat.EnableKeyword("_NORMALMAP");
+                    _rockMat.SetTexture("_BumpMap", layer.normalMapTexture);
+                    _rockMat.SetTextureScale("_BumpMap", Vector2.one * 0.5f);
+                }
+                Log.Info($"Mod rocks use the terrain texture '{layer.diffuseTexture.name}'.");
+            }
+            else
+            {
+                const int size = 256;
+                var tex = new Texture2D(size, size, TextureFormat.RGB24, true) { wrapMode = TextureWrapMode.Repeat };
+                var px = new Color32[size * size];
+                var rng = new System.Random(7);
+                for (int i = 0; i < px.Length; i++)
+                {
+                    float g = 0.30f + (float)rng.NextDouble() * 0.12f;
+                    px[i] = new Color(g, g * 0.97f, g * 0.92f);
+                }
+                tex.SetPixels32(px); tex.Apply(true);
+                _rockMat.mainTexture = tex;
+            }
+            if (_rockMat.HasProperty("_Glossiness")) _rockMat.SetFloat("_Glossiness", 0.1f);
             return _rockMat;
         }
     }
