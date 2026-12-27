@@ -62,6 +62,8 @@ namespace IronSpan.Story
 
         public static bool IsStarted => State?.Started == true;
         public static bool IsComplete => State?.Complete == true;
+        /// <summary>True while the IME chute lies under the rockslide (Chapter 2 started, not yet blasted).</summary>
+        public static bool ChuteBuried => State?.Started == true && !State.Blasted && !State.Complete;
 
         public static bool IsOpen(HaulTask t, Chapter2State st) =>
             st != null && st.Started && !st.Complete && !st.TasksDone.Contains(t.Id) && (t.Stage == 1 || st.Blasted);
@@ -360,6 +362,44 @@ namespace IronSpan.Story
         {
             try { Chapter2.OnStationGenerating(__instance.stationController); }
             catch (Exception e) { Log.Warn($"Offering Iron Span jobs failed: {e.Message}"); }
+        }
+    }
+
+    /// <summary>
+    /// While the IME chute is buried, Iron Ore Mine East offers no loading or unloading jobs: its only loader
+    /// (on the dock under the rockslide) can't be used. Other job types and other stations are untouched.
+    /// </summary>
+    [HarmonyPatch(typeof(StationProceduralJobGenerator), nameof(StationProceduralJobGenerator.GenerateJobChain))]
+    internal static class BuriedChuteJobsPatch
+    {
+        private static void Prefix(StationProceduralJobGenerator __instance, out bool[] __state)
+        {
+            __state = null;
+            try
+            {
+                if (!Chapter2.ChuteBuried) return;
+                var t = Traverse.Create(__instance);
+                if (t.Field("stationController").GetValue<StationController>()?.stationInfo?.YardID != "IME") return;
+                var rules = t.Field("generationRuleset").GetValue<StationProceduralJobsRuleset>();
+                if (rules == null) return;
+                __state = new[] { rules.loadStartingJobSupported, rules.unloadStartingJobSupported };
+                rules.loadStartingJobSupported = false;
+                rules.unloadStartingJobSupported = false;
+            }
+            catch (Exception e) { Log.Warn($"Holding IME loading jobs failed: {e.Message}"); __state = null; }
+        }
+
+        private static void Postfix(StationProceduralJobGenerator __instance, bool[] __state)
+        {
+            if (__state == null) return;
+            try
+            {
+                var rules = Traverse.Create(__instance).Field("generationRuleset").GetValue<StationProceduralJobsRuleset>();
+                if (rules == null) return;
+                rules.loadStartingJobSupported = __state[0];
+                rules.unloadStartingJobSupported = __state[1];
+            }
+            catch (Exception e) { Log.Warn($"Restoring IME job rules failed: {e.Message}"); }
         }
     }
 }
