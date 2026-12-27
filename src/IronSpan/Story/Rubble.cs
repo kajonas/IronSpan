@@ -32,39 +32,171 @@ namespace IronSpan.Story
             _heap = null;
         }
 
-        /// <summary>The blast: a dust cloud and a bang where the heap stood, then the heap is gone.</summary>
+        private static WarehouseMachineController DockMachine() => Chapter1.Sites.First(s => s.Id == "ime_dock").Machine();
+
+        /// <summary>The green loading dock control panel at the chute.</summary>
+        public static Transform Panel() => DockMachine()?.transform;
+
+        public static string TrackName() => DockMachine()?.warehouseMachine?.WarehouseTrack?.ID?.FullDisplayID ?? "IME-A1L";
+
+        /// <summary>The blast: a fireball, a bang, a dust cloud; then the heap is gone.</summary>
         public static void Explode()
         {
             if (_heap == null) _heap = Build();
             if (_heap == null) return;
-            var at = _heap.transform.position;
+            var at = _heap.transform.TransformPoint(new Vector3(4.5f, 1.5f, 0f));
             var parent = _heap.transform.parent;
             Clear();
+            bool vanilla = VanillaExplosion(at, parent);
+            Runner.Instance.StartCoroutine(Fireball(at, parent, small: vanilla));
             Runner.Instance.StartCoroutine(Dust(at, parent));
+            PlayBang(at);
+        }
+
+        /// <summary>The game's own tank car explosion effect (fire and smoke), scaled up. False if none is loaded.</summary>
+        private static bool VanillaExplosion(Vector3 at, Transform parent)
+        {
             try
             {
-                var clip = Resources.FindObjectsOfTypeAll<AudioClip>()
-                    .FirstOrDefault(c => c != null && c.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0);
-                if (clip != null) AudioSource.PlayClipAtPoint(clip, at, 1f);
-                Log.Info(clip != null ? $"Blast sound: {clip.name}." : "No explosion sound found in the game; blast is silent.");
+                GameObject prefab = Resources.FindObjectsOfTypeAll<DV.Simulation.Controllers.ExplosionActivationOnSignal>()
+                    .Select(x => x != null ? x.explosionPrefab : null).FirstOrDefault(x => x != null);
+                if (prefab == null)
+                    prefab = Resources.FindObjectsOfTypeAll<ResourceExplosionBase>()
+                        .Select(x => x != null ? HarmonyLib.Traverse.Create(x).Field("explosionPrefab").GetValue<GameObject>() : null)
+                        .FirstOrDefault(x => x != null);
+                if (prefab == null) { Log.Info("No vanilla explosion effect found; using the mod's fireball."); return false; }
+                var fx = UnityEngine.Object.Instantiate(prefab, at, Quaternion.identity, parent);
+                fx.name = "IronSpan_BlastFx";
+                fx.transform.localScale = Vector3.one * 3f;
+                foreach (var ps in fx.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = ps.main;
+                    main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                }
+                // Our own bang plays instead, louder and carrying further.
+                foreach (var a in fx.GetComponentsInChildren<AudioSource>(true)) a.enabled = false;
+                UnityEngine.Object.Destroy(fx, 10f);
+                Log.Info($"Blast uses the vanilla explosion effect '{prefab.name}'.");
+                return true;
+            }
+            catch (Exception e) { Log.Warn($"Vanilla explosion effect failed: {e.Message}"); return false; }
+        }
+
+        private static Material _fireMat;
+
+        /// <summary>An expanding orange-yellow fireball with a flash of light, fading to dark smoke.</summary>
+        private static IEnumerator Fireball(Vector3 at, Transform parent, bool small)
+        {
+            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ball.name = "IronSpan_Fireball";
+            var col = ball.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            ball.transform.SetParent(parent, true);
+            ball.transform.position = at;
+            var mf = ball.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = JaggedMesh(mf.sharedMesh);
+            var r = ball.GetComponent<Renderer>();
+            if (_fireMat == null)
+            {
+                var shader = Shader.Find("Standard");
+                if (shader != null)
+                {
+                    _fireMat = new Material(shader);
+                    _fireMat.EnableKeyword("_EMISSION");
+                    // Transparent mode, so it can fade out.
+                    _fireMat.SetFloat("_Mode", 3f);
+                    _fireMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                    _fireMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    _fireMat.SetInt("_ZWrite", 0);
+                    _fireMat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                    _fireMat.renderQueue = 3000;
+                }
+            }
+            if (r != null && _fireMat != null) r.material = _fireMat;
+            var light = new GameObject("IronSpan_BlastLight").AddComponent<Light>();
+            light.transform.SetParent(ball.transform, false);
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.6f, 0.25f);
+            light.range = 120f;
+            float maxSize = small ? 12f : 20f, dur = 2.2f, t = 0f;
+            while (t < dur && ball != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                float grow = 1f - (1f - k) * (1f - k) * (1f - k); // fast burst, slowing as it spreads
+                ball.transform.localScale = Vector3.one * Mathf.Lerp(1f, maxSize, grow);
+                ball.transform.position = at + Vector3.up * (grow * maxSize * 0.35f);
+                ball.transform.Rotate(0f, 90f * Time.deltaTime, 0f);
+                // White-yellow core, to orange, to dark red smoke.
+                Color c = k < 0.3f ? Color.Lerp(new Color(1f, 0.95f, 0.6f), new Color(1f, 0.5f, 0.1f), k / 0.3f)
+                                   : Color.Lerp(new Color(1f, 0.5f, 0.1f), new Color(0.25f, 0.12f, 0.08f), (k - 0.3f) / 0.7f);
+                float alpha = k < 0.6f ? 0.95f : Mathf.Lerp(0.95f, 0f, (k - 0.6f) / 0.4f);
+                if (r != null)
+                {
+                    r.material.color = new Color(c.r * alpha, c.g * alpha, c.b * alpha, alpha);
+                    r.material.SetColor("_EmissionColor", c * Mathf.Lerp(6f, 0f, k));
+                }
+                light.intensity = Mathf.Lerp(12f, 0f, k * 1.4f);
+                yield return null;
+            }
+            if (ball != null) UnityEngine.Object.Destroy(ball);
+        }
+
+        /// <summary>
+        /// The bang: loud, and it carries. Full volume within 40 m, then fades slowly out to 2 km.
+        /// Two layered plays of the clip, the second a little lower in pitch for a deeper boom.
+        /// </summary>
+        private static void PlayBang(Vector3 at)
+        {
+            try
+            {
+                var clips = Resources.FindObjectsOfTypeAll<AudioClip>()
+                    .Where(c => c != null && c.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0)
+                    .OrderByDescending(c => c.length).ToList();
+                var clip = clips.FirstOrDefault();
+                if (clip == null) { Log.Info("No explosion sound found in the game; blast is silent."); return; }
+                foreach (var pitch in new[] { 1f, 0.7f })
+                {
+                    var go = new GameObject("IronSpan_BlastSound");
+                    go.transform.position = at;
+                    var a = go.AddComponent<AudioSource>();
+                    a.clip = clip;
+                    a.volume = 1f;
+                    a.pitch = pitch;
+                    a.spatialBlend = 1f;
+                    a.rolloffMode = AudioRolloffMode.Logarithmic;
+                    a.minDistance = 40f;
+                    a.maxDistance = 2000f;
+                    a.dopplerLevel = 0f;
+                    a.priority = 0;
+                    a.Play();
+                    UnityEngine.Object.Destroy(go, clip.length / pitch + 0.5f);
+                }
+                Log.Info($"Blast sound: {clip.name} ({clip.length:F1} s; candidates {string.Join(", ", clips.Select(c => c.name))}).");
             }
             catch (Exception e) { Log.Warn($"Blast sound failed: {e.Message}"); }
         }
 
         private static IEnumerator Dust(Vector3 at, Transform parent)
         {
+            yield return new WaitForSeconds(0.8f);
             var cloud = Rock(null, Vector3.zero, Vector3.one, new Color(0.55f, 0.5f, 0.45f));
             cloud.name = "IronSpan_BlastDust";
+            var mf = cloud.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = JaggedMesh(mf.sharedMesh);
             cloud.transform.SetParent(parent, true);
             cloud.transform.position = at + Vector3.up * 2f;
             var r = cloud.GetComponent<Renderer>();
-            float t = 0f;
-            while (t < 2.5f && cloud != null)
+            if (r != null && _fireMat != null) r.material = _fireMat;
+            float t = 0f, dur = 5f;
+            while (t < dur && cloud != null)
             {
                 t += Time.deltaTime;
-                float k = t / 2.5f;
-                cloud.transform.localScale = Vector3.one * Mathf.Lerp(2f, 22f, k);
-                if (r != null) r.material.color = new Color(0.55f, 0.5f, 0.45f, 1f - k);
+                float k = t / dur;
+                cloud.transform.localScale = Vector3.one * Mathf.Lerp(6f, 26f, Mathf.Sqrt(k));
+                cloud.transform.position = at + Vector3.up * Mathf.Lerp(2f, 9f, k);
+                float a = Mathf.Lerp(0.6f, 0f, k);
+                if (r != null) { r.material.color = new Color(0.5f * a, 0.45f * a, 0.4f * a, a); r.material.SetColor("_EmissionColor", Color.black); }
                 yield return null;
             }
             if (cloud != null) UnityEngine.Object.Destroy(cloud);
@@ -74,7 +206,7 @@ namespace IronSpan.Story
         {
             try
             {
-                var machine = Chapter1.Sites.First(s => s.Id == "ime_dock").Machine();
+                var machine = DockMachine();
                 var track = machine?.warehouseMachine?.WarehouseTrack;
                 if (machine == null || track == null || !RailTrackRegistry.LogicToRailTrack.TryGetValue(track, out var rail) || rail == null) return null;
                 var hit = RailTrack.GetClosestPoint(rail, machine.transform.position);

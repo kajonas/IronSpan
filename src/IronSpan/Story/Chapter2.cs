@@ -256,11 +256,31 @@ namespace IronSpan.Story
             WorkOrder.RefreshAll();
         }
 
+        /// <summary>How close the player must come to the dock's green control panel to set off the blast.</summary>
+        private const float BlastTriggerDistance = 60f;
+
         private static IEnumerator Blast()
         {
             if (_blasting) yield break;
             _blasting = true;
-            Notify.Show($"Charges set at the Iron Ore Mine East chute. Stand clear: blasting in {BlastCountdown:0} seconds.", 6f);
+            // Wait for the player at the dock, so the rockslide and the blast are seen.
+            float nextReminder = 0f;
+            while (true)
+            {
+                var st0 = State;
+                if (st0 == null || st0.Blasted) { _blasting = false; yield break; }
+                var panel = Rubble.Panel();
+                var player = PlayerManager.PlayerTransform;
+                if (panel != null && player != null && Vector3.Distance(player.position, panel.position) <= BlastTriggerDistance) break;
+                if (Time.time >= nextReminder)
+                {
+                    Notify.Show($"The charges are at Iron Ore Mine East. Go to the green loading dock control panel on track {Rubble.TrackName()} " +
+                                "to set off the blast.", 12f);
+                    nextReminder = Time.time + 120f;
+                }
+                yield return new WaitForSeconds(1f);
+            }
+            Notify.Show($"Charges set in the rockslide. Stand back: blasting in {BlastCountdown:0} seconds.", 6f);
             yield return new WaitForSeconds(BlastCountdown - 3f);
             Notify.Show("3... 2... 1...", 3f);
             yield return new WaitForSeconds(3f);
