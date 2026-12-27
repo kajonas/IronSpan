@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using DV;
 using DV.Logic.Job;
 using DV.ThingTypes;
 using DV.ThingTypes.TransitionHelpers;
@@ -174,6 +175,7 @@ namespace IronSpan.Story
         {
             try
             {
+                LogTrackRoom();
                 Log.Info($"Steel Mill feeders: iron ore from [{string.Join(", ", Feeders(CargoType.IronOre))}], coal from [{string.Join(", ", Feeders(CargoType.Coal))}].");
                 foreach (var t in Tasks)
                 {
@@ -183,6 +185,49 @@ namespace IronSpan.Story
                 }
             }
             catch (Exception e) { Log.Warn($"Listing feeders failed: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// Logs each feeder station's (and the Steel Mill's) outbound, inbound and storage tracks with their
+        /// length and how many cars of each stockpile cargo's car type would fit on them end to end.
+        /// </summary>
+        public static string LogTrackRoom()
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                float CarLength(CargoType c)
+                {
+                    try
+                    {
+                    var t = Globals.G.Types.CargoToLoadableCarTypes.TryGetValue(c.ToV2(), out var types) ? types.FirstOrDefault(x => x.liveries?.Count > 0) : null;
+                    var prefab = t?.liveries[0]?.prefab?.GetComponent<TrainCar>();
+                    return prefab != null && prefab.InterCouplerDistance > 1f ? prefab.InterCouplerDistance : 13f;
+                    }
+                    catch { return 13f; }
+                }
+                float ore = CarLength(CargoType.IronOre), coal = CarLength(CargoType.Coal);
+                sb.AppendLine($"car length incl. couplers: ore {ore:F1} m, coal {coal:F1} m");
+                foreach (var yard in Feeders(CargoType.IronOre).Concat(Feeders(CargoType.Coal)).Concat(new[] { MillYard }).Distinct())
+                {
+                    var stc = StationController.GetStationByYardID(yard);
+                    var y = stc?.logicStation?.yard;
+                    if (y == null) continue;
+                    var rules = stc.proceduralJobsRuleset;
+                    sb.AppendLine($"  {yard}: vanilla cars per job {rules?.minCarsPerJob}-{rules?.maxCarsPerJob}");
+                    void Dump(string label, List<Track> tracks)
+                    {
+                        foreach (var t in tracks.OrderByDescending(t => t.length))
+                            sb.AppendLine($"    {label} {t.ID?.FullDisplayID,-9} {t.length,5:0} m = {Mathf.FloorToInt((float)t.length / ore),2} ore / {Mathf.FloorToInt((float)t.length / coal),2} coal cars");
+                    }
+                    Dump("out", y.TransferOutTracks);
+                    Dump("in ", y.TransferInTracks);
+                    Dump("sto", y.StorageTracks);
+                }
+                Log.Info("Track room at feeders and the Steel Mill:\n" + sb);
+                return "Track room logged.";
+            }
+            catch (Exception e) { Log.Warn($"Logging track room failed: {e.Message}"); return "Failed: " + e.Message; }
         }
 
         // ---------------- offering jobs ----------------
