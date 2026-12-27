@@ -105,47 +105,51 @@ namespace IronSpan.Story
         }
 
         /// <summary>
-        /// The bang. Uses the explosion effect's own sound (the tank car's), loud near the dock and fading slowly
-        /// out to 3 km, layered with a deeper copy. Plays through the game's own audio mixer group.
+        /// The bang: the tank car (hazmat cargo) explosion sound, played exactly as the game sets it up, through
+        /// the game's own sources. Falls back to the vehicle explosion effect's own sound, left as the game made it.
         /// </summary>
         private static void PlayBang(Vector3 at, GameObject fx)
         {
             try
             {
-                var sources = fx != null ? fx.GetComponentsInChildren<AudioSource>(true).Where(a => a.clip != null).ToList() : new List<AudioSource>();
-                AudioClip clip = sources.OrderByDescending(a => a.clip.length).Select(a => a.clip).FirstOrDefault();
-                var group = sources.Select(a => a.outputAudioMixerGroup).FirstOrDefault(g => g != null);
-                foreach (var a in sources) a.enabled = false; // replaced by the louder copies below
-                if (clip == null)
+                var tank = Resources.FindObjectsOfTypeAll<CargoEffects>()
+                    .Where(c => c != null && c.explosionAudio != null && c.explosionAudio.Any(a => a != null && a.clip != null))
+                    .ToList();
+                var sources = tank.SelectMany(c => c.explosionAudio).Where(a => a != null && a.clip != null)
+                    .GroupBy(a => a.clip).Select(g => g.First()).ToList();
+                if (sources.Count > 0)
                 {
-                    var all = Resources.FindObjectsOfTypeAll<AudioClip>().Where(c => c != null).ToList();
-                    clip = all.FirstOrDefault(c => c.name == "ExplosionNear_01") ?? all.FirstOrDefault(c => c.name == "Steam_BoilerExplosion_01")
-                        ?? all.FirstOrDefault(c => c.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0);
+                    foreach (var src in sources)
+                    {
+                        var go = new GameObject("IronSpan_BlastSound");
+                        go.transform.position = at;
+                        var a = go.AddComponent<AudioSource>();
+                        a.clip = src.clip;
+                        a.outputAudioMixerGroup = src.outputAudioMixerGroup;
+                        a.volume = src.volume;
+                        a.pitch = src.pitch;
+                        a.spatialBlend = src.spatialBlend;
+                        a.spread = src.spread;
+                        a.rolloffMode = src.rolloffMode;
+                        a.minDistance = src.minDistance;
+                        a.maxDistance = src.maxDistance;
+                        if (src.rolloffMode == AudioRolloffMode.Custom)
+                            a.SetCustomCurve(AudioSourceCurveType.CustomRolloff, src.GetCustomCurve(AudioSourceCurveType.CustomRolloff));
+                        a.dopplerLevel = 0f;
+                        a.priority = 0;
+                        a.Play();
+                        UnityEngine.Object.Destroy(go, src.clip.length + 0.5f);
+                    }
+                    Log.Info($"Blast sound: tank car explosion from {tank.First().name}: " +
+                             string.Join(", ", sources.Select(x => $"{x.clip.name} (vol {x.volume:F2}, {x.minDistance:F0}-{x.maxDistance:F0} m, {x.rolloffMode}, mixer {(x.outputAudioMixerGroup != null ? x.outputAudioMixerGroup.name : "none")})")) + ".");
+                    if (fx != null) foreach (var s in fx.GetComponentsInChildren<AudioSource>(true)) s.enabled = false;
+                    return;
                 }
-                if (group == null)
-                    group = Resources.FindObjectsOfTypeAll<AudioSource>()
-                        .Where(a => a != null && a.clip != null && a.clip.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0)
-                        .Select(a => a.outputAudioMixerGroup).FirstOrDefault(g => g != null);
-                if (clip == null) { Log.Info("No explosion sound found in the game; blast is silent."); return; }
-                foreach (var pitch in new[] { 1f, 1f, 0.75f })
-                {
-                    var go = new GameObject("IronSpan_BlastSound");
-                    go.transform.position = at;
-                    var a = go.AddComponent<AudioSource>();
-                    a.clip = clip;
-                    if (group != null) a.outputAudioMixerGroup = group;
-                    a.volume = 1f;
-                    a.pitch = pitch;
-                    a.spatialBlend = 1f;
-                    a.rolloffMode = AudioRolloffMode.Logarithmic;
-                    a.minDistance = 80f;
-                    a.maxDistance = 3000f;
-                    a.dopplerLevel = 0f;
-                    a.priority = 0;
-                    a.Play();
-                    UnityEngine.Object.Destroy(go, clip.length / pitch + 0.5f);
-                }
-                Log.Info($"Blast sound: {clip.name} ({clip.length:F1} s, mixer {(group != null ? group.name : "none")}).");
+                var own = fx != null ? fx.GetComponentsInChildren<AudioSource>(true).Where(x => x.clip != null).ToList() : new List<AudioSource>();
+                foreach (var s in own) { s.enabled = true; if (!s.isPlaying) s.Play(); }
+                Log.Info(own.Count > 0
+                    ? $"No tank car explosion sound loaded; using the effect's own: {string.Join(", ", own.Select(x => x.clip.name))}."
+                    : "No explosion sound found; blast is silent.");
             }
             catch (Exception e) { Log.Warn($"Blast sound failed: {e.Message}"); }
         }
