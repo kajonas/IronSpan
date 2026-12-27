@@ -399,7 +399,8 @@ namespace IronSpan.Story
         }
 
         // Supply Priority (Heavy Industry): a feeder station always offers at least one job for a cargo still needed.
-        private const int SupplyCars = 10;
+        private const int SupplyCars = 20;      // a unit train (Unit Train bonus)
+        private const int SupplyCarsFallback = 10; // if no track fits 20
         private static string SupplyPrefix(CargoType c) => "sp_" + (c == CargoType.IronOre ? "ore" : "coal") + "_";
         private static IEnumerable<string> SupplyJobIds() =>
             new[] { CargoType.IronOre, CargoType.Coal }.SelectMany(c => Feeders(c).Select(y => SupplyPrefix(c) + y)).ToList();
@@ -420,6 +421,7 @@ namespace IronSpan.Story
                     var src = StationController.GetStationByYardID(yard);
                     if (src?.logicStation == null || OffersCargoTo(src, cargo, MillYard)) continue;
                     var why = ModJobs.Create(id, src, mill, null, cargo, SupplyCars, (JobLicenses)0);
+                    if (why != null) why = ModJobs.Create(id, src, mill, null, cargo, SupplyCarsFallback, (JobLicenses)0);
                     Log.Info(why == null ? $"Supply Priority: added a {cargo} job at {yard} for the Steel Mill."
                                          : $"Supply Priority couldn't add a {cargo} job at {yard}: {why}. Trying again in 30 s.");
                 }

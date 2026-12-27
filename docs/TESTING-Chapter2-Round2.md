@@ -8,7 +8,7 @@ Install happens while the game is closed; then one session covers everything. St
 3. The Hot Metal row appears in the test boxes list (one box per Iron Span license).
 
 ## AB. Supply Priority
-1. Go to a feeder station (IME is easiest). Within a few seconds of arriving, if no ore job to the Steel Mill is on the board already, Iron Span adds one: 10 hopper cars of iron ore to the Steel Mill. Log: "Supply Priority: added a IronOre job at IME".
+1. Go to a feeder station (IME is easiest). Within a few seconds of arriving, if no ore job to the Steel Mill is on the board already, Iron Span adds one: 20 hopper cars of iron ore to the Steel Mill (10 if no track fits 20), paying the Unit Train bonus. Log: "Supply Priority: added a IronOre job at IME".
 2. Do the same at a coal mine if you're nearby (optional).
 
 ## AC. Real haul counts (optional, longer)
