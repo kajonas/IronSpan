@@ -2,21 +2,22 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using IronSpan.Core;
 using UnityEngine;
 
 namespace IronSpan.Story
 {
     /// <summary>
-    /// The rockslide at the Iron Ore Mine East chute: a heap of boulders beside the loading dock while
-    /// Chapter 2 waits for the blast. Built at runtime from plain shapes, never saved; the blast throws up a
-    /// dust cloud and removes it. Story prop only: vanilla jobs at IME are not affected.
+    /// The rockslide at the Iron Ore Mine East chute: a heap of boulders over the loading dock panel while
+    /// Chapter 2 waits for the blast. Built at runtime, never saved; the blast plays the game's tank car
+    /// explosion and removes it. While the heap stands, the buried panel's lever does nothing.
     /// </summary>
     internal static class Rubble
     {
         private static GameObject _heap;
         private static float _retryAt;
-        private static Material _material;
+        private static float _nextBuriedNote;
 
         public static void Update(bool wanted)
         {
@@ -39,7 +40,21 @@ namespace IronSpan.Story
 
         public static string TrackName() => DockMachine()?.warehouseMachine?.WarehouseTrack?.ID?.FullDisplayID ?? "IME-A1L";
 
-        /// <summary>The blast: a fireball, a bang, a dust cloud; then the heap is gone.</summary>
+        /// <summary>True while this loader is under the rockslide.</summary>
+        public static bool Buries(WarehouseMachineController m)
+        {
+            if (_heap == null || m == null || m != DockMachine()) return false;
+            if (Time.time >= _nextBuriedNote)
+            {
+                Notify.Show("The loading dock controls are buried under the rockslide. Blast it clear first.", 6f);
+                _nextBuriedNote = Time.time + 10f;
+            }
+            return true;
+        }
+
+        // ---------------- the blast ----------------
+
+        /// <summary>The blast: the game's tank car explosion, scaled up, with its own sound made loud; then the heap is gone.</summary>
         public static void Explode()
         {
             if (_heap == null) _heap = Build();
@@ -47,24 +62,34 @@ namespace IronSpan.Story
             var at = _heap.transform.TransformPoint(new Vector3(4.5f, 1.5f, 0f));
             var parent = _heap.transform.parent;
             Clear();
-            bool vanilla = VanillaExplosion(at, parent);
-            Runner.Instance.StartCoroutine(Fireball(at, parent, small: vanilla));
-            Runner.Instance.StartCoroutine(Dust(at, parent));
-            PlayBang(at);
+            var fx = TankerExplosion(at, parent);
+            Runner.Instance.StartCoroutine(Flash(at, parent));
+            if (fx == null) Runner.Instance.StartCoroutine(FallbackFireball(at, parent));
+            PlayBang(at, fx);
         }
 
-        /// <summary>The game's own tank car explosion effect (fire and smoke), scaled up. False if none is loaded.</summary>
-        private static bool VanillaExplosion(Vector3 at, Transform parent)
+        /// <summary>Finds the explosion effect of a tank car (ResourceExplosionBase), else any vehicle explosion.</summary>
+        private static GameObject ExplosionPrefab()
+        {
+            var tank = Resources.FindObjectsOfTypeAll<ResourceExplosionBase>()
+                .Where(x => x != null)
+                .Select(x => new { x.gameObject.name, prefab = Traverse.Create(x).Field("explosionPrefab").GetValue<GameObject>() })
+                .Where(x => x.prefab != null)
+                .OrderByDescending(x => x.name.IndexOf("tank", StringComparison.OrdinalIgnoreCase) >= 0)
+                .FirstOrDefault();
+            if (tank != null) { Log.Info($"Blast effect: '{tank.prefab.name}' from {tank.name}."); return tank.prefab; }
+            var other = Resources.FindObjectsOfTypeAll<DV.Simulation.Controllers.ExplosionActivationOnSignal>()
+                .Select(x => x != null ? x.explosionPrefab : null).FirstOrDefault(x => x != null);
+            if (other != null) Log.Info($"No tank car explosion loaded; blast effect: '{other.name}'.");
+            return other;
+        }
+
+        private static GameObject TankerExplosion(Vector3 at, Transform parent)
         {
             try
             {
-                GameObject prefab = Resources.FindObjectsOfTypeAll<DV.Simulation.Controllers.ExplosionActivationOnSignal>()
-                    .Select(x => x != null ? x.explosionPrefab : null).FirstOrDefault(x => x != null);
-                if (prefab == null)
-                    prefab = Resources.FindObjectsOfTypeAll<ResourceExplosionBase>()
-                        .Select(x => x != null ? HarmonyLib.Traverse.Create(x).Field("explosionPrefab").GetValue<GameObject>() : null)
-                        .FirstOrDefault(x => x != null);
-                if (prefab == null) { Log.Info("No vanilla explosion effect found; using the mod's fireball."); return false; }
+                var prefab = ExplosionPrefab();
+                if (prefab == null) { Log.Info("No vanilla explosion effect found; using the mod's fireball."); return null; }
                 var fx = UnityEngine.Object.Instantiate(prefab, at, Quaternion.identity, parent);
                 fx.name = "IronSpan_BlastFx";
                 fx.transform.localScale = Vector3.one * 3f;
@@ -73,134 +98,103 @@ namespace IronSpan.Story
                     var main = ps.main;
                     main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 }
-                // Our own bang plays instead, louder and carrying further.
-                foreach (var a in fx.GetComponentsInChildren<AudioSource>(true)) a.enabled = false;
-                UnityEngine.Object.Destroy(fx, 10f);
-                Log.Info($"Blast uses the vanilla explosion effect '{prefab.name}'.");
-                return true;
+                UnityEngine.Object.Destroy(fx, 12f);
+                return fx;
             }
-            catch (Exception e) { Log.Warn($"Vanilla explosion effect failed: {e.Message}"); return false; }
-        }
-
-        private static Material _fireMat;
-
-        /// <summary>An expanding orange-yellow fireball with a flash of light, fading to dark smoke.</summary>
-        private static IEnumerator Fireball(Vector3 at, Transform parent, bool small)
-        {
-            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ball.name = "IronSpan_Fireball";
-            var col = ball.GetComponent<Collider>();
-            if (col != null) UnityEngine.Object.Destroy(col);
-            ball.transform.SetParent(parent, true);
-            ball.transform.position = at;
-            var mf = ball.GetComponent<MeshFilter>();
-            if (mf != null) mf.sharedMesh = JaggedMesh(mf.sharedMesh);
-            var r = ball.GetComponent<Renderer>();
-            if (_fireMat == null)
-            {
-                var shader = Shader.Find("Standard");
-                if (shader != null)
-                {
-                    _fireMat = new Material(shader);
-                    _fireMat.EnableKeyword("_EMISSION");
-                    // Transparent mode, so it can fade out.
-                    _fireMat.SetFloat("_Mode", 3f);
-                    _fireMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
-                    _fireMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                    _fireMat.SetInt("_ZWrite", 0);
-                    _fireMat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-                    _fireMat.renderQueue = 3000;
-                }
-            }
-            if (r != null && _fireMat != null) r.material = _fireMat;
-            var light = new GameObject("IronSpan_BlastLight").AddComponent<Light>();
-            light.transform.SetParent(ball.transform, false);
-            light.type = LightType.Point;
-            light.color = new Color(1f, 0.6f, 0.25f);
-            light.range = 120f;
-            float maxSize = small ? 12f : 20f, dur = 2.2f, t = 0f;
-            while (t < dur && ball != null)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / dur);
-                float grow = 1f - (1f - k) * (1f - k) * (1f - k); // fast burst, slowing as it spreads
-                ball.transform.localScale = Vector3.one * Mathf.Lerp(1f, maxSize, grow);
-                ball.transform.position = at + Vector3.up * (grow * maxSize * 0.35f);
-                ball.transform.Rotate(0f, 90f * Time.deltaTime, 0f);
-                // White-yellow core, to orange, to dark red smoke.
-                Color c = k < 0.3f ? Color.Lerp(new Color(1f, 0.95f, 0.6f), new Color(1f, 0.5f, 0.1f), k / 0.3f)
-                                   : Color.Lerp(new Color(1f, 0.5f, 0.1f), new Color(0.25f, 0.12f, 0.08f), (k - 0.3f) / 0.7f);
-                float alpha = k < 0.6f ? 0.95f : Mathf.Lerp(0.95f, 0f, (k - 0.6f) / 0.4f);
-                if (r != null)
-                {
-                    r.material.color = new Color(c.r * alpha, c.g * alpha, c.b * alpha, alpha);
-                    r.material.SetColor("_EmissionColor", c * Mathf.Lerp(6f, 0f, k));
-                }
-                light.intensity = Mathf.Lerp(12f, 0f, k * 1.4f);
-                yield return null;
-            }
-            if (ball != null) UnityEngine.Object.Destroy(ball);
+            catch (Exception e) { Log.Warn($"Vanilla explosion effect failed: {e.Message}"); return null; }
         }
 
         /// <summary>
-        /// The bang: loud, and it carries. Full volume within 40 m, then fades slowly out to 2 km.
-        /// Two layered plays of the clip, the second a little lower in pitch for a deeper boom.
+        /// The bang. Uses the explosion effect's own sound (the tank car's), loud near the dock and fading slowly
+        /// out to 3 km, layered with a deeper copy. Plays through the game's own audio mixer group.
         /// </summary>
-        private static void PlayBang(Vector3 at)
+        private static void PlayBang(Vector3 at, GameObject fx)
         {
             try
             {
-                var clips = Resources.FindObjectsOfTypeAll<AudioClip>()
-                    .Where(c => c != null && c.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0)
-                    .OrderByDescending(c => c.length).ToList();
-                var clip = clips.FirstOrDefault();
+                var sources = fx != null ? fx.GetComponentsInChildren<AudioSource>(true).Where(a => a.clip != null).ToList() : new List<AudioSource>();
+                AudioClip clip = sources.OrderByDescending(a => a.clip.length).Select(a => a.clip).FirstOrDefault();
+                var group = sources.Select(a => a.outputAudioMixerGroup).FirstOrDefault(g => g != null);
+                foreach (var a in sources) a.enabled = false; // replaced by the louder copies below
+                if (clip == null)
+                {
+                    var all = Resources.FindObjectsOfTypeAll<AudioClip>().Where(c => c != null).ToList();
+                    clip = all.FirstOrDefault(c => c.name == "ExplosionNear_01") ?? all.FirstOrDefault(c => c.name == "Steam_BoilerExplosion_01")
+                        ?? all.FirstOrDefault(c => c.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0);
+                }
+                if (group == null)
+                    group = Resources.FindObjectsOfTypeAll<AudioSource>()
+                        .Where(a => a != null && a.clip != null && a.clip.name.IndexOf("explo", StringComparison.OrdinalIgnoreCase) >= 0)
+                        .Select(a => a.outputAudioMixerGroup).FirstOrDefault(g => g != null);
                 if (clip == null) { Log.Info("No explosion sound found in the game; blast is silent."); return; }
-                foreach (var pitch in new[] { 1f, 0.7f })
+                foreach (var pitch in new[] { 1f, 1f, 0.75f })
                 {
                     var go = new GameObject("IronSpan_BlastSound");
                     go.transform.position = at;
                     var a = go.AddComponent<AudioSource>();
                     a.clip = clip;
+                    if (group != null) a.outputAudioMixerGroup = group;
                     a.volume = 1f;
                     a.pitch = pitch;
                     a.spatialBlend = 1f;
                     a.rolloffMode = AudioRolloffMode.Logarithmic;
-                    a.minDistance = 40f;
-                    a.maxDistance = 2000f;
+                    a.minDistance = 80f;
+                    a.maxDistance = 3000f;
                     a.dopplerLevel = 0f;
                     a.priority = 0;
                     a.Play();
                     UnityEngine.Object.Destroy(go, clip.length / pitch + 0.5f);
                 }
-                Log.Info($"Blast sound: {clip.name} ({clip.length:F1} s; candidates {string.Join(", ", clips.Select(c => c.name))}).");
+                Log.Info($"Blast sound: {clip.name} ({clip.length:F1} s, mixer {(group != null ? group.name : "none")}).");
             }
             catch (Exception e) { Log.Warn($"Blast sound failed: {e.Message}"); }
         }
 
-        private static IEnumerator Dust(Vector3 at, Transform parent)
+        /// <summary>A bright orange flash lighting up the dock for a moment.</summary>
+        private static IEnumerator Flash(Vector3 at, Transform parent)
         {
-            yield return new WaitForSeconds(0.8f);
-            var cloud = Rock(null, Vector3.zero, Vector3.one, new Color(0.55f, 0.5f, 0.45f));
-            cloud.name = "IronSpan_BlastDust";
-            var mf = cloud.GetComponent<MeshFilter>();
-            if (mf != null) mf.sharedMesh = JaggedMesh(mf.sharedMesh);
-            cloud.transform.SetParent(parent, true);
-            cloud.transform.position = at + Vector3.up * 2f;
-            var r = cloud.GetComponent<Renderer>();
-            if (r != null && _fireMat != null) r.material = _fireMat;
-            float t = 0f, dur = 5f;
-            while (t < dur && cloud != null)
+            var go = new GameObject("IronSpan_BlastLight");
+            go.transform.SetParent(parent, true);
+            go.transform.position = at + Vector3.up * 3f;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.6f, 0.25f);
+            light.range = 150f;
+            float t = 0f;
+            while (t < 1.5f && go != null)
             {
                 t += Time.deltaTime;
-                float k = t / dur;
-                cloud.transform.localScale = Vector3.one * Mathf.Lerp(6f, 26f, Mathf.Sqrt(k));
-                cloud.transform.position = at + Vector3.up * Mathf.Lerp(2f, 9f, k);
-                float a = Mathf.Lerp(0.6f, 0f, k);
-                if (r != null) { r.material.color = new Color(0.5f * a, 0.45f * a, 0.4f * a, a); r.material.SetColor("_EmissionColor", Color.black); }
+                light.intensity = Mathf.Lerp(14f, 0f, t / 1.5f);
                 yield return null;
             }
-            if (cloud != null) UnityEngine.Object.Destroy(cloud);
+            if (go != null) UnityEngine.Object.Destroy(go);
         }
+
+        /// <summary>Only if the game's explosion effect can't be found: a smooth glowing fireball.</summary>
+        private static IEnumerator FallbackFireball(Vector3 at, Transform parent)
+        {
+            var ball = new GameObject("IronSpan_Fireball");
+            ball.transform.SetParent(parent, true);
+            ball.transform.position = at;
+            ball.AddComponent<MeshFilter>().sharedMesh = RockMesh(99, roughness: 0.15f);
+            var r = ball.AddComponent<MeshRenderer>();
+            var shader = Shader.Find("Standard");
+            if (shader != null) { r.material = new Material(shader); r.material.EnableKeyword("_EMISSION"); }
+            float t = 0f, dur = 2.2f;
+            while (t < dur && ball != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur), grow = 1f - (1f - k) * (1f - k) * (1f - k);
+                ball.transform.localScale = Vector3.one * Mathf.Lerp(1f, 16f, grow);
+                ball.transform.position = at + Vector3.up * (grow * 5f);
+                Color c = Color.Lerp(new Color(1f, 0.8f, 0.3f), new Color(0.3f, 0.12f, 0.05f), k);
+                if (r.material != null) { r.material.color = c; r.material.SetColor("_EmissionColor", c * Mathf.Lerp(6f, 0f, k)); }
+                yield return null;
+            }
+            if (ball != null) UnityEngine.Object.Destroy(ball);
+        }
+
+        // ---------------- the heap ----------------
 
         private static GameObject Build()
         {
@@ -214,156 +208,168 @@ namespace IronSpan.Story
                 var p = hit.closestPoint.Value;
                 Vector3 centre = (Vector3)p.position + SiteMarkers.CurrentMove();
                 Vector3 fwd = Vector3.ProjectOnPlane(p.forward, Vector3.up).normalized;
-                Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized;
-                // On the chute side (toward the loading machine), clear of the rails.
-                if (Vector3.Dot(machine.transform.position - centre, side) < 0) side = -side;
+                Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+                bool flip = Vector3.Dot(machine.transform.position - centre, right) < 0; // +x must point at the loader
 
                 var root = new GameObject("IronSpan_Rockslide_IME");
                 root.transform.SetParent(rail.transform, true);
-                // Origin at the track centre opposite the loader; +x points toward the loader and chute.
                 root.transform.position = centre;
-                root.transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(0f, Vector3.SignedAngle(Vector3.Cross(Vector3.up, fwd), side, Vector3.up) > 90f ? 180f : 0f, 0f);
-                var shapes = RockShapes();
+                root.transform.rotation = Quaternion.LookRotation(flip ? -fwd : fwd, Vector3.up);
+                var look = RockLook();
                 var rng = new System.Random(2026);
-                // A heap that covers the loader panel and climbs the chute: big rocks low and wide, smaller ones
-                // stacked higher against the structure. Kept clear of the rails (cars are about 1.6 m either side).
-                int rocksMade = 0;
-                for (int i = 0; i < 16; i++, rocksMade++)
+                // Big rocks low and wide over the panel, smaller ones stacked higher against the building.
+                // Inner edges stay at least 2.2 m from the track centre, so passing cars never clip a rock.
+                for (int i = 0; i < 16; i++)
                 {
                     bool upper = i >= 10;
                     float along = (float)(rng.NextDouble() * 16 - 8);
                     float size = upper ? 1.5f + (float)rng.NextDouble() * 1.5f : 2.5f + (float)rng.NextDouble() * 2.5f;
-                    // Inner edge stays at least 2.2 m from the track centre, so passing cars never clip a rock.
                     float across = 2.2f + size * 0.5f + (float)rng.NextDouble() * (upper ? 2f : 3f);
                     float height = upper ? 2f + (float)rng.NextDouble() * 2.5f : size * 0.25f;
-                    var rock = Rock(root.transform, shapes.Count > 0 ? (Shape?)shapes[i % shapes.Count] : null,
-                        new Vector3(across, height, along), size, new Color(0.42f, 0.38f, 0.33f));
+                    var rock = new GameObject("IronSpan_Rock");
+                    rock.transform.SetParent(root.transform, false);
+                    rock.transform.localPosition = new Vector3(across, height, along);
                     rock.transform.localRotation = Quaternion.Euler(rng.Next(-25, 25), rng.Next(0, 360), rng.Next(-25, 25));
+                    rock.transform.localScale = new Vector3(size, size * (0.55f + (float)rng.NextDouble() * 0.25f), size * (0.85f + (float)rng.NextDouble() * 0.3f)) * 0.5f;
+                    rock.AddComponent<MeshFilter>().sharedMesh = RockMesh(i % 5, roughness: 0.35f);
+                    rock.AddComponent<MeshRenderer>().sharedMaterial = look;
                 }
-                LogSurroundings(machine.transform.position);
-                Log.Info($"Rockslide placed at the Iron Ore Mine East chute ({rocksMade} rocks).");
+                int loaders = WarehouseMachineController.allControllers.Count(m => m != null && m.warehouseMachine?.WarehouseTrack?.ID?.yardId == "IME");
+                Log.Info($"Rockslide placed at the Iron Ore Mine East chute (16 rocks; IME has {loaders} loading machine(s), the one on {TrackName()} is buried).");
                 return root;
             }
             catch (Exception e) { Log.Warn($"Rockslide at IME failed: {e.Message}"); return null; }
         }
 
-        private struct Shape { public Mesh Mesh; public Material[] Materials; }
-        private static List<Shape> _shapes;
+        private static readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
+        private static Material _rockMat;
 
         /// <summary>
-        /// Borrows the game's own rock meshes (the boulders lying around the hills) so the slide looks like real
-        /// stone. Only the mesh and its materials are reused; nothing in the world is changed.
+        /// A smooth, irregular boulder: a finely divided sphere (about 5,000 faces) pushed in and out by layered
+        /// noise, with a few flat fracture faces. Each seed gives a different stone.
         /// </summary>
-        private static List<Shape> RockShapes()
+        private static Mesh RockMesh(int seed, float roughness)
         {
-            if (_shapes != null && _shapes.All(x => x.Mesh != null)) return _shapes;
-            _shapes = new List<Shape>();
-            try
+            if (_meshes.TryGetValue(seed * 1000 + (int)(roughness * 100), out var cached) && cached != null) return cached;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            Icosphere(4, verts, tris);
+            var rng = new System.Random(seed + 11);
+            var off = new Vector3((float)rng.NextDouble() * 50f, (float)rng.NextDouble() * 50f, (float)rng.NextDouble() * 50f);
+            var cuts = Enumerable.Range(0, 4).Select(_ => new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f).normalized).ToArray();
+            var cutDepth = cuts.Select(_ => 0.75f + (float)rng.NextDouble() * 0.15f).ToArray();
+            var uvs = new Vector2[verts.Count];
+            for (int i = 0; i < verts.Count; i++)
             {
-                var found = Resources.FindObjectsOfTypeAll<MeshFilter>()
-                    .Where(f => f != null && f.sharedMesh != null && f.gameObject.scene.IsValid() && LooksLikeRock(f.gameObject.name + " " + f.sharedMesh.name))
-                    .Select(f => new { f, r = f.GetComponent<MeshRenderer>() })
-                    .Where(x => x.r != null && x.r.sharedMaterials != null && x.r.sharedMaterials.Length > 0 && x.r.sharedMaterials.All(m => m != null))
-                    .Where(x => { var e = x.f.sharedMesh.bounds.size; float m = Mathf.Max(e.x, Mathf.Max(e.y, e.z)); return m > 0.5f && m < 40f; })
-                    .GroupBy(x => x.f.sharedMesh).Select(g => g.First())
-                    .Take(6).ToList();
-                foreach (var x in found) _shapes.Add(new Shape { Mesh = x.f.sharedMesh, Materials = x.r.sharedMaterials });
-                Log.Info(found.Count > 0
-                    ? $"Rockslide uses the game's rock meshes: {string.Join(", ", found.Select(x => x.f.sharedMesh.name))}."
-                    : "No rock meshes found in the world; the rockslide uses plain shapes.");
-            }
-            catch (Exception e) { Log.Warn($"Looking for rock meshes failed: {e.Message}"); }
-            return _shapes;
-        }
-
-        private static bool LooksLikeRock(string name)
-        {
-            string n = name.ToLowerInvariant();
-            return (n.Contains("rock") || n.Contains("boulder") || n.Contains("stone") || n.Contains("cliff")) &&
-                   !n.Contains("rocket") && !n.Contains("lod1") && !n.Contains("lod2") && !n.Contains("lod3") && !n.Contains("collider");
-        }
-
-        private static GameObject Rock(Transform parent, Shape? shape, Vector3 localPos, float size, Color color)
-        {
-            if (shape.HasValue && shape.Value.Mesh != null)
-            {
-                var go = new GameObject("Rock");
-                go.transform.SetParent(parent, false);
-                go.transform.localPosition = localPos;
-                var e = shape.Value.Mesh.bounds.size;
-                float m = Mathf.Max(e.x, Mathf.Max(e.y, e.z));
-                go.transform.localScale = Vector3.one * (size / Mathf.Max(m, 0.01f));
-                go.AddComponent<MeshFilter>().sharedMesh = shape.Value.Mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterials = shape.Value.Materials;
-                return go;
-            }
-            var j = Rock(parent, localPos, new Vector3(size, size * 0.7f, size * 1.1f), color);
-            var mf = j.GetComponent<MeshFilter>();
-            if (mf != null) mf.sharedMesh = JaggedMesh(mf.sharedMesh);
-            return j;
-        }
-
-        private static Mesh _jagged;
-
-        /// <summary>A lumpy, faceted stone made from the sphere by pushing its points in and out.</summary>
-        private static Mesh JaggedMesh(Mesh sphere)
-        {
-            if (_jagged != null) return _jagged;
-            var v = sphere.vertices;
-            var tris = sphere.triangles;
-            var outV = new Vector3[tris.Length];
-            var outT = new int[tris.Length];
-            for (int i = 0; i < tris.Length; i++)
-            {
-                var q = v[tris[i]];
-                // Same displacement for the same point, so seams stay closed; flat faces give hard rock edges.
-                float n = Mathf.PerlinNoise(q.x * 3.1f + 7f, q.z * 3.1f + q.y * 2.3f + 3f);
-                float flat = Mathf.Abs(q.y) > 0.3f ? 0.75f : 1f;
-                outV[i] = new Vector3(q.x, q.y * flat, q.z) * (0.7f + 0.6f * n);
-                outT[i] = i;
-            }
-            _jagged = new Mesh { name = "IronSpan_Rock", vertices = outV, triangles = outT };
-            _jagged.RecalculateNormals();
-            _jagged.RecalculateBounds();
-            return _jagged;
-        }
-
-        /// <summary>Lists what stands near the loader, so the heap can be aimed at the chute.</summary>
-        private static void LogSurroundings(Vector3 at)
-        {
-            try
-            {
-                var names = Resources.FindObjectsOfTypeAll<MeshRenderer>()
-                    .Where(r => r != null && r.gameObject.scene.IsValid() && r.gameObject.activeInHierarchy)
-                    .Select(r => new { r.gameObject.name, d = Vector3.Distance(r.bounds.center, at), r.bounds })
-                    .Where(x => x.d < 20f && !x.name.StartsWith("Rock") && !x.name.StartsWith("IronSpan"))
-                    .OrderBy(x => x.d).Take(25)
-                    .Select(x => $"{x.name} ({x.d:F1} m, size {x.bounds.size.x:F0}x{x.bounds.size.y:F0}x{x.bounds.size.z:F0})");
-                Log.Info("Near the IME loader: " + string.Join("; ", names));
-            }
-            catch (Exception e) { Log.Warn($"Listing IME surroundings failed: {e.Message}"); }
-        }
-
-        private static GameObject Rock(Transform parent, Vector3 localPos, Vector3 scale, Color color)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var col = go.GetComponent<Collider>();
-            if (col != null) UnityEngine.Object.Destroy(col);
-            if (parent != null) go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            var r = go.GetComponent<Renderer>();
-            if (r != null)
-            {
-                if (_material == null)
+                var d = verts[i];
+                float n = Fbm(d * 1.6f + off) * roughness;
+                var v = d * (1f + n);
+                for (int c = 0; c < cuts.Length; c++)
                 {
-                    var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
-                    if (shader != null) _material = new Material(shader);
+                    float over = Vector3.Dot(v, cuts[c]) - cutDepth[c];
+                    if (over > 0) v -= cuts[c] * over; // flatten: a broken face
                 }
-                if (_material != null) r.material = _material;
-                r.material.color = color;
+                verts[i] = v;
+                uvs[i] = new Vector2(Mathf.Atan2(d.z, d.x) / (2 * Mathf.PI) + 0.5f, d.y * 0.5f + 0.5f) * 2f;
             }
-            return go;
+            var mesh = new Mesh { name = "IronSpan_Rock" + seed };
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.uv = uvs;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            _meshes[seed * 1000 + (int)(roughness * 100)] = mesh;
+            return mesh;
         }
+
+        private static float Fbm(Vector3 p)
+        {
+            float sum = 0f, amp = 1f, freq = 1f;
+            for (int o = 0; o < 4; o++)
+            {
+                var q = p * freq;
+                float n = (Mathf.PerlinNoise(q.x, q.y) + Mathf.PerlinNoise(q.y + 31f, q.z) + Mathf.PerlinNoise(q.z + 17f, q.x + 5f)) / 3f;
+                sum += (n - 0.5f) * 2f * amp;
+                amp *= 0.5f; freq *= 2.1f;
+            }
+            return sum;
+        }
+
+        private static void Icosphere(int subdivisions, List<Vector3> verts, List<int> tris)
+        {
+            float t = (1f + Mathf.Sqrt(5f)) / 2f;
+            foreach (var v in new[] { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+                                      new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+                                      new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) })
+                verts.Add(v.normalized);
+            tris.AddRange(new[] { 0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                                  3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1 });
+            for (int s = 0; s < subdivisions; s++)
+            {
+                var mid = new Dictionary<long, int>();
+                var next = new List<int>();
+                int Mid(int a, int b)
+                {
+                    long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                    if (mid.TryGetValue(key, out int idx)) return idx;
+                    verts.Add(((verts[a] + verts[b]) * 0.5f).normalized);
+                    mid[key] = verts.Count - 1;
+                    return verts.Count - 1;
+                }
+                for (int i = 0; i < tris.Count; i += 3)
+                {
+                    int a = tris[i], b = tris[i + 1], c = tris[i + 2];
+                    int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                    next.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                }
+                tris.Clear(); tris.AddRange(next);
+            }
+        }
+
+        /// <summary>A granite-like material: grey-brown with darker veins and light speckles, matte.</summary>
+        private static Material RockLook()
+        {
+            if (_rockMat != null) return _rockMat;
+            const int size = 512;
+            var tex = new Texture2D(size, size, TextureFormat.RGB24, true) { name = "IronSpan_RockTex", wrapMode = TextureWrapMode.Repeat };
+            var px = new Color32[size * size];
+            var rng = new System.Random(7);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size * 8f, v = y / (float)size * 8f;
+                    float n = Mathf.PerlinNoise(u, v) * 0.55f + Mathf.PerlinNoise(u * 3f + 9f, v * 3f) * 0.3f + Mathf.PerlinNoise(u * 9f, v * 9f + 4f) * 0.15f;
+                    float vein = Mathf.Abs(Mathf.PerlinNoise(u * 1.5f + 20f, v * 0.6f) - 0.5f) < 0.03f ? 0.7f : 1f;
+                    float speck = rng.NextDouble() < 0.04 ? 1.25f : 1f;
+                    float g = (0.32f + n * 0.3f) * vein * speck;
+                    px[y * size + x] = new Color(g * 1.05f, g * 1.0f, g * 0.92f);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true);
+            var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
+            _rockMat = new Material(shader) { name = "IronSpan_Rock", mainTexture = tex };
+            if (_rockMat.HasProperty("_Glossiness")) _rockMat.SetFloat("_Glossiness", 0.08f);
+            return _rockMat;
+        }
+    }
+
+    /// <summary>While the rockslide covers the IME loading dock panel, its lever does nothing.</summary>
+    [HarmonyPatch(typeof(WarehouseMachineController), "StartLoadSequence")]
+    internal static class BuriedLoadPatch
+    {
+        private static bool Prefix(WarehouseMachineController __instance) => !Rubble.Buries(__instance);
+    }
+
+    [HarmonyPatch(typeof(WarehouseMachineController), "StartUnloadSequence")]
+    internal static class BuriedUnloadPatch
+    {
+        private static bool Prefix(WarehouseMachineController __instance) => !Rubble.Buries(__instance);
+    }
+
+    [HarmonyPatch(typeof(WarehouseMachineController), nameof(WarehouseMachineController.ActivateExternally))]
+    internal static class BuriedRemotePatch
+    {
+        private static bool Prefix(WarehouseMachineController __instance) => !Rubble.Buries(__instance);
     }
 }
