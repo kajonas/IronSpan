@@ -130,6 +130,8 @@ namespace IronSpan
                     GUILayout.Label($"   {state} {t.OrderLine()}{jobText}");
                 }
                 GUILayout.Label("   " + IronSpan.Story.Chapter2.StockpileLine(st));
+                GUILayout.Label($"   Iron ore {IronSpan.Story.Chapter2.TonnesLine(st.OreTonnes, IronSpan.Story.Chapter2.OreTarget, st)} · " +
+                                $"coal {IronSpan.Story.Chapter2.TonnesLine(st.CoalTonnes, IronSpan.Story.Chapter2.CoalTarget, st)}");
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Test: offer job here now", GUILayout.Width(220)))
@@ -138,6 +140,12 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter2.DevCompleteNext();
             if (GUILayout.Button("Test: reset Chapter 2", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter2.DevReset();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: add 500 t ore", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevAddTonnes(500f, 0f);
+            if (GUILayout.Button("Test: add 500 t coal", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevAddTonnes(0f, 500f);
             GUILayout.EndHorizontal();
         }
 

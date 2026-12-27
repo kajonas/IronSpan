@@ -80,7 +80,19 @@ namespace IronSpan.Licenses
             Gate = () => Story.Chapter1.IsComplete && Owns(Surveyor) && Owns(JobLicenses.Hazmat2),
         };
 
-        public static readonly IronSpanLicense[] All = { Surveyor, HeavyIndustry, BlastingCertificate };
+        public static readonly IronSpanLicense HotMetal = new IronSpanLicense
+        {
+            Id = IdPrefix + "HotMetal",
+            Flag = (JobLicenses)(1 << 23),
+            TextKey = "ironspan/license_hotmetal",
+            Price = 200_000f,
+            Color = new Color(0.9f, 0.45f, 0.15f),
+            IconFrom = JobLicenses.Hazmat3,
+            ShownRequirement = JobLicenses.Hazmat1,
+            Gate = () => Story.Chapter2.IsComplete && Owns(HeavyIndustry),
+        };
+
+        public static readonly IronSpanLicense[] All = { Surveyor, HeavyIndustry, BlastingCertificate, HotMetal };
 
         // Vanilla job license flags as shipped (other mods may add more to the enum at runtime).
         private static readonly JobLicenses[] VanillaJobLicenses =

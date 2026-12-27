@@ -38,6 +38,9 @@ namespace IronSpan.Story
 
         public static bool Has(string taskId) => Live.TryGetValue(taskId, out var c) && IsAlive(c);
 
+        /// <summary>True when the player has taken this job (it is in progress).</summary>
+        public static bool IsTaken(string taskId) => JobFor(taskId)?.State == JobState.InProgress;
+
         public static Job JobFor(string taskId) => Has(taskId) ? Live[taskId].currentJobInChain : null;
 
         public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);

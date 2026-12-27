@@ -37,6 +37,12 @@ namespace IronSpan.Core
                 "Available after Chapter 1 (The Survey). Requires Hazmat 2.",
             ["ironspan/license_blasting_item"] = "Blasting Certificate",
             ["ironspan/license_blasting_info"] = "Blasting Certificate Info",
+
+            ["ironspan/license_hotmetal"] = "Hot Metal",
+            ["ironspan/license_hotmetal_desc"] = "Operation Iron Span. Crew the Steel Mill's hot-metal line: torpedo cars of molten iron " +
+                "from the blast furnace to the steel shop. Available after Chapter 2 (Breaking Ground). Requires Heavy Industry.",
+            ["ironspan/license_hotmetal_item"] = "Hot Metal License",
+            ["ironspan/license_hotmetal_info"] = "Hot Metal License Info",
         };
 
         /// <summary>Supplies the Surveyor description once the chapter has started (set by the story code).</summary>

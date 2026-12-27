@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DV.Logic.Job;
 using DV.ThingTypes;
+using DV.ThingTypes.TransitionHelpers;
 using DV.Utils;
 using HarmonyLib;
 using IronSpan.Cargo;
@@ -189,6 +190,7 @@ namespace IronSpan.Story
                     Rubble.Update(st.Started && !st.Blasted);
                     foreach (var t in Tasks)
                         if (IsOpen(t, st) && !ModJobs.Has(t.Id) && PlayerNear(t.SourceYard)) TryOffer(t);
+                    SupplyPriority(st, station: null);
                 }
                 catch (Exception e) { Log.Error("Chapter 2 tick failed.", e); }
             }
@@ -201,6 +203,7 @@ namespace IronSpan.Story
             if (st == null || !st.Started || st.Complete || station?.stationInfo == null) return;
             foreach (var t in Tasks)
                 if (t.SourceYard == station.stationInfo.YardID && IsOpen(t, st) && !ModJobs.Has(t.Id)) TryOffer(t);
+            SupplyPriority(st, station);
         }
 
         private static bool PlayerNear(string yard)
@@ -312,6 +315,118 @@ namespace IronSpan.Story
                 string y = yard;
                 yield return new SiteMarkers.Pin("c2_" + y, () => StationController.GetStationByYardID(y)?.transform.position);
             }
+            // Stage 3: a green pin on each feeder station of a target not yet met.
+            if (!ChuteCleared(st)) yield break;
+            foreach (var yard in OpenStockpileCargos(st).SelectMany(c => Feeders(c)).Distinct())
+            {
+                string y = yard;
+                yield return new SiteMarkers.Pin("c2f_" + y, () => StationController.GetStationByYardID(y)?.transform.position, SiteMarkers.FeederColor);
+            }
+        }
+
+
+        // ---------------- stage 3: stockpile ----------------
+
+        public static IEnumerable<CargoType> OpenStockpileCargos(Chapter2State st)
+        {
+            if (st == null || st.Complete) yield break;
+            if (st.OreTonnes < OreTarget) yield return CargoType.IronOre;
+            if (st.CoalTonnes < CoalTarget) yield return CargoType.Coal;
+        }
+
+        private static bool StockpileOpen(Chapter2State st) => st != null && st.Started && !st.Complete && ChuteCleared(st);
+
+        /// <summary>Called for every completed job: counts iron ore and coal hauled into the Steel Mill.</summary>
+        public static void OnJobCompleted(Job job)
+        {
+            var st = State;
+            if (!StockpileOpen(st) || job == null) return;
+            float ore = 0f, coal = 0f;
+            foreach (var d in JobCargo.Transports(job))
+            {
+                if (d.destinationTrack?.ID?.yardId != MillYard || d.cargoTypePerCar == null) continue;
+                for (int i = 0; i < d.cargoTypePerCar.Count; i++)
+                {
+                    var c = d.cargoTypePerCar[i];
+                    if (c != CargoType.IronOre && c != CargoType.Coal) continue;
+                    float amount = d.cars != null && d.cars.Count > 0 ? d.totalCargoAmount / d.cars.Count : 1f;
+                    float tonnes = c.ToV2().massPerUnit * amount / 1000f;
+                    if (c == CargoType.IronOre) ore += tonnes; else coal += tonnes;
+                }
+            }
+            if (ore <= 0f && coal <= 0f) return;
+            AddTonnes(st, ore, coal, $"job {job.ID}");
+        }
+
+        private static void AddTonnes(Chapter2State st, float ore, float coal, string from)
+        {
+            bool oreWasOpen = st.OreTonnes < OreTarget, coalWasOpen = st.CoalTonnes < CoalTarget;
+            st.OreTonnes += ore;
+            st.CoalTonnes += coal;
+            Log.Info($"Stockpile +{ore:F0} t ore, +{coal:F0} t coal from {from}: now {st.OreTonnes:F0} t ore, {st.CoalTonnes:F0} t coal.");
+            var parts = new List<string>();
+            if (ore > 0f) parts.Add($"{ore:N0} t of iron ore ({Math.Min(st.OreTonnes, OreTarget):N0} of {OreTarget:N0} t)");
+            if (coal > 0f) parts.Add($"{coal:N0} t of coal ({Math.Min(st.CoalTonnes, CoalTarget):N0} of {CoalTarget:N0} t)");
+            bool oreMet = oreWasOpen && st.OreTonnes >= OreTarget, coalMet = coalWasOpen && st.CoalTonnes >= CoalTarget;
+            if (st.OreTonnes >= OreTarget && st.CoalTonnes >= CoalTarget) { Complete(st); return; }
+            string msg = "Steel Mill stockpile: " + string.Join(" and ", parts) + ".";
+            if (oreMet) msg += " The iron ore target is met; only coal is needed now.";
+            if (coalMet) msg += " The coal target is met; only iron ore is needed now.";
+            Notify.Show(msg, 10f);
+            if (oreMet || coalMet) foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id) && !OpenStockpileCargos(st).Any(c => id.StartsWith(SupplyPrefix(c)))) ModJobs.Withdraw(id);
+            WorkOrder.RefreshAll();
+        }
+
+        private static void Complete(Chapter2State st)
+        {
+            st.Complete = true;
+            Guard.State.Chapter = Math.Max(Guard.State.Chapter, 3);
+            foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
+            Log.Info("Chapter 2 (Breaking Ground) complete.");
+            Notify.Show("Chapter 2 complete: the Steel Mill has its 1,200 t of iron ore and 800 t of coal, and the Iron Ore Mine East dock " +
+                        "is back in service. The mill is ready to relight. The Hot Metal license is now on sale at the Career Manager.", 20f);
+            WorkOrder.RefreshAll();
+        }
+
+        // Supply Priority (Heavy Industry): a feeder station always offers at least one job for a cargo still needed.
+        private const int SupplyCars = 10;
+        private static string SupplyPrefix(CargoType c) => "sp_" + (c == CargoType.IronOre ? "ore" : "coal") + "_";
+        private static IEnumerable<string> SupplyJobIds() =>
+            new[] { CargoType.IronOre, CargoType.Coal }.SelectMany(c => Feeders(c).Select(y => SupplyPrefix(c) + y)).ToList();
+
+        private static void SupplyPriority(Chapter2State st, StationController station)
+        {
+            if (!StockpileOpen(st) || !IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return;
+            var mill = StationController.GetStationByYardID(MillYard);
+            if (mill == null) return;
+            foreach (var cargo in OpenStockpileCargos(st).ToList())
+                foreach (var yard in Feeders(cargo))
+                {
+                    if (station != null ? station.stationInfo?.YardID != yard : !PlayerNear(yard)) continue;
+                    string id = SupplyPrefix(cargo) + yard;
+                    if (ModJobs.Has(id)) continue;
+                    if (RetryAt.TryGetValue(id, out var at) && Time.time < at) continue;
+                    RetryAt[id] = Time.time + 30f;
+                    var src = StationController.GetStationByYardID(yard);
+                    if (src?.logicStation == null || OffersCargoTo(src, cargo, MillYard)) continue;
+                    var why = ModJobs.Create(id, src, mill, null, cargo, SupplyCars, (JobLicenses)0);
+                    Log.Info(why == null ? $"Supply Priority: added a {cargo} job at {yard} for the Steel Mill."
+                                         : $"Supply Priority couldn't add a {cargo} job at {yard}: {why}. Trying again in 30 s.");
+                }
+        }
+
+        private static bool OffersCargoTo(StationController src, CargoType cargo, string destYard) =>
+            src.logicStation.availableJobs.Any(j => JobCargo.Transports(j).Any(d =>
+                d.destinationTrack?.ID?.yardId == destYard && d.cargoTypePerCar != null && d.cargoTypePerCar.Contains(cargo)));
+
+        /// <summary>Test: add tonnes to the stockpile without hauling.</summary>
+        public static string DevAddTonnes(float ore, float coal)
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            if (!StockpileOpen(st)) return "The stockpile isn't open (finish stages 1 and 2 first).";
+            AddTonnes(st, ore, coal, "the test button");
+            return $"Added {ore + coal:N0} t.";
         }
 
         // ---------------- test buttons and removal ----------------
@@ -323,7 +438,7 @@ namespace IronSpan.Story
             if (st == null) return "Load a career first.";
             if (!st.Started) return "Chapter 2 hasn't started. Own Blasting Certificate first (Chapter 1 complete).";
             var t = Tasks.FirstOrDefault(x => IsOpen(x, st));
-            if (t == null) return st.Blasted ? "All hauls are done (stockpile comes in round 2)." : "Waiting for the blast to finish.";
+            if (t == null) return st.Blasted ? "All hauls are done. Haul ore and coal to the Steel Mill, or use the add-500-t buttons." : "Waiting for the blast to finish.";
             ModJobs.Withdraw(t.Id);
             OnDelivered(t.Id, null);
             return $"Marked '{t.Label}' as delivered.";
@@ -335,6 +450,7 @@ namespace IronSpan.Story
             var st = State;
             if (st == null) return "Load a career first.";
             foreach (var t in Tasks) ModJobs.Withdraw(t.Id);
+            foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
             Guard.State.Chapter2 = new Chapter2State();
             RetryAt.Clear();
             if (Chapter1.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.BlastingCertificate)) Start(printedWithLicense: false);
@@ -400,6 +516,64 @@ namespace IronSpan.Story
                 rules.unloadStartingJobSupported = __state[1];
             }
             catch (Exception e) { Log.Warn($"Restoring IME job rules failed: {e.Message}"); }
+        }
+    }
+
+    /// <summary>The transport legs of a job, nested tasks included.</summary>
+    internal static class JobCargo
+    {
+        public static List<TaskData> Transports(Job job)
+        {
+            var list = new List<TaskData>();
+            if (job?.tasks != null) foreach (var t in job.tasks) Collect(t, list);
+            return list;
+        }
+
+        private static void Collect(Task t, List<TaskData> list)
+        {
+            if (t == null) return;
+            var d = t.GetTaskData();
+            if (d == null) return;
+            if (d.type == TaskType.Transport) list.Add(d);
+            if (d.nestedTasks != null) foreach (var n in d.nestedTasks) Collect(n, list);
+        }
+
+        /// <summary>Most cars of one cargo in any single transport leg.</summary>
+        public static int LargestBlock(Job job) =>
+            Transports(job).Where(d => d.cargoTypePerCar != null)
+                .Select(d => d.cargoTypePerCar.GroupBy(c => c).Select(g => g.Count()).DefaultIfEmpty(0).Max())
+                .DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>Counts completed jobs toward the Chapter 2 stockpile.</summary>
+    [HarmonyPatch(typeof(Job), nameof(Job.CompleteJob))]
+    internal static class JobCompletedPatch
+    {
+        private static void Postfix(Job __instance)
+        {
+            try { Chapter2.OnJobCompleted(__instance); }
+            catch (Exception e) { Log.Warn($"Counting the stockpile failed: {e.Message}"); }
+        }
+    }
+
+    /// <summary>
+    /// Unit Train (Heavy Industry): a job moving 20 or more cars of one cargo pays 25% more. Applied to the base
+    /// payment, so the job booklet shows it and the validator pays it.
+    /// </summary>
+    [HarmonyPatch(typeof(Job), nameof(Job.GetBasePaymentForTheJob))]
+    internal static class UnitTrainPatch
+    {
+        public const int MinCars = 20;
+        public const float Bonus = 0.25f;
+
+        private static void Postfix(Job __instance, ref float __result)
+        {
+            try
+            {
+                if (__result <= 0f || !IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return;
+                if (JobCargo.LargestBlock(__instance) >= MinCars) __result *= 1f + Bonus;
+            }
+            catch { }
         }
     }
 }

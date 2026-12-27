@@ -30,7 +30,8 @@ namespace IronSpan.Story
         {
             public string Id;
             public Func<Vector3?> Position;
-            public Pin(string id, Func<Vector3?> position) { Id = id; Position = position; }
+            public Color? Color;   // null = the magenta pickup colour
+            public Pin(string id, Func<Vector3?> position, Color? color = null) { Id = id; Position = position; Color = color; }
         }
 
         /// <summary>Pins from later chapters (set by the chapter); drawn with the survey pins.</summary>
@@ -246,10 +247,12 @@ namespace IronSpan.Story
             pin.transform.localPosition = new Vector3(Mathf.Lerp(-bounds.x, bounds.x, nx), yOff, Mathf.Lerp(-bounds.y, bounds.y, nz));
             // A magenta dot in a white ring: no vanilla marker uses either colour, so it stands out on the map.
             PinDisc(pin.transform, d * 1.35f, d * 0.12f, Color.white);
-            PinDisc(pin.transform, d, d * 0.2f, PinColor);
+            PinDisc(pin.transform, d, d * 0.2f, site.Color ?? PinColor);
         }
 
         private static readonly Color PinColor = new Color(1f, 0f, 0.8f);
+        /// <summary>Lime green: feeder stations (Chapter 2 stockpile).</summary>
+        public static readonly Color FeederColor = new Color(0.55f, 1f, 0.1f);
 
         private static void PinDisc(Transform parent, float diameter, float height, Color color)
         {
