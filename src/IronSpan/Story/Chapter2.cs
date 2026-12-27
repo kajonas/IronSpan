@@ -265,6 +265,7 @@ namespace IronSpan.Story
             _blasting = true;
             // Wait for the player at the dock, so the rockslide and the blast are seen.
             float nextReminder = 0f;
+            int shown = 0;
             while (true)
             {
                 var st0 = State;
@@ -272,11 +273,12 @@ namespace IronSpan.Story
                 var panel = Rubble.Panel();
                 var player = PlayerManager.PlayerTransform;
                 if (panel != null && player != null && Vector3.Distance(player.position, panel.position) <= BlastTriggerDistance) break;
-                if (Time.time >= nextReminder)
+                if (shown < 5 && Time.time >= nextReminder)
                 {
                     Notify.Show($"The charges are at Iron Ore Mine East. Go to the green loading dock control panel on track {Rubble.TrackName()} " +
                                 "to set off the blast.", 12f);
                     nextReminder = Time.time + 120f;
+                    shown++;
                 }
                 yield return new WaitForSeconds(1f);
             }
