@@ -7,8 +7,8 @@ Install happens while the game is closed; then one session covers everything. St
 2. Handheld map: lime green pins (white ring) on the four feeder stations: Iron Ore Mine East and West (ore), Coal Mine South and East (coal). No magenta pins.
 3. The Hot Metal row appears in the test boxes list (one box per Iron Span license).
 
-## AB. Supply Priority (passed on 10-car jobs; 20-car version carried to Chapter 3 testing)
-1. Go to a feeder station (IME is easiest). Within a few seconds of arriving, if no ore job to the Steel Mill is on the board already, Iron Span adds one: 20 hopper cars of iron ore to the Steel Mill (10 if no track fits 20), paying the Unit Train bonus. Log: "Supply Priority: added a IronOre job at IME".
+## AB. Supply Priority (passed on 10-car jobs; 17-car version carried to Chapter 3 testing)
+1. Go to a feeder station (IME is easiest). Within a few seconds of arriving, if no ore job to the Steel Mill is on the board already, Iron Span adds one: 17 hopper cars of iron ore to the Steel Mill (the longest train that fits, down to 10), paying the Unit Train bonus at 17 or more. IME's longest track may fit only 16. Log: "Supply Priority: added a IronOre job at IME".
 2. Do the same at a coal mine if you're nearby (optional).
 
 ## AC. Real haul counts (PASSED 2026-12-27)
@@ -16,7 +16,7 @@ Install happens while the game is closed; then one session covers everything. St
 2. Message: "Steel Mill stockpile: N t of iron ore (N of 1,200 t)". The Work Order in your hotbar updates its ore line.
 
 ## AD. Unit Train (PASSED 2026-12-27)
-1. At a feeder station (IME, IMW, CMS or CME), press "Test: offer 20-car job here". The panel shows the job ID and its pay; the log shows the pay before and after the +25% bonus. The booklet on the board shows the higher number.
+1. At a feeder station (IME, IMW, CMS or CME), press "Test: offer unit train here" (17 cars; v0.4.8). The panel shows the job ID and its pay; the log shows the pay before and after the +25% bonus (17 or more cars of one cargo). The booklet on the board shows the higher number.
 
 ## AE. Targets and completion (PASSED 2026-12-27)
 1. Press "Test: add 500 t ore" three times. After the third: message "The iron ore target is met; only coal is needed now". The ore feeder pins (IME, IMW) go; coal pins stay. Any untaken Supply Priority ore job is withdrawn.
