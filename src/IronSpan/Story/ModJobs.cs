@@ -73,7 +73,8 @@ namespace IronSpan.Story
             var dstYard = dst.logicStation.yard;
             destTrack = destTrack
                 ?? PickTrack(yto, dstYard.TransferInTracks, length, onlyEmpty: false)
-                ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false);
+                ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false)
+                ?? PickTrack(yto, dstYard.TransferOutTracks, length, onlyEmpty: false); // long trains (e.g. SM-B4O/B6O)
             if (destTrack == null) return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
 
             var rail = startTrack.RailTrack();

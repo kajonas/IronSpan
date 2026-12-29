@@ -444,8 +444,8 @@ namespace IronSpan.Story
         }
 
         // Supply Priority (Heavy Industry): a feeder station always offers at least one job for a cargo still needed.
-        private const int SupplyCars = 20;      // a unit train (Unit Train bonus)
-        private const int SupplyCarsFallback = 10; // if no track fits 20
+        private const int SupplyCars = UnitTrainPatch.MinCars; // a unit train (Unit Train bonus)
+        private const int SupplyCarsMin = 10;                  // shortest train offered when tracks are short
         private static string SupplyPrefix(CargoType c) => "sp_" + (c == CargoType.IronOre ? "ore" : "coal") + "_";
         private static IEnumerable<string> SupplyJobIds() =>
             new[] { CargoType.IronOre, CargoType.Coal }.SelectMany(c => Feeders(c).Select(y => SupplyPrefix(c) + y)).ToList();
@@ -465,8 +465,10 @@ namespace IronSpan.Story
                     RetryAt[id] = Time.time + 30f;
                     var src = StationController.GetStationByYardID(yard);
                     if (src?.logicStation == null || OffersCargoTo(src, cargo, MillYard)) continue;
-                    var why = ModJobs.Create(id, src, mill, null, cargo, SupplyCars, (JobLicenses)0);
-                    if (why != null) why = ModJobs.Create(id, src, mill, null, cargo, SupplyCarsFallback, (JobLicenses)0);
+                    // The longest train that fits both ends, from a unit train down to 10 cars.
+                    string why = null;
+                    for (int n = SupplyCars; n >= SupplyCarsMin; n--)
+                        if ((why = ModJobs.Create(id, src, mill, null, cargo, n, (JobLicenses)0)) == null) break;
                     Log.Info(why == null ? $"Supply Priority: added a {cargo} job at {yard} for the Steel Mill."
                                          : $"Supply Priority couldn't add a {cargo} job at {yard}: {why}. Trying again in 30 s.");
                 }
@@ -476,7 +478,7 @@ namespace IronSpan.Story
             src.logicStation.availableJobs.Any(j => JobCargo.Transports(j).Any(d =>
                 d.destinationTrack?.ID?.yardId == destYard && d.cargoTypePerCar != null && d.cargoTypePerCar.Contains(cargo)));
 
-        /// <summary>Test: offer a 20-car job of this feeder station's cargo to the Steel Mill (checks the Unit Train bonus).</summary>
+        /// <summary>Test: offer a unit-train job of this feeder station's cargo to the Steel Mill (checks the Unit Train bonus).</summary>
         public static string DevOfferUnitTrain()
         {
             var st = State;
@@ -493,7 +495,7 @@ namespace IronSpan.Story
                     if (why == null && ModJobs.JobFor(id) is Job j)
                         return $"Offered job {j.ID}: {UnitTrainPatch.MinCars} cars of {cargo} to the Steel Mill, pay {j.GetBasePaymentForTheJob():N0} " +
                                $"(includes the Unit Train bonus if you own Heavy Industry).";
-                    return $"Couldn't offer a 20-car job at {yard}: {why}.";
+                    return $"Couldn't offer a unit-train job at {yard}: {why}.";
                 }
             return "Stand at an ore or coal feeder station (IME, IMW, CMS or CME) first.";
         }
@@ -636,13 +638,13 @@ namespace IronSpan.Story
     }
 
     /// <summary>
-    /// Unit Train (Heavy Industry): a job moving 20 or more cars of one cargo pays 25% more. Applied to the base
+    /// Unit Train (Heavy Industry): a job moving 17 or more cars of one cargo pays 25% more. Applied to the base
     /// payment, so the job booklet shows it and the validator pays it.
     /// </summary>
     [HarmonyPatch(typeof(Job), nameof(Job.GetBasePaymentForTheJob))]
     internal static class UnitTrainPatch
     {
-        public const int MinCars = 20;
+        public const int MinCars = 17;
         public const float Bonus = 0.25f;
         private static readonly HashSet<string> Logged = new HashSet<string>();
 
