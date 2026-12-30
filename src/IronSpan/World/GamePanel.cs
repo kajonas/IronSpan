@@ -68,6 +68,7 @@ namespace IronSpan.World
                 panel.TrackId = ctrl.trackIdText; panel.InRange = ctrl.displayTrainInRangeText;
                 DestroyImmediate(ctrl);
             }
+            StripRuntimeControlParts(copy);
             HideOtherSide(copy, loadSide);
             panel.SetText(title, body, trackId);
             copy.SetActive(true);
@@ -89,6 +90,33 @@ namespace IronSpan.World
         }
 
         public void SetBody(string body) { _body = body; if (Body != null) Body.text = body; }
+
+        // The source panel's lever was already set up by the game (control, grab handler, rigidbody, hinge, ...).
+        // Cloned, those parts block the game from setting up the copy, and the lever can't be grabbed. Remove them
+        // so the game builds them fresh when the copy wakes up.
+        private static readonly string[] RuntimeTypes =
+            { "ControlImplBase", "AGrabHandler", "HingeJointAngleFix", "SteppedJoint", "LeverAudio", "RotaryAmplitudeChecker" };
+
+        private static bool IsRuntimePart(Component c)
+        {
+            for (var t = c.GetType(); t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+                if (Array.IndexOf(RuntimeTypes, t.Name) >= 0) return true;
+            return false;
+        }
+
+        private static void StripRuntimeControlParts(GameObject copy)
+        {
+            int removed = 0;
+            foreach (var spec in copy.GetComponentsInChildren<DV.CabControls.Spec.ControlSpec>(true))
+            {
+                var go = spec.gameObject;
+                foreach (var c in go.GetComponents<Component>())
+                    if (c != null && IsRuntimePart(c)) { DestroyImmediate(c); removed++; }
+                foreach (var j in go.GetComponents<Joint>()) { DestroyImmediate(j); removed++; }
+                foreach (var rb in go.GetComponents<Rigidbody>()) { DestroyImmediate(rb); removed++; }
+            }
+            Log.Info($"Removed {removed} game-built control part(s) from the copied panel so its lever is set up fresh.");
+        }
 
         private static void HideOtherSide(GameObject copy, bool loadSide)
         {
