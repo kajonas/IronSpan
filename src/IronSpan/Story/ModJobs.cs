@@ -75,7 +75,9 @@ namespace IronSpan.Story
             float length = spawner.GetTotalCarLiveriesLength(liveries, includeSeparationBetweenCars: true);
 
             var yard = src.logicStation.yard;
-            var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length);
+            var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length)
+                ?? PickTrack(yto, yard.TransferInTracks, length) // a busy yard (e.g. SM) may have every outbound track taken
+                ?? PickTrack(yto, yard.WarehouseMachines?.Select(m => m.WarehouseTrack).Where(t => t != null).Distinct().ToList(), length); // loading tracks
             if (startTrack == null) return $"no free track for {carCount} cars at {src.stationInfo.YardID}";
             var dstYard = dst.logicStation.yard;
             destTrack = destTrack
