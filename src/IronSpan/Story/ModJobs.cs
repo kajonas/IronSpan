@@ -233,7 +233,15 @@ namespace IronSpan.Story
             string raw = data.GetString(key);
             JObject jobs = null;
             try { jobs = string.IsNullOrEmpty(raw) ? data.GetJObject(key) : JObject.Parse(raw); } catch (Exception e) { Log.Warn($"Reading the vanilla job list failed: {e.Message}"); }
-            if (jobs?["jobChains"] is not JArray chains) { Log.Warn($"No vanilla job list under '{key}'."); return records; }
+            // With the game's serializer settings an array can come wrapped as {"$type": ..., "$values": [...]}.
+            var token = jobs?["jobChains"];
+            var chains = token as JArray ?? (token as JObject)?["$values"] as JArray;
+            if (chains == null)
+            {
+                string shape = raw != null ? raw.Substring(0, Math.Min(300, raw.Length)) : $"token type {data.GetJObject(key)?.Type.ToString() ?? "missing"}";
+                Log.Warn($"No vanilla job list under '{key}'. It starts: {shape}");
+                return records;
+            }
             for (int i = chains.Count - 1; i >= 0; i--)
             {
                 string id = chains[i]?.Value<string>("firstJobId");
