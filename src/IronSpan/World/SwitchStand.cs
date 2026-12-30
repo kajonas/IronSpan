@@ -91,6 +91,10 @@ namespace IronSpan.World
                     report.Add($"{c.name} (d {d:F1}, lat {lat:F1}{(track ? ", track" : "")}{(take ? ", MOVED" : "")})");
                     if (take) parts.Add(c);
                 }
+            // The stand's model lives under the switch's "Graphical" object (with the blades and sleepers): take each
+            // piece there whose drawn shape sits beside the trigger, on the stand's side.
+            var graphical = root != null ? root.Find("Graphical") : null;
+            if (graphical != null) CollectNear(graphical, sp, jp, right, lateral, parts, report, 0);
             Log.Info($"Furnace spur switch '{Path(root)}': parts {string.Join("; ", report)}.");
 
             // Turn the stand half round about the track centre beside it: it ends up mirrored on the other side.
@@ -107,6 +111,25 @@ namespace IronSpan.World
             }
             _junction = junction;
             Log.Info($"Moved the furnace spur switch stand ({parts.Count} part(s)) to the other side of the track (lateral {lateral:F1} m, clearance there {Clearance(np0):F1} m).");
+        }
+
+
+        /// <summary>Adds the pieces under <paramref name="t"/> whose drawn shape is centred near the stand (beside the
+        /// trigger, away from the track); descends into pieces that also cover the track.</summary>
+        private static void CollectNear(Transform t, Vector3 sp, Vector3 jp, Vector3 right, float lateral, List<Transform> parts, List<string> report, int depth)
+        {
+            foreach (Transform c in t)
+            {
+                var rs = c.GetComponentsInChildren<Renderer>(true);
+                if (rs.Length == 0) continue;
+                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                float lat = Vector3.Dot(b.center - jp, right);
+                float d = Vector2.Distance(new Vector2(b.center.x, b.center.z), new Vector2(sp.x, sp.z));
+                bool near = d < 3f && Mathf.Sign(lat) == Mathf.Sign(lateral) && Mathf.Abs(lat) > 1.2f && b.size.x < 4f && b.size.z < 4f;
+                report.Add($"{new string('>', depth + 1)}{c.name} (d {d:F1}, lat {lat:F1}, size {b.size.x:F1}x{b.size.z:F1}{(near ? ", MOVED" : "")})");
+                if (near) { parts.Add(c); continue; }
+                if (depth < 3 && c.childCount > 0 && b.size.magnitude > 4f) CollectNear(c, sp, jp, right, lateral, parts, report, depth + 1);
+            }
         }
 
         private static string Path(Transform t) => t == null ? "-" : (t.parent == null ? t.name : Path(t.parent) + "/" + t.name);
