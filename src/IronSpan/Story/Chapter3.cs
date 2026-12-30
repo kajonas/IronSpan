@@ -383,7 +383,7 @@ namespace IronSpan.Story
         public static void OnRelit()
         {
             Log.Info("Chapter 3: the blast furnace is relit (3 torpedo runs).");
-            Notify.Show($"The blast furnace is relit and the steel shop is pouring again. Last step: ship the first steel to the Machine Factory (MF), " +
+            Notify.Show($"Hot Metal job {TorpedoRuns.RunsNeeded} of {TorpedoRuns.RunsNeeded} has been completed. The blast furnace is relit and the steel shop is pouring again. Last step: ship the first steel to the Machine Factory (MF), " +
                         $"{SlabTarget:N0} t of steel slabs and {BilletTarget:N0} t of steel billets. Any job from the Steel Mill to MF counts.", 15f);
             WorkOrder3.RefreshAll();
         }

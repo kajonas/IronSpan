@@ -138,7 +138,7 @@ namespace IronSpan.Story
             foreach (var c in spawned) c.preventDelete = true;
             Log.Info($"Spawned the torpedo shuttle set on {Chapter3.FurnaceTrackId}: {string.Join(", ", spawned.Select(c => c.ID))}.");
             Notify.Show("Six empty hoppers, your torpedo shuttle set, stand at the blast furnace on the furnace spur (SM-Z1O). " +
-                        "Take the torpedo run job at the Steel Mill office, then pull the furnace panel's lever to Load.", 15f);
+                        "Take the Hot Metal job (a Logistical Haul) at the Steel Mill office, then pull the furnace panel's lever to Load.", 15f);
         }
 
         private static int CarsOn(Track track) =>
@@ -214,9 +214,9 @@ namespace IronSpan.Story
             if (!IsOpen(st)) { Notify.Show(st != null && st.RunsDone >= RunsNeeded ? "The furnace is relit; no more torpedo runs are needed." : "The furnace isn't ready to tap yet.", 6f); return; }
             if (_busy) return;
             if (st.RunPhase == PhaseHot) { Notify.Show("These cars are already full of molten iron. Run them to the steel shop (SM-Z2P).", 6f); return; }
-            if (st.RunPhase == PhasePouredOff) { Notify.Show("This run is poured off. Hand in the torpedo run job at the Steel Mill office.", 6f); return; }
+            if (st.RunPhase == PhasePouredOff) { Notify.Show("This run is poured off. Hand in the Hot Metal job at the Steel Mill office.", 6f); return; }
             if (st.RunPhase == PhaseCooled) { Notify.Show("This run cooled. Hand in or abandon its job; the run is then offered again.", 6f); return; }
-            if (!ModJobs.IsTaken(RunTask(st))) { Notify.Show("Take the torpedo run job at the Steel Mill office first: the metal starts cooling as soon as it's poured.", 8f); return; }
+            if (!ModJobs.IsTaken(RunTask(st))) { Notify.Show("Take the Hot Metal job (a Logistical Haul) at the Steel Mill office first: the metal starts cooling as soon as it's poured.", 8f); return; }
             var why = CheckSet(st, Chapter3.FurnaceTrackId, out var cars);
             if (why != null) { Notify.Show(why, 6f); return; }
             Runner.Instance.StartCoroutine(Pour(st, cars));
@@ -264,7 +264,7 @@ namespace IronSpan.Story
             if (!IsOpen(st)) { Notify.Show("The steel shop isn't taking metal right now.", 6f); return; }
             if (_busy) return;
             if (st.RunPhase == PhaseEmpty) { Notify.Show("These cars are empty. Fill them at the blast furnace on the furnace spur (SM-Z1O) first.", 6f); return; }
-            if (st.RunPhase == PhasePouredOff) { Notify.Show("Already poured off. Hand in the torpedo run job at the Steel Mill office.", 6f); return; }
+            if (st.RunPhase == PhasePouredOff) { Notify.Show("Already poured off. Hand in the Hot Metal job at the Steel Mill office.", 6f); return; }
             if (st.RunPhase == PhaseCooled) { Notify.Show("The metal cooled before it got here. Hand in or abandon the job; the run is then offered again.", 8f); return; }
             var why = CheckSet(st, Chapter3.ShopTrackId, out var cars);
             if (why != null) { Notify.Show(why, 6f); return; }
@@ -299,7 +299,7 @@ namespace IronSpan.Story
             var left = TimeSpan.FromSeconds(Math.Max(0f, st.CoolingLeft));
             Log.Info($"Torpedo run {st.RunsDone + 1}: poured off with {left:m\\:ss} left, {st.Spills} spill(s).");
             Notify.Show($"Poured off with {left:m\\:ss} to spare" + (st.Spills > 0 ? $" ({st.Spills} spill{(st.Spills > 1 ? "s" : "")}, pay {pct}%)" : ", no spills") +
-                        ". Set the handbrakes and hand in the torpedo run job at the Steel Mill office.", 12f);
+                        ". Set the handbrakes and hand in the Hot Metal job at the Steel Mill office.", 12f);
             WorkOrder3.RefreshAll();
         }
 
@@ -371,8 +371,8 @@ namespace IronSpan.Story
             {
                 foreach (var c in ShuttleCars(st)) EmptyCar(c);
                 Log.Info($"Torpedo run job {job?.ID} handed in without a hot pour-off: pays nothing, offered again.");
-                Notify.Show("That torpedo run doesn't count (the metal wasn't poured off hot at the steel shop), so it pays nothing. " +
-                            "A new run is on the board at the Steel Mill office.", 12f);
+                Notify.Show("That Hot Metal job doesn't count (the metal wasn't poured off hot at the steel shop), so it pays nothing. " +
+                            "The same Hot Metal job is available again at the Steel Mill office.", 12f);
                 WorkOrder3.RefreshAll();
                 return;
             }
@@ -380,8 +380,8 @@ namespace IronSpan.Story
             MillSites.SetDisplay(MillSites.Shop, MillSites.IdleText(MillSites.Shop));
             Log.Info($"Torpedo run {st.RunsDone} of {RunsNeeded} done (pay {factor:P0}).");
             if (st.RunsDone < RunsNeeded)
-                Notify.Show($"Torpedo run {st.RunsDone} of {RunsNeeded} done. Take the shuttle set back to the furnace spur (SM-Z1O); " +
-                            "the next run job is on the board at the Steel Mill office.", 12f);
+                Notify.Show($"Hot Metal job {st.RunsDone} of {RunsNeeded} has been completed. Hot Metal job {st.RunsDone + 1} of {RunsNeeded} " +
+                            "is now available at the Steel Mill office. Take the shuttle set back to the furnace spur (SM-Z1O).", 15f);
             else
                 Chapter3.OnRelit();
             WorkOrder3.RefreshAll();
