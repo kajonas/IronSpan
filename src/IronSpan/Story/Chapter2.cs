@@ -85,8 +85,8 @@ namespace IronSpan.Story
             OnSessionEnd();
             _licenses = SingletonBehaviour<LicenseManager>.Instance;
             if (_licenses != null) _licenses.JobLicenseAcquired += OnLicenseAcquired;
-            ModJobs.Delivered = OnDelivered;
-            SiteMarkers.ExtraPins = Pins;
+            ModJobs.Delivered = (id, cars) => { OnDelivered(id, cars); Chapter3.OnDelivered(id, cars); };
+            SiteMarkers.ExtraPins = () => Pins().Concat(Chapter3.Pins());
             _tick = Runner.Instance.StartCoroutine(Tick());
             LogFeeders();
 
@@ -558,7 +558,7 @@ namespace IronSpan.Story
     {
         private static void Prefix(StationProceduralJobsController __instance)
         {
-            try { Chapter2.OnStationGenerating(__instance.stationController); }
+            try { Chapter2.OnStationGenerating(__instance.stationController); Chapter3.OnStationGenerating(__instance.stationController); }
             catch (Exception e) { Log.Warn($"Offering Iron Span jobs failed: {e.Message}"); }
         }
     }
@@ -633,7 +633,7 @@ namespace IronSpan.Story
     {
         private static void Postfix(Job __instance)
         {
-            try { Chapter2.OnJobCompleted(__instance); }
+            try { Chapter2.OnJobCompleted(__instance); Chapter3.OnJobCompleted(__instance); }
             catch (Exception e) { Log.Warn($"Counting the stockpile failed: {e.Message}"); }
         }
     }

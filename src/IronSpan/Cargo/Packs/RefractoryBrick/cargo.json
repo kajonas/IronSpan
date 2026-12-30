@@ -1,0 +1,13 @@
+{
+  "Identifier": "IronSpan_RefractoryBrick",
+  "MassPerUnit": 30000.0,
+  "FullDamagePrice": 45000.0,
+  "EnvironmentDamagePrice": 0.0,
+  "TranslationDataFull": { "Items": [ { "Value": "Refractory Brick" } ] },
+  "TranslationDataShort": { "Items": [ { "Value": "Brick" } ] },
+  "CargoGroups": [],
+  "VanillaTypesToLoad": [ 400 ],
+  "Licenses": [],
+  "Author": "Keith",
+  "Version": "0.0.1"
+}

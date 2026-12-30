@@ -142,6 +142,8 @@ namespace IronSpan.Save
             catch (Exception e) { Log.Error("Starting the story failed.", e); }
             try { Chapter2.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting Chapter 2 failed.", e); }
+            try { Chapter3.OnSessionStart(); }
+            catch (Exception e) { Log.Error("Starting Chapter 3 failed.", e); }
             _restoreRoutine = null;
         }
 
@@ -204,6 +206,7 @@ namespace IronSpan.Save
 
         private void EndSession()
         {
+            Chapter3.OnSessionEnd();
             Chapter2.OnSessionEnd();
             Chapter1.OnSessionEnd();
             ModJobs.Clear();

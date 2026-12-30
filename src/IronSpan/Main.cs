@@ -149,12 +149,37 @@ namespace IronSpan
             if (GUILayout.Button("Test: offer unit train here", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter2.DevOfferUnitTrain();
             GUILayout.EndHorizontal();
-            GUILayout.Label("<b>Chapter 3 groundwork</b> (test only)");
+        }
+
+        private static void DrawChapter3()
+        {
+            GUILayout.Label("<b>Chapter 3: Fire in the Furnace</b>");
+            var st = SaveGuard.State.Chapter3;
+            if (!st.Started)
+                GUILayout.Label("Not started. Finish Chapter 2 and buy Hot Metal.");
+            else
+            {
+                GUILayout.Label($"Stage {IronSpan.Story.Chapter3.StageName(st)}" + (st.Complete ? " · chapter complete" : ""));
+                foreach (var line in IronSpan.Story.Chapter3.OrderLines(st)) GUILayout.Label("   " + line);
+                var job = IronSpan.Story.ModJobs.JobFor(IronSpan.Story.Chapter3.Brick.Id);
+                if (job != null) GUILayout.Label($"   brick job {job.ID} {(job.State == DV.ThingTypes.JobState.InProgress ? "taken" : "on the board")}");
+                GUILayout.Label($"   Cryo oxygen {IronSpan.Story.Chapter3.TonnesLine(st.OxygenTonnes, IronSpan.Story.Chapter3.OxygenTarget, st)} · " +
+                                $"scrap metal {IronSpan.Story.Chapter3.TonnesLine(st.ScrapTonnes, IronSpan.Story.Chapter3.ScrapTarget, st)}");
+            }
+            GUILayout.Label("   " + IronSpan.Story.Chapter3.SpurStatus());
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Test: mark steel shop switch here", GUILayout.Width(220)))
-                _statusLine = IronSpan.Story.DevSites.SetHere("shop_switch", "Steel shop switch spot");
-            if (GUILayout.Button("Test: mark steel shop spur end here", GUILayout.Width(220)))
-                _statusLine = IronSpan.Story.DevSites.SetHere("shop_end", "Steel shop spur end");
+            if (GUILayout.Button("Test: offer job here now", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevOfferHere();
+            if (GUILayout.Button("Test: complete next task", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevCompleteNext();
+            if (GUILayout.Button("Test: reset Chapter 3", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevReset();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: add 100 t cryo oxygen", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevAddTonnes(100f, 0f);
+            if (GUILayout.Button("Test: add 100 t scrap metal", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevAddTonnes(0f, 100f);
             if (GUILayout.Button("Test: survey the area around me", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.AreaSurvey.Run();
             GUILayout.EndHorizontal();
@@ -194,6 +219,9 @@ namespace IronSpan
 
             GUILayout.Space(8);
             DrawChapter2();
+
+            GUILayout.Space(8);
+            DrawChapter3();
 
             GUILayout.Space(8);
             _showSpikes = GUILayout.Toggle(_showSpikes, " Show spike test tools");

@@ -30,6 +30,7 @@ namespace IronSpan.Save
 
         public Chapter1State Chapter1 = new Chapter1State();
         public Chapter2State Chapter2 = new Chapter2State();
+        public Chapter3State Chapter3 = new Chapter3State();
 
         /// <summary>Jobs Iron Span created. They're kept out of the vanilla job list and recreated on load.</summary>
         public List<ModJobRecord> ModJobs = new List<ModJobRecord>();
@@ -47,6 +48,22 @@ namespace IronSpan.Save
         /// <summary>Tonnes delivered to the Steel Mill since the chute was cleared.</summary>
         public float OreTonnes;
         public float CoalTonnes;
+    }
+
+    /// <summary>Chapter 3, Fire in the Furnace.</summary>
+    public class Chapter3State
+    {
+        public bool Started;
+        public bool Complete;
+        /// <summary>Task ids delivered (brick).</summary>
+        public List<string> TasksDone = new List<string>();
+        /// <summary>Tonnes delivered to the Steel Mill since the furnace was relined.</summary>
+        public float OxygenTonnes;
+        public float ScrapTonnes;
+        /// <summary>Torpedo runs delivered (round 2).</summary>
+        public int RunsDone;
+        public float SlabTonnes;
+        public float BilletTonnes;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>
