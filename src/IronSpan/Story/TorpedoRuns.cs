@@ -29,7 +29,7 @@ namespace IronSpan.Story
         public const int ShuttleSize = 6;
         public const float CoolSeconds = 15f * 60f;
         public const float SpillDecel = 1.5f;
-        private const float PourSecondsPerCar = 8f;
+        private const float PourSecondsPerCar = 4f;
         private const float SpillCooldown = 4f;
         public const string RunPrefix = "c3_run";
 
@@ -234,7 +234,7 @@ namespace IronSpan.Story
                 if (c == null) continue;
                 if (c.logicCar.CurrentCargoTypeInCar != CargoType.None && c.logicCar.CurrentCargoTypeInCar != Molten) EmptyCar(c);
                 if (c.logicCar.CurrentCargoTypeInCar == Molten) continue;
-                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f);
+                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f, PourSecondsPerCar + 0.3f);
                 yield return new WaitForSeconds(PourSecondsPerCar);
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
@@ -282,8 +282,8 @@ namespace IronSpan.Story
             {
                 i++;
                 if (c == null || c.logicCar.CurrentCargoTypeInCar == CargoType.None) continue;
-                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f);
-                yield return new WaitForSeconds(PourSecondsPerCar * 0.75f);
+                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f, PourSecondsPerCar + 0.3f);
+                yield return new WaitForSeconds(PourSecondsPerCar);
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
                     _busy = false;

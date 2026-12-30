@@ -14,12 +14,12 @@ namespace IronSpan.World
     internal static class SteamSound
     {
         // Best first: a short, loud release of steam.
-        private static readonly string[] Preferred = { "safety", "blowdown", "blow_down", "cylindercock", "cylinder_cock", "cock", "release", "vent", "hiss", "steam" };
+        private static readonly string[] Preferred = { "steamrelease", "safety", "blowdown", "blow_down", "cylindercock", "cylinder_cock", "cock", "release", "vent", "hiss", "steam" };
         private static AudioClip _clip;
         private static AudioMixerGroup _mixer;
         private static bool _looked;
 
-        public static void Play(Vector3 at)
+        public static void Play(Vector3 at, float seconds = 6f)
         {
             try
             {
@@ -33,15 +33,14 @@ namespace IronSpan.World
                 a.volume = 1f;
                 a.spatialBlend = 1f;
                 a.rolloffMode = AudioRolloffMode.Logarithmic;
-                a.minDistance = 12f;
+                a.minDistance = 35f; // loud: full volume within 35 m
                 a.maxDistance = 250f;
                 a.dopplerLevel = 0f;
                 a.priority = 16;
                 a.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
                 a.Play();
-                float len = Mathf.Min(_clip.length, 6f);
-                if (_clip.length > 6f) UnityEngine.Object.Destroy(a, 6f); // a long loop: cut it to a burst
-                UnityEngine.Object.Destroy(go, len + 0.5f);
+                float len = Mathf.Min(_clip.length, seconds);
+                UnityEngine.Object.Destroy(go, len);
             }
             catch (Exception e) { Log.Warn($"Steam sound: {e.Message}"); }
         }
@@ -59,7 +58,7 @@ namespace IronSpan.World
             foreach (var k in Preferred)
             {
                 _clip = steamy.Where(c => c.name.ToLowerInvariant().Contains(k) && c.length >= 0.8f)
-                              .OrderBy(c => Mathf.Abs(c.length - 3f)).FirstOrDefault();
+                              .OrderByDescending(c => c.length).FirstOrDefault();
                 if (_clip != null) break;
             }
             if (_clip == null) { Log.Warn("No steam sound is loaded in the game right now; the pour plays silently."); _looked = false; return; }
