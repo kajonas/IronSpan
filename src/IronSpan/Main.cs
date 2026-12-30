@@ -165,6 +165,9 @@ namespace IronSpan
                 if (job != null) GUILayout.Label($"   brick job {job.ID} {(job.State == DV.ThingTypes.JobState.InProgress ? "taken" : "on the board")}");
                 GUILayout.Label($"   Cryo oxygen {IronSpan.Story.Chapter3.TonnesLine(st.OxygenTonnes, IronSpan.Story.Chapter3.OxygenTarget, st)} · " +
                                 $"scrap metal {IronSpan.Story.Chapter3.TonnesLine(st.ScrapTonnes, IronSpan.Story.Chapter3.ScrapTarget, st)}");
+                if (IronSpan.Story.Chapter3.Relit(st))
+                    GUILayout.Label($"   Steel slabs {System.Math.Min(st.SlabTonnes, IronSpan.Story.Chapter3.SlabTarget):N0} of {IronSpan.Story.Chapter3.SlabTarget:N0} t · " +
+                                    $"steel billets {System.Math.Min(st.BilletTonnes, IronSpan.Story.Chapter3.BilletTarget):N0} of {IronSpan.Story.Chapter3.BilletTarget:N0} t");
             }
             GUILayout.Label("   " + IronSpan.Story.Chapter3.SpurStatus());
             GUILayout.BeginHorizontal();
@@ -180,8 +183,25 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter3.DevAddTonnes(100f, 0f);
             if (GUILayout.Button("Test: add 100 t scrap metal", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter3.DevAddTonnes(0f, 100f);
-            if (GUILayout.Button("Test: survey the area around me", GUILayout.Width(220)))
-                _statusLine = IronSpan.Story.AreaSurvey.Run();
+            if (GUILayout.Button("Test: offer Supply Priority job here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevSupplyHere();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("   Torpedo runs: " + IronSpan.Story.TorpedoRuns.Status());
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: start torpedo run here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TorpedoRuns.DevStartRun();
+            if (GUILayout.Button("Test: press nearest panel", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TorpedoRuns.DevPourHere();
+            if (GUILayout.Button("Test: cool the metal now", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TorpedoRuns.DevCoolNow();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: complete torpedo run", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TorpedoRuns.DevCompleteRun();
+            if (GUILayout.Button("Test: add 100 t steel slabs", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevAddSteel(100f, 0f);
+            if (GUILayout.Button("Test: add 100 t steel billets", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevAddSteel(0f, 100f);
             GUILayout.EndHorizontal();
         }
 

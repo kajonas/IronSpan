@@ -44,6 +44,16 @@ namespace IronSpan.Core
                 "from the blast furnace to the steel shop. Available after Chapter 2 (Breaking Ground). Requires Heavy Industry.",
             ["ironspan/license_hotmetal_item"] = "Hot Metal License",
             ["ironspan/license_hotmetal_info"] = "Hot Metal License Info",
+            ["ironspan/license_oversize"] = "Oversize Load",
+            ["ironspan/license_oversize_desc"] = "Operation Iron Span. Move girders and bridge spans too big for ordinary freight: " +
+                "the Machine Factory's girder line (Chapter 4). Available after Chapter 3 (Fire in the Furnace). Requires Hot Metal and Long Trains 2.",
+            ["ironspan/license_oversize_item"] = "Oversize Load License",
+            ["ironspan/license_oversize_info"] = "Oversize Load License Info",
+            ["ironspan/license_logistics"] = "Logistics Coordinator",
+            ["ironspan/license_logistics_desc"] = "Operation Iron Span. Coordinate the supplies that protect and support the bridge works: " +
+                "coatings, timber and cement (Chapter 5). Available after Chapter 3 (Fire in the Furnace). Requires Hot Metal and Logistical Haul.",
+            ["ironspan/license_logistics_item"] = "Logistics Coordinator License",
+            ["ironspan/license_logistics_info"] = "Logistics Coordinator License Info",
         };
 
         /// <summary>Supplies the Surveyor description once the chapter has started (set by the story code).</summary>

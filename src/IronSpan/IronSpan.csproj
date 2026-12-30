@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>IronSpan</AssemblyName>
     <RootNamespace>IronSpan</RootNamespace>
-    <Version>0.5.2</Version>
+    <Version>0.6.0</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -47,6 +47,8 @@
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(DvManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(DvManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(DvManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.CabControls.Spec"><HintPath>$(DvManagedDir)\DV.CabControls.Spec.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.Interaction"><HintPath>$(DvManagedDir)\DV.Interaction.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.PointSet"><HintPath>$(DvManagedDir)\DV.PointSet.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="net.smkd.vector3d"><HintPath>$(DvManagedDir)\net.smkd.vector3d.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(DvManagedDir)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>

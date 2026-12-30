@@ -27,8 +27,8 @@ namespace IronSpan.Licenses
             Data = PageData,
             Relabel = s =>
                 s.Contains("congratulation") || s.Contains("sample") ? "Fire in the Furnace: relight the Steel Mill" :
-                s.Contains("cost") ? "Cryo oxygen to Steel Mill:" :
-                s.Contains("insurance") ? "Scrap metal to Steel Mill:" :
+                s.Contains("cost") ? (SteelStage ? "Steel slabs to Machine Factory:" : "Cryo oxygen to Steel Mill:") :
+                s.Contains("insurance") ? (SteelStage ? "Steel billets to Machine Factory:" : "Scrap metal to Steel Mill:") :
                 s.Contains("time bonus") || s.Contains("deadline") ? "Stage:" :
                 s.Contains("prerequisite") ? "" :
                 s.Contains("note") ? "Pick up at the named station; a magenta pin marks a pickup and green pins mark feeder stations on your map. Lost this? Press Print on Hot Metal at any Career Manager." :
@@ -36,6 +36,8 @@ namespace IronSpan.Licenses
         };
 
         public static bool Available => Chapter3.IsStarted;
+
+        private static bool SteelStage => Chapter3.Relit(Chapter3.State ?? SaveGuard.Peek()?.Chapter3);
 
         public static void Build() => Paper.Build();
         public static GameObject Spawn(Vector3 position, Quaternion rotation, Transform parent, bool addToStorage) =>
@@ -51,8 +53,10 @@ namespace IronSpan.Licenses
                 "Work Order",
                 sb.ToString(),
                 IronSpanLicenses.HotMetal.Color,
-                Chapter3.TonnesLine(st?.OxygenTonnes ?? 0f, Chapter3.OxygenTarget, st),
-                Chapter3.TonnesLine(st?.ScrapTonnes ?? 0f, Chapter3.ScrapTarget, st),
+                Chapter3.Relit(st) ? $"{System.Math.Min(st.SlabTonnes, Chapter3.SlabTarget):N0} of {Chapter3.SlabTarget:N0} t"
+                                   : Chapter3.TonnesLine(st?.OxygenTonnes ?? 0f, Chapter3.OxygenTarget, st),
+                Chapter3.Relit(st) ? $"{System.Math.Min(st.BilletTonnes, Chapter3.BilletTarget):N0} of {Chapter3.BilletTarget:N0} t"
+                                   : Chapter3.TonnesLine(st?.ScrapTonnes ?? 0f, Chapter3.ScrapTarget, st),
                 Chapter3.StageName(st),
                 IronSpanLicenses.HotMetal.Type.icon,
                 null);

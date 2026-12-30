@@ -64,6 +64,14 @@ namespace IronSpan.Save
         public int RunsDone;
         public float SlabTonnes;
         public float BilletTonnes;
+        /// <summary>The kept shuttle set of hoppers (car GUIDs).</summary>
+        public List<string> ShuttleCars = new List<string>();
+        /// <summary>The current run: 0 empty, 1 hot (poured, cooling), 2 poured off in time, 3 cooled (failed).</summary>
+        public int RunPhase;
+        /// <summary>Seconds of cooling left while the run is hot.</summary>
+        public float CoolingLeft;
+        /// <summary>Spills on the current run (each takes 10% off its pay).</summary>
+        public int Spills;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>

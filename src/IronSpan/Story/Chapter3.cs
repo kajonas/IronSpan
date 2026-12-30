@@ -27,6 +27,9 @@ namespace IronSpan.Story
         public const float ScrapTarget = 600f;
         public const string FurnaceTrackId = "SM-Z1O";
         public const string ShopTrackId = "SM-Z2P";
+        public const string SteelDestYard = "MF";
+        public const float SlabTarget = 600f;
+        public const float BilletTarget = 400f;
 
         public static readonly HaulTask Brick = new HaulTask
         {
@@ -54,6 +57,7 @@ namespace IronSpan.Story
             if (_licenses != null) _licenses.JobLicenseAcquired += OnLicenseAcquired;
             _tick = Runner.Instance.StartCoroutine(Tick());
             KeepVanillaOffOurTracks(log: true);
+            TorpedoRuns.OnSessionStart();
             LogFeeders();
             var st = State;
             if (st != null && !st.Started && Chapter2.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.HotMetal))
@@ -68,6 +72,7 @@ namespace IronSpan.Story
             if (_tick != null && Runner.Exists) Runner.Instance.StopCoroutine(_tick);
             _tick = null;
             RetryAt.Clear();
+            TorpedoRuns.OnSessionEnd();
         }
 
         private static void OnLicenseAcquired(JobLicenseType_v2 license)
@@ -96,6 +101,10 @@ namespace IronSpan.Story
         public static bool Charged(Chapter3State st) =>
             st != null && Relined(st) && st.OxygenTonnes >= OxygenTarget && st.ScrapTonnes >= ScrapTarget;
 
+        public static bool Relit(Chapter3State st) => st != null && Charged(st) && st.RunsDone >= TorpedoRuns.RunsNeeded;
+
+        public static bool SteelOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Relit(st);
+
         private static bool StockpileOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Relined(st) && !Charged(st);
 
         public static string StageName(Chapter3State st)
@@ -104,7 +113,8 @@ namespace IronSpan.Story
             if (st.Complete) return "complete";
             if (!Relined(st)) return "1 of 4, reline the furnace";
             if (!Charged(st)) return "2 of 4, charge the furnace";
-            return "3 of 4, torpedo runs (next build)";
+            if (!Relit(st)) return "3 of 4, relight: torpedo runs";
+            return "4 of 4, first steel";
         }
 
         /// <summary>Stations that send this cargo to the Steel Mill; failing that, any station that ships it.</summary>
@@ -142,8 +152,9 @@ namespace IronSpan.Story
                 yield return $"{(done ? "DONE " : st != null && IsOpen(t, st) ? "TO DO" : "LATER")}  {t.OrderLine()}";
             }
             yield return StockpileLine(st);
-            yield return $"{(Charged(st) ? "TO DO" : "LATER")}  Relight: 3 torpedo runs, furnace ({FurnaceTrackId}) to steel shop ({ShopTrackId})";
-            yield return "LATER  First steel: slabs and billets to the Machine Factory (MF)";
+            yield return TorpedoRuns.OrderLine(st);
+            string steelMark = st?.Complete == true ? "DONE " : Relit(st) ? "TO DO" : "LATER";
+            yield return $"{steelMark}  First steel: steel slabs and steel billets from the Steel Mill (SM) to the Machine Factory (MF)";
         }
 
         private static void LogFeeders()
@@ -192,10 +203,12 @@ namespace IronSpan.Story
                 {
                     if (++n % 30 == 0) KeepVanillaOffOurTracks(log: false);
                     var st = State;
-                    if (st == null || !st.Started || st.Complete) continue;
+                    if (st == null || !st.Started || st.Complete) { TorpedoRuns.Tick(st); continue; }
+                    TorpedoRuns.Tick(st);
                     foreach (var t in Tasks)
                         if (IsOpen(t, st) && !ModJobs.Has(t.Id) && PlayerNear(t.SourceYard)) TryOffer(t);
                     SupplyPriority(st, station: null);
+                    SteelSupply(st, station: null);
                 }
                 catch (Exception e) { Log.Error("Chapter 3 tick failed.", e); }
             }
@@ -209,6 +222,7 @@ namespace IronSpan.Story
             foreach (var t in Tasks)
                 if (t.SourceYard == station.stationInfo.YardID && IsOpen(t, st) && !ModJobs.Has(t.Id)) TryOffer(t);
             SupplyPriority(st, station);
+            SteelSupply(st, station);
         }
 
         private static bool PlayerNear(string yard)
@@ -233,6 +247,7 @@ namespace IronSpan.Story
 
         public static void OnDelivered(string taskId, List<Car> cars)
         {
+            if (taskId != null && taskId.StartsWith(TorpedoRuns.RunPrefix)) { TorpedoRuns.OnDelivered(taskId, ModJobs.CompletingJob); return; }
             var st = State;
             var t = Tasks.FirstOrDefault(x => x.Id == taskId);
             if (st == null || t == null || st.TasksDone.Contains(taskId)) return;
@@ -260,6 +275,11 @@ namespace IronSpan.Story
                 string y = yard;
                 yield return new SiteMarkers.Pin("c3_" + y, () => StationController.GetStationByYardID(y)?.transform.position);
             }
+            if (TorpedoRuns.IsOpen(st))
+                yield return new SiteMarkers.Pin("c3_furnace", () => MillSites.Furnace.Panel != null ? MillSites.Furnace.Panel.position
+                    : (Vector3?)StationController.GetStationByYardID(MillYard)?.transform.position);
+            if (SteelOpen(st))
+                yield return new SiteMarkers.Pin("c3_steel_" + MillYard, () => StationController.GetStationByYardID(MillYard)?.transform.position);
             if (!StockpileOpen(st)) yield break;
             foreach (var yard in OpenStockpileCargos(st).SelectMany(c => Feeders(c)).Distinct())
             {
@@ -280,6 +300,7 @@ namespace IronSpan.Story
         public static void OnJobCompleted(Job job)
         {
             var st = State;
+            if (SteelOpen(st) && job != null) CountSteel(st, job);
             if (!StockpileOpen(st) || job == null) return;
             float ox = 0f, scrap = 0f;
             foreach (var d in JobCargo.Transports(job))
@@ -305,8 +326,8 @@ namespace IronSpan.Story
             if (Charged(st))
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
-                Notify.Show("The blast furnace is charged: the Steel Mill has its cryo oxygen and scrap metal. Next comes the relight with " +
-                            "torpedo runs of molten iron from the furnace spur to the steel shop (coming in the next Iron Span build).", 15f);
+                Notify.Show("The blast furnace is charged: the Steel Mill has its cryo oxygen and scrap metal. Next, relight it: three torpedo runs of molten iron " +
+                            "from the blast furnace (furnace spur SM-Z1O) to the steel shop (SM-Z2P). Your shuttle set of six hoppers is waiting at the furnace.", 15f);
                 WorkOrder3.RefreshAll();
                 return;
             }
@@ -357,7 +378,149 @@ namespace IronSpan.Story
             src.logicStation.availableJobs.Any(j => JobCargo.Transports(j).Any(d =>
                 d.destinationTrack?.ID?.yardId == destYard && d.cargoTypePerCar != null && d.cargoTypePerCar.Contains(cargo)));
 
+        // ---------------- stage 3 ends: the furnace is relit ----------------
+
+        public static void OnRelit()
+        {
+            Log.Info("Chapter 3: the blast furnace is relit (3 torpedo runs).");
+            Notify.Show($"The blast furnace is relit and the steel shop is pouring again. Last step: ship the first steel to the Machine Factory (MF), " +
+                        $"{SlabTarget:N0} t of steel slabs and {BilletTarget:N0} t of steel billets. Any job from the Steel Mill to MF counts.", 15f);
+            WorkOrder3.RefreshAll();
+        }
+
+        // ---------------- stage 4: first steel ----------------
+
+        public static IEnumerable<CargoType> OpenSteelCargos(Chapter3State st)
+        {
+            if (!SteelOpen(st)) yield break;
+            if (st.SlabTonnes < SlabTarget) yield return CargoType.SteelSlabs;
+            if (st.BilletTonnes < BilletTarget) yield return CargoType.SteelBillets;
+        }
+
+        private static void CountSteel(Chapter3State st, Job job)
+        {
+            float slabs = 0f, billets = 0f;
+            foreach (var d in JobCargo.Transports(job))
+            {
+                if (d.destinationTrack?.ID?.yardId != SteelDestYard || d.startTrack?.ID?.yardId != MillYard || d.cargoTypePerCar == null) continue;
+                foreach (var c in d.cargoTypePerCar)
+                {
+                    if (c != CargoType.SteelSlabs && c != CargoType.SteelBillets) continue;
+                    float amount = d.cars != null && d.cars.Count > 0 ? d.totalCargoAmount / d.cars.Count : 1f;
+                    float tonnes = c.ToV2().massPerUnit * amount / 1000f;
+                    if (c == CargoType.SteelSlabs) slabs += tonnes; else billets += tonnes;
+                }
+            }
+            if (slabs > 0f || billets > 0f) AddSteel(st, slabs, billets, $"job {job.ID}");
+        }
+
+        private static void AddSteel(Chapter3State st, float slabs, float billets, string from)
+        {
+            bool slabWasOpen = st.SlabTonnes < SlabTarget, billetWasOpen = st.BilletTonnes < BilletTarget;
+            st.SlabTonnes += slabs;
+            st.BilletTonnes += billets;
+            Log.Info($"First steel +{slabs:F0} t slabs, +{billets:F0} t billets from {from}: now {st.SlabTonnes:F0} t slabs, {st.BilletTonnes:F0} t billets.");
+            if (st.SlabTonnes >= SlabTarget && st.BilletTonnes >= BilletTarget) { Complete(st); return; }
+            var parts = new List<string>();
+            if (slabs > 0f) parts.Add($"{slabs:N0} t of steel slabs ({Math.Min(st.SlabTonnes, SlabTarget):N0} of {SlabTarget:N0} t)");
+            if (billets > 0f) parts.Add($"{billets:N0} t of steel billets ({Math.Min(st.BilletTonnes, BilletTarget):N0} of {BilletTarget:N0} t)");
+            string msg = "First steel at the Machine Factory: " + string.Join(" and ", parts) + ".";
+            if (slabWasOpen && st.SlabTonnes >= SlabTarget) msg += " The slab target is met; only billets are needed now.";
+            if (billetWasOpen && st.BilletTonnes >= BilletTarget) msg += " The billet target is met; only slabs are needed now.";
+            Notify.Show(msg, 10f);
+            foreach (var id in SteelJobIds())
+                if (!ModJobs.IsTaken(id) && !OpenSteelCargos(st).Any(c => id == SteelJobId(c))) ModJobs.Withdraw(id);
+            WorkOrder3.RefreshAll();
+        }
+
+        private static void Complete(Chapter3State st)
+        {
+            st.Complete = true;
+            Guard.State.Chapter = Math.Max(Guard.State.Chapter, 4);
+            foreach (var id in SteelJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
+            MillSites.ClearAll();
+            Log.Info("Chapter 3 (Fire in the Furnace) complete.");
+            Notify.Show("Chapter 3 complete: the Steel Mill is making steel again and the first slabs and billets are at the Machine Factory. " +
+                        "Two new licenses are on sale at the Career Manager: Oversize Load and Logistics Coordinator.", 30f);
+            WorkOrder3.RefreshAll();
+        }
+
+        // Supply Priority for steel: the Steel Mill always offers a job for each steel cargo still needed.
+        private static string SteelJobId(CargoType c) => "sp3_" + (c == CargoType.SteelSlabs ? "slab" : "billet") + "_" + MillYard;
+        private static IEnumerable<string> SteelJobIds() => new[] { SteelJobId(CargoType.SteelSlabs), SteelJobId(CargoType.SteelBillets) };
+
+        private static void SteelSupply(Chapter3State st, StationController station)
+        {
+            if (!SteelOpen(st) || !IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return;
+            if (station != null ? station.stationInfo?.YardID != MillYard : !PlayerNear(MillYard)) return;
+            var src = StationController.GetStationByYardID(MillYard);
+            var dst = StationController.GetStationByYardID(SteelDestYard);
+            if (src?.logicStation == null || dst == null) return;
+            foreach (var cargo in OpenSteelCargos(st).ToList())
+                OfferSteel(cargo, src, dst, force: false);
+        }
+
+        private static string OfferSteel(CargoType cargo, StationController src, StationController dst, bool force)
+        {
+            string id = SteelJobId(cargo);
+            if (ModJobs.Has(id)) return null;
+            if (!force && RetryAt.TryGetValue(id, out var at) && Time.time < at) return null;
+            RetryAt[id] = Time.time + 30f;
+            if (!force && OffersCargoTo(src, cargo, SteelDestYard)) return null;
+            string why = null;
+            for (int n = UnitTrainPatch.MinCars; n >= SupplyCarsMin; n--)
+                if ((why = ModJobs.Create(id, src, dst, null, cargo, n, (JobLicenses)0)) == null) break;
+            Log.Info(why == null ? $"Supply Priority: added a {cargo} job at the Steel Mill for the Machine Factory."
+                                 : $"Supply Priority couldn't add a {cargo} job at the Steel Mill: {why}. Trying again in 30 s.");
+            return why;
+        }
+
         // ---------------- test buttons ----------------
+
+        /// <summary>Test: offer a Supply Priority job for whatever this chapter needs from the station you're at.</summary>
+        public static string DevSupplyHere()
+        {
+            var st = State;
+            if (st == null || !st.Started) return "Chapter 3 hasn't started.";
+            var here = (StationController.allStations ?? new List<StationController>()).FirstOrDefault(s => s?.stationInfo != null && PlayerNear(s.stationInfo.YardID));
+            if (here == null) return "Stand in a station's job area first.";
+            string yard = here.stationInfo.YardID;
+            if (!IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return "Supply Priority needs the Heavy Industry license.";
+            var mill = StationController.GetStationByYardID(MillYard);
+            var results = new List<string>();
+            if (StockpileOpen(st))
+                foreach (var cargo in OpenStockpileCargos(st).Where(c => Feeders(c).Contains(yard)).ToList())
+                {
+                    string id = SupplyPrefix(cargo) + yard;
+                    ModJobs.Withdraw(id);
+                    string why = null;
+                    for (int n = UnitTrainPatch.MinCars; n >= SupplyCarsMin; n--)
+                        if ((why = ModJobs.Create(id, here, mill, null, cargo, n, (JobLicenses)0)) == null) break;
+                    var j = ModJobs.JobFor(id);
+                    results.Add(why == null ? $"{cargo}: job {j?.ID}, {j?.tasks?.Count} task(s) to the Steel Mill" : $"{cargo}: {why}");
+                }
+            if (SteelOpen(st) && yard == MillYard)
+                foreach (var cargo in OpenSteelCargos(st).ToList())
+                {
+                    ModJobs.Withdraw(SteelJobId(cargo));
+                    var why = OfferSteel(cargo, here, StationController.GetStationByYardID(SteelDestYard), force: true);
+                    var j = ModJobs.JobFor(SteelJobId(cargo));
+                    results.Add(why == null ? $"{cargo}: job {j?.ID} to the Machine Factory" : $"{cargo}: {why}");
+                }
+            if (results.Count == 0)
+                return StockpileOpen(st) ? $"{yard} isn't a feeder for a cargo still needed. Feeders: cryo oxygen [{string.Join(", ", Feeders(CargoType.CryoOxygen))}], scrap [{string.Join(", ", Feeders(CargoType.ScrapMetal))}]."
+                     : SteelOpen(st) ? "Steel ships from the Steel Mill (SM); stand there." : "No Supply Priority cargo is open in this stage.";
+            return "Offered: " + string.Join("; ", results) + ".";
+        }
+
+        public static string DevAddSteel(float slabs, float billets)
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            if (!SteelOpen(st)) return st.Complete ? "Chapter 3 is already complete." : "Steel shipping opens after the three torpedo runs.";
+            AddSteel(st, slabs, billets, "the test button");
+            return $"Added {slabs + billets:N0} t.";
+        }
 
         public static string DevOfferHere()
         {
@@ -374,7 +537,7 @@ namespace IronSpan.Story
             var st = State;
             if (st == null || !st.Started) return "Chapter 3 hasn't started (Chapter 2 complete and Hot Metal owned).";
             var t = Tasks.FirstOrDefault(x => IsOpen(x, st));
-            if (t == null) return Charged(st) ? "The furnace is charged. Torpedo runs come in the next build." : "The brick is in. Haul oxygen and scrap, or use the add-100-t buttons.";
+            if (t == null) return Charged(st) ? "The furnace is charged. Use the torpedo run test buttons." : "The brick is in. Haul oxygen and scrap, or use the add-100-t buttons.";
             ModJobs.Withdraw(t.Id);
             OnDelivered(t.Id, null);
             return $"Marked '{t.Label}' as delivered.";
@@ -395,6 +558,11 @@ namespace IronSpan.Story
             if (st == null) return "Load a career first.";
             foreach (var t in Tasks) ModJobs.Withdraw(t.Id);
             foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
+            foreach (var id in SteelJobIds()) ModJobs.Withdraw(id);
+            for (int i = 1; i <= TorpedoRuns.RunsNeeded; i++) ModJobs.Withdraw(TorpedoRuns.RunPrefix + i);
+            var shuttle = TorpedoRuns.ShuttleCars(st);
+            if (shuttle.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(shuttle, forceInstantDestroy: true);
+            MillSites.ClearAll();
             Guard.State.Chapter3 = new Chapter3State();
             RetryAt.Clear();
             if (Chapter2.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.HotMetal)) Start(printedWithLicense: false);

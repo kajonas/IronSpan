@@ -92,7 +92,31 @@ namespace IronSpan.Licenses
             Gate = () => Story.Chapter2.IsComplete && Owns(HeavyIndustry),
         };
 
-        public static readonly IronSpanLicense[] All = { Surveyor, HeavyIndustry, BlastingCertificate, HotMetal };
+        public static readonly IronSpanLicense OversizeLoad = new IronSpanLicense
+        {
+            Id = IdPrefix + "OversizeLoad",
+            Flag = (JobLicenses)(1 << 24),
+            TextKey = "ironspan/license_oversize",
+            Price = 250_000f,
+            Color = new Color(0.9f, 0.75f, 0.2f),
+            IconFrom = JobLicenses.TrainLength2,
+            ShownRequirement = JobLicenses.TrainLength2,
+            Gate = () => Story.Chapter3.IsComplete && Owns(HotMetal) && Owns(JobLicenses.TrainLength2),
+        };
+
+        public static readonly IronSpanLicense LogisticsCoordinator = new IronSpanLicense
+        {
+            Id = IdPrefix + "LogisticsCoordinator",
+            Flag = (JobLicenses)(1 << 25),
+            TextKey = "ironspan/license_logistics",
+            Price = 250_000f,
+            Color = new Color(0.33f, 0.59f, 0.84f),
+            IconFrom = JobLicenses.LogisticalHaul,
+            ShownRequirement = JobLicenses.LogisticalHaul,
+            Gate = () => Story.Chapter3.IsComplete && Owns(HotMetal) && Owns(JobLicenses.LogisticalHaul),
+        };
+
+        public static readonly IronSpanLicense[] All = { Surveyor, HeavyIndustry, BlastingCertificate, HotMetal, OversizeLoad, LogisticsCoordinator };
 
         // Vanilla job license flags as shipped (other mods may add more to the enum at runtime).
         private static readonly JobLicenses[] VanillaJobLicenses =

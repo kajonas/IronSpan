@@ -30,6 +30,9 @@ namespace IronSpan.Story
         /// <summary>Called with the task id when a job's cars reach their destination and the job is completed.</summary>
         public static Action<string, List<Car>> Delivered;
 
+        /// <summary>The job being handed in while <see cref="Delivered"/> runs.</summary>
+        public static Job CompletingJob { get; private set; }
+
         public static IEnumerable<string> LiveTaskIds => Live.Where(kv => IsAlive(kv.Value)).Select(kv => kv.Key);
 
         private static bool IsAlive(JobChainController c) =>
@@ -42,6 +45,8 @@ namespace IronSpan.Story
         public static bool IsTaken(string taskId) => JobFor(taskId)?.State == JobState.InProgress;
 
         public static Job JobFor(string taskId) => Has(taskId) ? Live[taskId].currentJobInChain : null;
+
+        public static string TaskFor(Job job) => job == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain == job).Key;
 
         public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);
 
@@ -80,7 +85,30 @@ namespace IronSpan.Story
             var rail = startTrack.RailTrack();
             var trainCars = spawner.SpawnCarTypesOnTrackRandomOrientation(liveries, rail, preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true);
             if (trainCars == null || trainCars.Count == 0) return $"cars could not be placed on {startTrack.ID?.FullDisplayID}";
+            var why = Offer(taskId, src, dst, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: true, wageScale: 1f);
+            if (why != null) spawner.DeleteTrainCars(trainCars, forceInstantDestroy: true);
+            return why;
+        }
+
+        /// <summary>
+        /// Offers a haul job at <paramref name="src"/> for cars that already exist (e.g. a kept shuttle set). The
+        /// cars keep whatever they carry; the job names <paramref name="cargo"/> and pays for it.
+        /// </summary>
+        public static string CreateForCars(string taskId, StationController src, Track startTrack, Track destTrack,
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f)
+        {
+            if (Has(taskId)) return null;
+            if (src == null || startTrack == null || destTrack == null) return "station or track not found";
+            if (trainCars == null || trainCars.Count == 0 || trainCars.Any(c => c == null)) return "cars missing";
+            return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale);
+        }
+
+        private static string Offer(string taskId, StationController src, StationController dst, Track startTrack, Track destTrack,
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale)
+        {
             var cars = TrainCar.ExtractLogicCars(trainCars);
+            int carCount = cars.Count;
+            var livery = trainCars[0].carLivery;
 
             var go = new GameObject($"ChainJob[Transport]: {src.stationInfo.YardID} - {dst.stationInfo.YardID} (Iron Span {taskId})");
             go.transform.SetParent(src.transform);
@@ -93,11 +121,11 @@ namespace IronSpan.Story
             if (forLength != null) licenses.Add(forLength);
             var flags = JobLicenseType_v2.ListToFlags(licenses) | extraLicenses;
 
-            float distance = JobPaymentCalculator.GetDistanceBetweenStations(src, dst);
+            float distance = src == dst ? 1000f : JobPaymentCalculator.GetDistanceBetweenStations(src, dst);
             var pay = new PaymentCalculationData(
-                new Dictionary<TrainCarLivery, int> { [carType.liveries[0]] = carCount },
+                new Dictionary<TrainCarLivery, int> { [livery] = carCount },
                 new Dictionary<CargoType, int> { [cargo] = carCount });
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay);
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale;
             float bonusTime = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance);
 
             var def = go.AddComponent<StaticTransportJobDefinition>();
@@ -107,7 +135,7 @@ namespace IronSpan.Story
             def.carsToTransport = cars;
             def.transportedCargoPerCar = Enumerable.Repeat(cargo, carCount).ToList();
             def.cargoAmountPerCar = Enumerable.Repeat(1f, carCount).ToList();
-            def.forceCorrectCargoStateOnCars = true;
+            def.forceCorrectCargoStateOnCars = forceCargo;
 
             try
             {
@@ -117,11 +145,10 @@ namespace IronSpan.Story
             catch (Exception e)
             {
                 chain.DestroyChain();
-                spawner.DeleteTrainCars(trainCars, forceInstantDestroy: true);
                 return "the game refused the job: " + e.Message;
             }
             Track(taskId, chain);
-            Log.Info($"Created job {chain.currentJobInChain?.ID} for task '{taskId}': {carCount} x {cargoV2.id} " +
+            Log.Info($"Created job {chain.currentJobInChain?.ID} for task '{taskId}': {carCount} x {cargo.ToV2()?.id} " +
                      $"{startTrack.ID?.FullDisplayID} -> {destTrack.ID?.FullDisplayID}, pay {wage:0}.");
             return null;
         }
@@ -159,8 +186,10 @@ namespace IronSpan.Story
             if (task == null) return;
             Live.Remove(task);
             Log.Info($"Job for task '{task}' completed.");
+            CompletingJob = chain.currentJobInChain;
             try { Delivered?.Invoke(task, chain.carsForJobChain); }
             catch (Exception e) { Log.Error($"Handling delivery of '{task}' failed.", e); }
+            finally { CompletingJob = null; }
         }
 
         private static void OnGone(JobChainController chain)

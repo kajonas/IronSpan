@@ -34,8 +34,8 @@ namespace IronSpan.Cargo
         public static CargoType_v2 Find(CargoType v1) => Globals.G.Types.cargos.FirstOrDefault(c => c.v1 == v1);
 
         /// <summary>
-        /// Spike stand-in for real models: until we have a molten-metal model bundle, show the vanilla
-        /// iron ore load on hoppers so a loaded car is visibly loaded. Runs once per game start.
+        /// Molten Iron shows the hopper's bulk-load shape (from the iron ore load) re-skinned as glowing marbled
+        /// metal (MoltenLook). Runs once per game start.
         /// </summary>
         public static void EnsurePlaceholderVisuals()
         {
@@ -47,17 +47,16 @@ namespace IronSpan.Cargo
             bool changed = false;
             foreach (var info in molten.loadableCarTypes)
             {
-                if (info.cargoPrefabVariants != null && info.cargoPrefabVariants.Length > 0) continue;
                 var orePrefabs = ore.GetCargoPrefabsForCarType(info.carType);
                 if (orePrefabs == null || orePrefabs.Length == 0) continue;
-                info.cargoPrefabVariants = orePrefabs;
+                info.cargoPrefabVariants = orePrefabs.Select(MoltenLook.CopyOf).Where(p => p != null).ToArray();
                 changed = true;
             }
 
             if (changed)
             {
                 Globals.G.Types.RecalculateCaches();
-                Log.Info("Molten iron uses the iron ore model as a placeholder.");
+                Log.Info("Molten iron uses a glowing marbled look on the hopper load.");
             }
             _visualsPatched = true;
         }
