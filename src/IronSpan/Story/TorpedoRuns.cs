@@ -225,6 +225,7 @@ namespace IronSpan.Story
         private static IEnumerator Pour(Chapter3State st, List<TrainCar> cars)
         {
             _busy = true;
+            IronSpanCargo.EnsurePlaceholderVisuals(); // the glowing load model, set up once per game start
             MillSites.SetDisplay(MillSites.Furnace, "TAPPING THE FURNACE\n\nKeep the train still.");
             Notify.Show($"Tapping the blast furnace: pouring molten iron into {ShuttleSize} cars, about {PourSecondsPerCar:0} s each. Keep the train still.", 8f);
             int i = 0;

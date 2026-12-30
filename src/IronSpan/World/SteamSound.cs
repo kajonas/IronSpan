@@ -79,11 +79,10 @@ namespace IronSpan.World
             }
             if (_clip == null) { Log.Warn("No steam sound is loaded in the game right now; the pour plays silently."); _looked = false; return; }
             // Play through the same mixer the game's world sounds use, so the game's volume settings apply.
-            _mixer = Resources.FindObjectsOfTypeAll<AudioSource>()
-                .Where(s => s != null && s.outputAudioMixerGroup != null && s.clip == _clip).Select(s => s.outputAudioMixerGroup).FirstOrDefault()
-                ?? Resources.FindObjectsOfTypeAll<AudioSource>()
-                .Where(s => s != null && s.outputAudioMixerGroup != null)
-                .GroupBy(s => s.outputAudioMixerGroup).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            var groups = Resources.FindObjectsOfTypeAll<AudioSource>().Where(x => x != null && x.outputAudioMixerGroup != null)
+                .Select(x => x.outputAudioMixerGroup).Distinct().ToList();
+            _mixer = groups.FirstOrDefault(g => g.name == "Outdoors") ?? groups.FirstOrDefault(g => g.name.IndexOf("Outdoor", StringComparison.OrdinalIgnoreCase) >= 0)
+                     ?? groups.FirstOrDefault(g => g.name.IndexOf("World", StringComparison.OrdinalIgnoreCase) >= 0);
             Log.Info($"Steam sound: {_clip.name} ({_clip.length:F1} s), mixer {(_mixer != null ? _mixer.name : "none")}.");
         }
     }
