@@ -127,6 +127,14 @@ namespace IronSpan.Story
             var yto = YardTracksOrganizer.Instance;
             float length = spawner.GetTotalCarLiveriesLength(liveries, includeSeparationBetweenCars: true);
 
+            // Pick the destination before spawning anything, so a train that can't be delivered is never made.
+            var dstYard = dst.logicStation.yard;
+            destTrack = destTrack
+                ?? PickTrack(yto, dstYard.TransferInTracks, length, onlyEmpty: false)
+                ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false)
+                ?? PickTrack(yto, dstYard.TransferOutTracks, length, onlyEmpty: false); // long trains (e.g. SM-B4O/B6O)
+            if (destTrack == null) return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
+
             var yard = src.logicStation.yard;
             var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length)
                 ?? PickTrack(yto, yard.TransferInTracks, length) // a busy yard (e.g. SM) may have every outbound track taken
@@ -152,16 +160,6 @@ namespace IronSpan.Story
                 }
             }
             if (startTrack == null) return $"no free track for {carCount} cars at {src.stationInfo.YardID}";
-            var dstYard = dst.logicStation.yard;
-            destTrack = destTrack
-                ?? PickTrack(yto, dstYard.TransferInTracks, length, onlyEmpty: false)
-                ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false)
-                ?? PickTrack(yto, dstYard.TransferOutTracks, length, onlyEmpty: false); // long trains (e.g. SM-B4O/B6O)
-            if (destTrack == null)
-            {
-                if (gapCars != null) spawner.DeleteTrainCars(gapCars, forceInstantDestroy: true);
-                return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
-            }
 
             var rail = startTrack.RailTrack();
             var trainCars = gapCars ?? spawner.SpawnCarTypesOnTrackRandomOrientation(liveries, rail, preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true);
