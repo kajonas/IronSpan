@@ -23,6 +23,7 @@ namespace IronSpan.World
         private static Coroutine _tick;
         private static readonly List<(Transform, Vector3, Quaternion)> _parts = new List<(Transform, Vector3, Quaternion)>();
         private static Junction _junction;
+        private static VisualSwitch _visual;
         private static bool _gaveUp;
 
         public static void OnSessionStart()
@@ -58,7 +59,7 @@ namespace IronSpan.World
                 {
                     if (t == null) continue;
                     var want = _junction.transform.TransformPoint(lp);
-                    if ((t.position - want).sqrMagnitude > 0.25f) { t.position = want; t.rotation = _junction.transform.rotation * lr; }
+                    if ((t.position - want).sqrMagnitude > 0.25f) { t.position = want; t.rotation = _junction.transform.rotation * lr; Replay(_visual); }
                 }
                 return;
             }
@@ -109,7 +110,8 @@ namespace IronSpan.World
                 t.position = np; t.rotation = nr;
                 _parts.Add((t, junction.transform.InverseTransformPoint(np), Quaternion.Inverse(junction.transform.rotation) * nr));
             }
-            _junction = junction;
+            _junction = junction; _visual = vs;
+            Replay(vs);
             Log.Info($"Moved the furnace spur switch stand ({parts.Count} part(s)) to the other side of the track (lateral {lateral:F1} m, clearance there {Clearance(np0):F1} m).");
         }
 
@@ -130,6 +132,33 @@ namespace IronSpan.World
                 if (near) { parts.Add(c); continue; }
                 if (depth < 3 && c.childCount > 0 && b.size.magnitude > 4f) CollectNear(c, sp, jp, right, lateral, parts, report, depth + 1);
             }
+        }
+
+        /// <summary>Show the switch's lever and sign for its current setting again (they showed the other setting
+        /// after the move until the first throw).</summary>
+        private static void Replay(VisualSwitch vs)
+        {
+            if (vs == null) return;
+            try
+            {
+                // Jump the stand's animation straight to the end for the junction's current branch (the game only
+                // plays it when the switch is thrown, so a branch set at load can leave it showing the other one).
+                var a = vs.animator; var j = vs.junction;
+                if (a == null || j == null) return;
+                bool forward = vs.invertDirection ? j.selectedBranch == 1 : j.selectedBranch == 0;
+                a.enabled = true;
+                a.SetFloat("speed", forward ? 2f : -2f);
+                a.Play("junction", 0, forward ? 1f : 0f);
+                a.Update(0f);
+                Runner.Instance.StartCoroutine(DisableLater(a));
+            }
+            catch (Exception e) { Log.Warn($"Refreshing the switch stand's look: {e.Message}"); }
+        }
+
+        private static IEnumerator DisableLater(Animator a)
+        {
+            yield return new WaitForSeconds(2f);
+            if (a != null) a.enabled = false;
         }
 
         private static string Path(Transform t) => t == null ? "-" : (t.parent == null ? t.name : Path(t.parent) + "/" + t.name);
