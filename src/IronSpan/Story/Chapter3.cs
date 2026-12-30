@@ -105,7 +105,7 @@ namespace IronSpan.Story
 
         public static bool SteelOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Relit(st);
 
-        private static bool StockpileOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Relined(st) && !Charged(st);
+        public static bool StockpileOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Relined(st) && !Charged(st);
 
         public static string StageName(Chapter3State st)
         {
@@ -550,6 +550,20 @@ namespace IronSpan.Story
             if (!StockpileOpen(st)) return Charged(st) ? "The furnace is already charged." : "The furnace charge isn't open yet (deliver the brick first).";
             AddTonnes(st, ox, scrap, "the test button");
             return $"Added {ox + scrap:N0} t.";
+        }
+
+        /// <summary>Test: count the torpedo runs back to zero (keeps the charge and steel tonnes) so runs can be retested.</summary>
+        public static string DevRedoRuns()
+        {
+            var st = State;
+            if (st == null || !st.Started || st.Complete) return "Chapter 3 isn't in progress.";
+            if (!Charged(st)) return "The furnace isn't charged yet.";
+            foreach (var id in SteelJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
+            for (int i = 1; i <= TorpedoRuns.RunsNeeded; i++) ModJobs.Withdraw(TorpedoRuns.RunPrefix + i, keepCars: true);
+            st.RunsDone = 0; st.RunPhase = TorpedoRuns.PhaseEmpty; st.Spills = 0; st.CoolingLeft = 0f;
+            foreach (var c in TorpedoRuns.ShuttleCars(st)) TorpedoRuns.EmptyCarPublic(c);
+            WorkOrder3.RefreshAll();
+            return "Torpedo runs set back to 0 of 3; run 1 is offered at the Steel Mill office shortly. Bring the six hoppers to the furnace spur.";
         }
 
         public static string DevReset()

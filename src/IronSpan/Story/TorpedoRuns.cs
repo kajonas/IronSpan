@@ -36,6 +36,7 @@ namespace IronSpan.Story
         public const int PhaseEmpty = 0, PhaseHot = 1, PhasePouredOff = 2, PhaseCooled = 3;
 
         private static Chapter3State State => Chapter3.State;
+        public static void EmptyCarPublic(TrainCar c) => EmptyCar(c);
         public static bool RunsComplete => State != null && State.RunsDone >= RunsNeeded;
         private static bool _busy;               // a pour or pour-off is running
         private static bool _warned5, _warned1;
@@ -490,7 +491,7 @@ namespace IronSpan.Story
             if (!IsOpen(st)) return "No torpedo run is open.";
             var task = RunTask(st);
             var job = ModJobs.JobFor(task);
-            ModJobs.Withdraw(task);
+            ModJobs.Withdraw(task, keepCars: true); // the shuttle set stays
             st.RunPhase = PhasePouredOff;
             foreach (var c in ShuttleCars(st)) EmptyCar(c);
             OnDelivered(task, job);
