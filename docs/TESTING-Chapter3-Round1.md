@@ -39,7 +39,7 @@ own it, Chapter 3 starts as soon as the save loads.
 3. Shortcut: "Test: add 100 t cryo oxygen" / "Test: add 100 t scrap metal".
 4. When one target is met, a message says only the other cargo is needed, and that cargo's pins stay while the met cargo's go.
 
-## AK. Supply Priority for the furnace charge
+## AK. Supply Priority for the furnace charge (SKIPPED: moved to round 2 with a clearer test, Keith 30 Dec)
 1. With Heavy Industry owned, go to a feeder station that has no oxygen or scrap job to the Steel Mill on its board.
 2. Within a few seconds a job appears: the longest train that fits, from 17 cars down to 6.
 3. If it has 17 or more cars, its pay includes the Unit Train bonus (the log shows "Unit Train: job ...").
