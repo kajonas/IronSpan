@@ -1,4 +1,4 @@
-# Iron Span: Chapter 3 round 2 tests (v0.6.1)
+# Iron Span: Chapter 3 round 2 tests (v0.6.2)
 
 Installed while the game was closed: start the game and test in one running session.
 Then test in one running session. The mod panel (Ctrl+F10), section **Chapter 3: Fire in the Furnace**, has new
@@ -11,9 +11,12 @@ because it resets Chapter 3.
 1. Go to the end of the furnace spur (SM-Z1O). On the left of the track stand game buildings: the tall braced
    tower (the furnace shaft), three tall silos behind it (the hot-blast stoves) and a tall chimney past the buffer.
    A cast house roof covers the last 30 m of track, with a glowing iron runner and spout above the cars.
-2. About 33 m back from the buffer, on the right of the track, is a green panel with a red button and "POUR" above it.
+2. About 33 m back from the buffer, on the right of the track, is a copy of the game's Cargo Transfer panel titled
+   "BLAST FURNACE", screen "THIS MACHINE LOADS: MOLTEN IRON". Its lever only moves to the Load side; the "Unload"
+   label is hidden.
 3. Go to the end of the steel shop spur (SM-Z2P). The old factory with its two tall chimneys stands on the left
-   along the last 80 m of track. A "POUR OFF" panel stands on the right, about 20 m back from the buffer.
+   along the last 80 m of track. A Cargo Transfer panel titled "STEEL SHOP" stands on the right, about 20 m back from
+   the buffer. Its lever only moves to Unload; the "Load" label is hidden.
 4. The buildings have the game's own brick, concrete and metal textures (not plain colours). If a building comes up as
    plain shapes, the game model couldn't be read: press "Test: rebuild furnace and shop" and tell me the status line.
 5. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each building,
@@ -25,11 +28,11 @@ because it resets Chapter 3.
    The handheld map has a magenta pin at the furnace.
 2. At the Steel Mill office, a **Molten Iron** job (6 cars, SM-Z1O to SM-Z2P, needs Hot Metal) is on the board.
    Shortcut: "Test: start torpedo run here". Take it.
-3. Push or pull the set so all six cars stand still on SM-Z1O, then press the red POUR button
-   (if the button can't be clicked, stand right at the panel; that presses it too, and the status line says "no button").
-4. A message says the furnace is pouring. One car fills about every 8 s with the new marbled orange, yellow and white
+3. Push or pull the set so all six cars stand still on SM-Z1O, then pull the panel's lever to Load
+   (if the game panel couldn't be copied, a plain panel with a red button appears instead; press that).
+4. A message says the furnace is pouring and the panel screen counts the cars. One car fills about every 8 s with the new marbled orange, yellow and white
    Molten Iron look. When all six are full, a message gives you 15 minutes and warns about harsh braking.
-5. Drive the set to SM-Z2P, stop with all six on the spur, and press POUR OFF. The cars empty one by one and a
+5. Drive the set to SM-Z2P, stop with all six on the spur, and pull the steel shop panel's lever to Unload. The cars empty one by one and a
    message gives the time to spare and "no spills".
 6. Set handbrakes, hand in the job at the office. It pays normally. A message says run 1 of 3 is done and the next
    run job is on the board. The Work Order shows "1 of 3 done".
@@ -44,7 +47,7 @@ because it resets Chapter 3.
 1. On the next run, pour, then wait (or press "Test: cool the metal now" once: the clock jumps to 1 minute).
 2. Messages at 5 minutes left (if you wait) and 1 minute left.
 3. Press "Test: cool the metal now" again (or let it run out). A message says the metal cooled; the cars are empty.
-4. Pressing POUR OFF now says the metal cooled. Hand the job in: it pays nothing and a message says the run is
+4. Pulling the steel shop lever now says the metal cooled. Hand the job in: it pays nothing and a message says the run is
    offered again. The run count does not go up. Shuttle the empties back to SM-Z1O and redo it.
 
 ## AQ. Relit: the end of the runs

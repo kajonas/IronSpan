@@ -109,7 +109,9 @@ namespace IronSpan.Story
             if (spawned == null || spawned.Count != ShuttleSize)
             {
                 if (spawned != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(spawned, forceInstantDestroy: true);
-                Log.Warn("Couldn't place the six shuttle hoppers on the furnace spur; trying again in 30 s.");
+                string why = "";
+                try { var sd = CarSpawner.GetTrackMiddleBasedSpawnData(Enumerable.Repeat(type.liveries[0], ShuttleSize).ToList(), null, rail); why = $" ({sd.result} {sd.message})"; } catch { }
+                Log.Warn($"Couldn't place the six shuttle hoppers on the furnace spur{why}; trying again in 30 s.");
                 return;
             }
             st.ShuttleCars = spawned.Select(c => c.CarGUID).ToList();
@@ -117,7 +119,7 @@ namespace IronSpan.Story
             foreach (var c in spawned) c.preventDelete = true;
             Log.Info($"Spawned the torpedo shuttle set on {Chapter3.FurnaceTrackId}: {string.Join(", ", spawned.Select(c => c.ID))}.");
             Notify.Show("Six empty hoppers, your torpedo shuttle set, stand at the blast furnace on the furnace spur (SM-Z1O). " +
-                        "Take the torpedo run job at the Steel Mill office, then press POUR on the furnace panel.", 15f);
+                        "Take the torpedo run job at the Steel Mill office, then pull the furnace panel's lever to Load.", 15f);
         }
 
         private static int CarsOn(Track track) =>
@@ -161,7 +163,7 @@ namespace IronSpan.Story
         private static void Cool(Chapter3State st, float seconds)
         {
             st.CoolingLeft -= seconds;
-            if (!_warned5 && st.CoolingLeft <= 300f && st.CoolingLeft > 60f) { _warned5 = true; Notify.Show("Torpedo run: 5 minutes before the molten iron cools. Get it to the steel shop (SM-Z2P) and press POUR OFF.", 10f); }
+            if (!_warned5 && st.CoolingLeft <= 300f && st.CoolingLeft > 60f) { _warned5 = true; Notify.Show("Torpedo run: 5 minutes before the molten iron cools. Get it to the steel shop (SM-Z2P) and pull the panel lever to Unload.", 10f); }
             if (!_warned1 && st.CoolingLeft <= 60f && st.CoolingLeft > 0f) { _warned1 = true; Notify.Show("Torpedo run: 1 minute before the molten iron cools!", 10f); }
             if (st.CoolingLeft > 0f) return;
             st.CoolingLeft = 0f;
@@ -204,6 +206,7 @@ namespace IronSpan.Story
         private static IEnumerator Pour(Chapter3State st, List<TrainCar> cars)
         {
             _busy = true;
+            MillSites.SetDisplay(MillSites.Furnace, "TAPPING THE FURNACE\n\nKeep the train still.");
             Notify.Show($"Tapping the blast furnace: pouring molten iron into {ShuttleSize} cars, about {PourSecondsPerCar:0} s each. Keep the train still.", 8f);
             int i = 0;
             foreach (var c in cars)
@@ -216,10 +219,11 @@ namespace IronSpan.Story
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
                     _busy = false;
-                    Notify.Show("The train moved: the pour stopped. Bring it back still under the cast house and press POUR again.", 8f);
+                    Notify.Show("The train moved: the pour stopped. Bring it back still under the cast house and pull the lever to Load again.", 8f);
                     yield break;
                 }
                 try { c.logicCar.LoadCargo(c.cargoCapacity, Molten); } catch (Exception e) { Log.Warn($"Pouring into {c.ID}: {e.Message}"); }
+                MillSites.SetDisplay(MillSites.Furnace, $"POURING MOLTEN IRON\n\nCar {i} of {cars.Count} full");
                 if (i < cars.Count) Notify.Show($"Poured car {i} of {cars.Count}.", 3f);
             }
             st.RunPhase = PhaseHot;
@@ -228,7 +232,8 @@ namespace IronSpan.Story
             _warned5 = _warned1 = false;
             _busy = false;
             Log.Info($"Torpedo run {st.RunsDone + 1}: poured.");
-            Notify.Show($"All {cars.Count} torpedo cars are full. You have 15 minutes to get them to the steel shop (SM-Z2P) and press POUR OFF. " +
+            MillSites.SetDisplay(MillSites.Furnace, $"ALL {cars.Count} CARS FULL\n\nRun them to the steel shop\n(SM-Z2P) within 15 minutes.\nBrake gently.");
+            Notify.Show($"All {cars.Count} torpedo cars are full. You have 15 minutes to get them to the steel shop (SM-Z2P) and pull the steel shop panel's lever to Unload. " +
                         "Brake gently: harsh braking spills metal and costs 10% of the pay each time.", 15f);
             Runner.Instance.StartCoroutine(SpillWatch(st));
             WorkOrder3.RefreshAll();
@@ -250,6 +255,7 @@ namespace IronSpan.Story
         private static IEnumerator PourOff(Chapter3State st, List<TrainCar> cars)
         {
             _busy = true; // the cooling clock stops while the steel shop takes the metal
+            MillSites.SetDisplay(MillSites.Shop, "TAKING MOLTEN IRON\n\nKeep the train still.");
             Notify.Show("The steel shop is taking the molten iron. Keep the train still.", 6f);
             int i = 0;
             foreach (var c in cars)
@@ -260,12 +266,15 @@ namespace IronSpan.Story
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
                     _busy = false;
-                    Notify.Show("The train moved: pour-off stopped (the metal is cooling again). Stop on the steel shop spur and press POUR OFF again.", 8f);
+                    Notify.Show("The train moved: pour-off stopped (the metal is cooling again). Stop on the steel shop spur and pull the lever to Unload again.", 8f);
                     yield break;
                 }
                 EmptyCar(c);
+                MillSites.SetDisplay(MillSites.Shop, $"TAKING MOLTEN IRON\n\nCar {i} of {cars.Count} empty");
             }
             st.RunPhase = PhasePouredOff;
+            MillSites.SetDisplay(MillSites.Shop, "RUN POURED OFF\n\nSet handbrakes and hand in\nthe job at the office.");
+            MillSites.SetDisplay(MillSites.Furnace, MillSites.IdleText(MillSites.Furnace));
             _busy = false;
             int pct = Mathf.RoundToInt(SpillFactor(st) * 100f);
             var left = TimeSpan.FromSeconds(Math.Max(0f, st.CoolingLeft));
@@ -349,6 +358,7 @@ namespace IronSpan.Story
                 return;
             }
             st.RunsDone++;
+            MillSites.SetDisplay(MillSites.Shop, MillSites.IdleText(MillSites.Shop));
             Log.Info($"Torpedo run {st.RunsDone} of {RunsNeeded} done (pay {factor:P0}).");
             if (st.RunsDone < RunsNeeded)
                 Notify.Show($"Torpedo run {st.RunsDone} of {RunsNeeded} done. Take the shuttle set back to the furnace spur (SM-Z1O); " +
@@ -393,7 +403,7 @@ namespace IronSpan.Story
         public static string DevCoolNow()
         {
             var st = State;
-            if (st == null || st.RunPhase != PhaseHot) return "No run is hot right now (press POUR at the furnace first).";
+            if (st == null || st.RunPhase != PhaseHot) return "No run is hot right now (pull the furnace panel lever to Load first).";
             if (st.CoolingLeft > 61f) { st.CoolingLeft = 61f; _warned5 = true; return "The metal now has 1 minute left (the 1-minute message comes next)."; }
             Cool(st, st.CoolingLeft + 1f);
             return "The metal cooled.";

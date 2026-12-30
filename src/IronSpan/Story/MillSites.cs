@@ -24,6 +24,7 @@ namespace IronSpan.Story
             public Transform Panel;
             public Action Pressed;
             public bool ButtonWorks;
+            public GamePanel Game;
             public float RetryAt;
         }
 
@@ -61,7 +62,7 @@ namespace IronSpan.Story
         private static void Clear(Site s)
         {
             if (s.Root != null) UnityEngine.Object.Destroy(s.Root);
-            s.Root = null; s.Panel = null; s.ButtonWorks = false;
+            s.Root = null; s.Panel = null; s.ButtonWorks = false; s.Game = null;
         }
 
         /// <summary>Distance from the player to a site's panel, or infinity.</summary>
@@ -119,12 +120,13 @@ namespace IronSpan.Story
                 Box(r, "ColL" + i, new Vector3(-width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
                 Box(r, "ColR" + i, new Vector3(width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
             }
-            Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 2f, 0.4f, len + 2f), sheets);
+            NoCollider(Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 2f, 0.4f, len + 2f), sheets));
             Box(r, "CastWall", new Vector3(-width / 2f, height * 0.7f, -len / 2f), new Vector3(0.25f, height * 0.6f, len), sheets);
             // The glowing iron runner from the tap hole to the spout over the cars.
-            Box(r, "Runner", new Vector3(-5f, 6.2f, -15f), new Vector3(10f, 0.5f, 1.2f), Glow);
-            Box(r, "RunnerTrough", new Vector3(-5f, 5.85f, -15f), new Vector3(10.2f, 0.3f, 1.6f), rusty);
-            Box(r, "Spout", new Vector3(0f, 5.4f, -15f), new Vector3(1.2f, 1.6f, 1.2f), Glow);
+            // No colliders over the track: the game won't place cars where something overlaps them.
+            NoCollider(Box(r, "Runner", new Vector3(-5f, 6.4f, -15f), new Vector3(10f, 0.5f, 1.2f), Glow));
+            NoCollider(Box(r, "RunnerTrough", new Vector3(-5f, 6.05f, -15f), new Vector3(10.2f, 0.3f, 1.6f), rusty));
+            NoCollider(Box(r, "Spout", new Vector3(0f, 5.8f, -15f), new Vector3(1.2f, 1.4f, 1.2f), Glow));
             var light = new GameObject("TapGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
             light.transform.localPosition = new Vector3(0f, 4.5f, -15f);
@@ -190,8 +192,8 @@ namespace IronSpan.Story
             Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 2f, 0.6f, len + 2f), Roof);
             Box(r, "CastWall", new Vector3(side * width / 2f, height * 0.7f, -len / 2f), new Vector3(0.3f, height * 0.6f, len), Rust);
             // The iron runner from the tap hole over the cars, glowing.
-            Box(r, "Runner", new Vector3(side * 8f, 6.2f, -14f), new Vector3(12f, 0.5f, 1.2f), Glow);
-            Box(r, "Spout", new Vector3(0f, 5.4f, -14f), new Vector3(1.2f, 1.6f, 1.2f), Glow);
+            NoCollider(Box(r, "Runner", new Vector3(side * 8f, 6.2f, -14f), new Vector3(12f, 0.5f, 1.2f), Glow));
+            NoCollider(Box(r, "Spout", new Vector3(0f, 5.6f, -14f), new Vector3(1.2f, 1.2f, 1.2f), Glow));
             Box(r, "TapHole", new Vector3(bx - side * 11f, 2.5f, bz), new Vector3(0.6f, 1.5f, 2f), Glow);
             var light = new GameObject("TapGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
@@ -236,8 +238,30 @@ namespace IronSpan.Story
 
         // ---------------- the panel ----------------
 
+        /// <summary>Shows text on a site's panel screen (the copied game panel only).</summary>
+        public static void SetDisplay(Site s, string body) { if (s?.Game != null) s.Game.SetBody(body); }
+
+        public static string IdleText(Site s) => s == Furnace
+            ? "THIS MACHINE LOADS:\nMOLTEN IRON\n\nSix shuttle hoppers on this spur,\nstopped, then pull the lever\nto LOAD to tap the furnace."
+            : "THIS MACHINE UNLOADS:\nMOLTEN IRON\n\nSix full hoppers on this spur,\nstopped, then pull the lever\nto UNLOAD to pour off.";
+
         private static void Panel(Transform r, Site s, Vector3 at, string label)
         {
+            try
+            {
+                bool load = s == Furnace;
+                var gp = GamePanel.Create(r, at, load, load ? "BLAST FURNACE" : "STEEL SHOP", s.TrackId.Replace("SM-", ""), IdleText(s));
+                if (gp != null)
+                {
+                    gp.Pulled = () => { try { s.Pressed?.Invoke(); } catch (Exception e) { Log.Warn($"{s.Name} panel: {e.Message}"); } };
+                    s.Game = gp;
+                    s.Panel = gp.transform;
+                    s.ButtonWorks = true;
+                    return;
+                }
+                Log.Warn("No game Cargo Transfer panel to copy yet; using the simple panel.");
+            }
+            catch (Exception e) { Log.Warn($"Copying the game's panel failed ({e.Message}); using the simple panel."); }
             var post = Box(r, "PanelPost", at + new Vector3(0f, 0.75f, 0f), new Vector3(0.5f, 1.5f, 0.35f), PanelMat);
             var head = Box(r, "PanelHead", at + new Vector3(0f, 1.55f, 0f), new Vector3(0.8f, 0.6f, 0.45f), PanelMat);
             s.Panel = head.transform;
@@ -276,6 +300,13 @@ namespace IronSpan.Story
         }
 
         // ---------------- shapes and looks ----------------
+
+        private static GameObject NoCollider(GameObject g)
+        {
+            var c = g.GetComponent<Collider>();
+            if (c != null) UnityEngine.Object.Destroy(c);
+            return g;
+        }
 
         private static GameObject Box(Transform r, string name, Vector3 pos, Vector3 size, Material m)
         {
