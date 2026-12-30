@@ -128,7 +128,7 @@ namespace IronSpan.Story
             var car = SpawnCaboose(out string where);
             Notify.Show(car != null
                 ? $"Operation Iron Span. The DVRA has hired you. An old inspection caboose waits at City West ({where}). Haul it to the five survey sites and stop for 60 seconds at each."
-                : "Operation Iron Span. The Survey Caboose could not be placed at City West. Open the Iron Span panel and use 'Respawn Survey Caboose'.", 15f);
+                : "Operation Iron Span. The Survey Caboose could not be placed at City West. Open the Iron Span panel and use 'Respawn Survey Caboose'.", 25f);
         }
 
         // ---------------- Survey Caboose ----------------
