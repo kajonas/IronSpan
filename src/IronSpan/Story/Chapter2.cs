@@ -176,6 +176,7 @@ namespace IronSpan.Story
             try
             {
                 LogTrackRoom();
+                AreaSurvey.WriteGeometryOnLoad();
                 Log.Info($"Steel Mill feeders: iron ore from [{string.Join(", ", Feeders(CargoType.IronOre))}], coal from [{string.Join(", ", Feeders(CargoType.Coal))}].");
                 foreach (var t in Tasks)
                 {

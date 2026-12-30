@@ -32,6 +32,9 @@ namespace IronSpan.Story
             Section(sb, "Steel Mill tracks", SteelMillTracks);
             Section(sb, "Buildings near the Steel Mill", BuildingsNearMill);
             Section(sb, "Vegetation within 60 m of the player", () => Vegetation(player.position));
+            Section(sb, "Vegetation masks near the player", () => VegetationMasks(player.position));
+            if (DevSites.TryGet("shop_switch", out var sw)) Section(sb, "Track geometry within 250 m of the steel shop switch spot", () => TrackGeometry(sw, 250f));
+            Section(sb, "Track geometry within 120 m of SM-Z1O's buffer end", () => TrackGeometry(new Vector3(7574f, 0f, 7000f), 120f));
             File.WriteAllText(FilePath, sb.ToString());
             Log.Info("Area survey written to area_survey.txt.");
             return "Area survey written. Tell Claude it's done.";
@@ -90,6 +93,81 @@ namespace IronSpan.Story
             foreach (var kv in seen.OrderBy(k => k.Value.d).Take(120))
                 sb.AppendLine($"  {kv.Key}  x{kv.Value.n}  {kv.Value.d:0} m from station  height {kv.Value.h:0.0} m  at {kv.Value.p.x:0},{kv.Value.p.z:0}");
             if (seen.Count == 0) sb.AppendLine("  none matched");
+            return sb.ToString();
+        }
+
+        /// <summary>Called once after loading: writes the steel shop spur geometry without a button press.</summary>
+        public static void WriteGeometryOnLoad()
+        {
+            try
+            {
+                if (!DevSites.TryGet("shop_switch", out var sw)) return;
+                var sb = new StringBuilder();
+                Section(sb, "Track geometry within 250 m of the steel shop switch spot", () => TrackGeometry(sw, 250f));
+                Section(sb, "Vegetation masks near the steel shop switch spot", () => VegetationMasks(sw + SiteMarkers.CurrentMove()));
+                File.WriteAllText(Path.Combine(Main.Mod.Path, "track_geometry.txt"), sb.ToString());
+                Log.Info("Steel shop spur geometry written to track_geometry.txt.");
+            }
+            catch (Exception e) { Log.Warn("Track geometry failed: " + e.Message); }
+        }
+
+        /// <summary>Every rail track with a point within the radius (absolute x/z): ends, junctions, and points every ~8 m.</summary>
+        private static string TrackGeometry(Vector3 absCentre, float radius)
+        {
+            var sb = new StringBuilder();
+            foreach (var rt in UnityEngine.Object.FindObjectsOfType<RailTrack>())
+            {
+                if (rt == null) continue;
+                var ps = rt.GetKinkedPointSet();
+                if (ps?.points == null || ps.points.Length == 0) continue;
+                bool near = ps.points.Any(p => { var v = (Vector3)p.position; return new Vector2(v.x - absCentre.x, v.z - absCentre.z).sqrMagnitude < radius * radius; });
+                if (!near) continue;
+                RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(rt, out var logic);
+                sb.AppendLine($"  track '{rt.name}' id {logic?.ID?.FullDisplayID ?? "-"} length {ps.span:0.0} m, inJunction {(rt.inJunction != null ? rt.inJunction.name : "-")}, outJunction {(rt.outJunction != null ? rt.outJunction.name : "-")}");
+                double next = 0;
+                for (int i = 0; i < ps.points.Length; i++)
+                {
+                    var p = ps.points[i];
+                    if (p.span < next && i != ps.points.Length - 1) continue;
+                    next = p.span + 8.0;
+                    var v = (Vector3)p.position;
+                    float yaw = Mathf.Atan2(p.forward.x, p.forward.z) * Mathf.Rad2Deg;
+                    sb.AppendLine($"     s {p.span,6:0.0}  {v.x:0.00}, {v.y:0.00}, {v.z:0.00}  yaw {yaw:0.00}");
+                }
+            }
+            foreach (var j in UnityEngine.Object.FindObjectsOfType<Junction>())
+            {
+                if (j == null) continue;
+                Vector3 a = j.transform.position - SiteMarkers.CurrentMove();
+                if (new Vector2(a.x - absCentre.x, a.z - absCentre.z).sqrMagnitude > radius * radius) continue;
+                sb.AppendLine($"  junction '{j.name}' at {a.x:0.00}, {a.y:0.00}, {a.z:0.00} yaw {j.transform.eulerAngles.y:0.00}, in '{j.inBranch?.track?.name}', out [{string.Join(", ", j.outBranches?.Select(b => b?.track?.name) ?? new string[0])}]");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The vegetation system's masks near a point: type, position and public settings, to copy for our spurs.</summary>
+        private static string VegetationMasks(Vector3 at)
+        {
+            var sb = new StringBuilder();
+            int shown = 0;
+            foreach (var b in UnityEngine.Object.FindObjectsOfType<MonoBehaviour>())
+            {
+                if (b == null) continue;
+                var type = b.GetType();
+                if (!type.FullName.StartsWith("AwesomeTechnologies") || !type.Name.Contains("Mask")) continue;
+                if ((b.transform.position - at).sqrMagnitude > 200f * 200f) continue;
+                if (shown++ >= 6) break;
+                Vector3 a = b.transform.position - SiteMarkers.CurrentMove();
+                sb.AppendLine($"  {type.FullName} on '{b.gameObject.name}' (parent {(b.transform.parent != null ? b.transform.parent.name : "-")}) at {a.x:0},{a.z:0}, assembly {type.Assembly.GetName().Name}");
+                foreach (var f in type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                {
+                    object v; try { v = f.GetValue(b); } catch { continue; }
+                    string text = v is System.Collections.ICollection c ? $"{f.FieldType.Name} count {c.Count}" : (v?.ToString() ?? "null");
+                    if (text.Length > 120) text = text.Substring(0, 120);
+                    sb.AppendLine($"     {f.Name} = {text}");
+                }
+            }
+            if (shown == 0) sb.AppendLine("  none within 200 m");
             return sb.ToString();
         }
 
