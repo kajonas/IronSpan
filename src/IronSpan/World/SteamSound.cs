@@ -11,10 +11,23 @@ namespace IronSpan.World
     /// A loud burst of steam, borrowed from the game's own loaded sounds (steam locomotive valves and blowdowns).
     /// Nothing is shipped; if no steam sound is loaded, nothing plays.
     /// </summary>
+    internal sealed class FadeOut : MonoBehaviour
+    {
+        private float _end, _fade = 0.35f;
+        public void Begin(float seconds) { _end = Time.time + seconds; }
+        private void Update()
+        {
+            float left = _end - Time.time;
+            if (left <= 0f) { Destroy(gameObject); return; }
+            if (left < _fade) foreach (var a in GetComponents<AudioSource>()) a.volume = left / _fade;
+        }
+    }
+
     internal static class SteamSound
     {
         // Best first: a short, loud release of steam.
         private static readonly string[] Preferred = { "steamrelease", "safety", "blowdown", "blow_down", "cylindercock", "cylinder_cock", "cock", "release", "vent", "hiss", "steam" };
+        private const int Loudness = 3;
         private static AudioClip _clip;
         private static AudioMixerGroup _mixer;
         private static bool _looked;
@@ -27,20 +40,23 @@ namespace IronSpan.World
                 if (_clip == null) return;
                 var go = new GameObject("IronSpan_SteamBurst");
                 go.transform.position = at;
-                var a = go.AddComponent<AudioSource>();
-                a.clip = _clip;
-                a.outputAudioMixerGroup = _mixer;
-                a.volume = 1f;
-                a.spatialBlend = 1f;
-                a.rolloffMode = AudioRolloffMode.Logarithmic;
-                a.minDistance = 35f; // loud: full volume within 35 m
-                a.maxDistance = 250f;
-                a.dopplerLevel = 0f;
-                a.priority = 16;
-                a.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
-                a.Play();
                 float len = Mathf.Min(_clip.length, seconds);
-                UnityEngine.Object.Destroy(go, len);
+                // Loud: three copies of the burst together, full volume within 60 m.
+                for (int i = 0; i < Loudness; i++)
+                {
+                    var a = go.AddComponent<AudioSource>();
+                    a.clip = _clip;
+                    a.outputAudioMixerGroup = _mixer;
+                    a.volume = 1f;
+                    a.spatialBlend = 1f;
+                    a.rolloffMode = AudioRolloffMode.Logarithmic;
+                    a.minDistance = 60f;
+                    a.maxDistance = 400f;
+                    a.dopplerLevel = 0f;
+                    a.priority = 8;
+                    a.Play();
+                }
+                go.AddComponent<FadeOut>().Begin(len);
             }
             catch (Exception e) { Log.Warn($"Steam sound: {e.Message}"); }
         }
