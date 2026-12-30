@@ -48,6 +48,8 @@ namespace IronSpan.Story
 
         public static string TaskFor(Job job) => job == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain == job).Key;
 
+        public static string TaskForId(string jobId) => jobId == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain?.ID == jobId).Key;
+
         public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);
 
         // ---------------- creating ----------------

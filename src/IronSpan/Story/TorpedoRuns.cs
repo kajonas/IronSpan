@@ -476,3 +476,23 @@ namespace IronSpan.Story
         }
     }
 }
+
+namespace IronSpan.Story
+{
+    /// <summary>The job papers say "Haul hot metal" on our torpedo run jobs, not the game's "Haul empty cars".</summary>
+    [HarmonyLib.HarmonyPatch(typeof(DV.Booklets.C), nameof(DV.Booklets.C.GetJobDescription))]
+    internal static class TorpedoJobTextPatch
+    {
+        private static void Postfix(DV.Booklets.Job_data job, ref string __result)
+        {
+            try
+            {
+                if (job == null || job.type != DV.ThingTypes.JobType.EmptyHaul || string.IsNullOrEmpty(job.ID)) return;
+                var task = ModJobs.TaskForId(job.ID);
+                if (task != null && task.StartsWith(TorpedoRuns.RunPrefix))
+                    __result = "Haul hot metal: fill the cars with molten iron at the blast furnace, then pour off at the steel shop.";
+            }
+            catch { }
+        }
+    }
+}
