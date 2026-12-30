@@ -229,7 +229,10 @@ namespace IronSpan.Story
             if (byJobId.Count == 0) return records;
 
             string key = SaveGameKeys.Jobs;
-            JObject jobs = data.GetJObject(key);
+            // The game stores its job list as a JSON string (SetObject), not as a JSON object.
+            string raw = data.GetString(key);
+            JObject jobs = null;
+            try { jobs = string.IsNullOrEmpty(raw) ? data.GetJObject(key) : JObject.Parse(raw); } catch (Exception e) { Log.Warn($"Reading the vanilla job list failed: {e.Message}"); }
             if (jobs?["jobChains"] is not JArray chains) { Log.Warn($"No vanilla job list under '{key}'."); return records; }
             for (int i = chains.Count - 1; i >= 0; i--)
             {
@@ -238,7 +241,8 @@ namespace IronSpan.Story
                 records.Add(new ModJobRecord { TaskId = task, JobId = id, ChainJson = chains[i].ToString(Formatting.None) });
                 chains.RemoveAt(i);
             }
-            data.SetJObject(key, jobs);
+            if (!string.IsNullOrEmpty(raw)) data.SetString(key, jobs.ToString(Formatting.None));
+            else data.SetJObject(key, jobs);
             return records;
         }
 
