@@ -198,6 +198,8 @@ namespace IronSpan
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Test: complete torpedo run", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.TorpedoRuns.DevCompleteRun();
+            if (GUILayout.Button("Test: braking meter (60 s)", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TorpedoRuns.DevMeasureBraking();
             if (GUILayout.Button("Test: add 100 t steel slabs", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter3.DevAddSteel(100f, 0f);
             if (GUILayout.Button("Test: add 100 t steel billets", GUILayout.Width(220)))

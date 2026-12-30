@@ -307,9 +307,9 @@ namespace IronSpan.Story
             _busy = false;
             int pct = Mathf.RoundToInt(SpillFactor(st) * 100f);
             var left = TimeSpan.FromSeconds(Math.Max(0f, st.CoolingLeft));
-            Log.Info($"Torpedo run {st.RunsDone + 1}: poured off with {left:m\\:ss} left, {st.Spills} spill(s).");
+            Log.Info($"Torpedo run {st.RunsDone + 1}: poured off with {left:m\\:ss} left, {st.Spills} spill(s), hardest braking {_peakDecel:F2} m/s².");
             Notify.Show($"Poured off with {left:m\\:ss} to spare" + (st.Spills > 0 ? $" ({st.Spills} spill{(st.Spills > 1 ? "s" : "")}, pay {pct}%)" : ", no spills") +
-                        ". Set the handbrakes and hand in the Hot Metal job at the Steel Mill office.", 12f);
+                        $". Hardest braking this run: {_peakDecel:F2} m/s² (spill limit {SpillDecel:F1}). Set the handbrakes and hand in the Hot Metal job at the Steel Mill office.", 12f);
             WorkOrder3.RefreshAll();
         }
 
@@ -325,11 +325,14 @@ namespace IronSpan.Story
 
         // ---------------- harsh braking ----------------
 
+        private static float _peakDecel;
+
         private static IEnumerator SpillWatch(Chapter3State st)
         {
             const float window = 0.25f;
             var samples = new Queue<KeyValuePair<float, float>>();
             float quietUntil = 0f;
+            _peakDecel = 0f;
             while (State == st && st.RunPhase == PhaseHot)
             {
                 yield return null;
@@ -342,6 +345,7 @@ namespace IronSpan.Story
                 float dt = now - first.Key;
                 if (dt < window * 0.8f || now < quietUntil) continue;
                 float decel = (first.Value - v) / dt;
+                if (first.Value >= 0.5f && decel > _peakDecel) _peakDecel = decel;
                 if (decel <= SpillDecel || first.Value < 0.5f) continue;
                 quietUntil = now + SpillCooldown;
                 st.Spills++;
@@ -427,6 +431,37 @@ namespace IronSpan.Story
             var j = ModJobs.JobFor(task);
             return why == null ? $"Torpedo run {st.RunsDone + 1}: job {j?.ID} is on the board at the Steel Mill office; shuttle set: {ShuttleCars(st).Count} of {ShuttleSize} cars."
                                : $"Couldn't offer the run: {why}.";
+        }
+
+        /// <summary>Test: for 60 s, measure the hardest braking of the train the player is on (or last drove), the
+        /// same way the spill check does, and report it. Changes nothing.</summary>
+        public static string DevMeasureBraking()
+        {
+            var car = PlayerManager.Car ?? PlayerManager.LastLoco;
+            if (car == null) return "Get on a train first.";
+            Runner.Instance.StartCoroutine(MeasureBraking(car));
+            Notify.Show("Braking meter on for 60 s: get up to speed and brake. (Spill limit " + SpillDecel.ToString("F1") + " m/s².)", 6f);
+            return "Measuring braking for 60 s.";
+        }
+
+        private static IEnumerator MeasureBraking(TrainCar car)
+        {
+            const float window = 0.25f;
+            var samples = new Queue<KeyValuePair<float, float>>();
+            float end = Time.time + 60f, peak = 0f, peakAt = 0f;
+            while (Time.time < end && car != null)
+            {
+                yield return null;
+                float now = Time.time, v = car.GetAbsSpeed();
+                samples.Enqueue(new KeyValuePair<float, float>(now, v));
+                while (samples.Count > 1 && now - samples.Peek().Key > window) samples.Dequeue();
+                var first = samples.Peek(); float dt = now - first.Key;
+                if (dt < window * 0.8f || first.Value < 0.5f) continue;
+                float decel = (first.Value - v) / dt;
+                if (decel > peak) { peak = decel; peakAt = first.Value * 3.6f; }
+            }
+            Log.Info($"Braking meter: hardest braking {peak:F2} m/s² at {peakAt:F0} km/h.");
+            Notify.Show($"Braking meter: hardest braking {peak:F2} m/s² at {peakAt:F0} km/h (spill limit {SpillDecel:F1}).", 15f);
         }
 
         public static string DevCoolNow()
