@@ -7,22 +7,25 @@ test buttons and a "Torpedo runs:" status line.
 Before you start: your save is where round 1 left it, with the furnace charged (stage 3 of 4). Test AK comes last
 because it resets Chapter 3.
 
-## AM. The blast furnace, the steel shop and the clearings (v0.6.1: game models)
-1. Go to the end of the furnace spur (SM-Z1O). On the left of the track: the tall braced tower (the furnace shaft),
-   the old factory beyond it (the furnace works) and a tall chimney past the buffer. A glowing iron runner on steel
-   posts runs from the factory's wall to a spout over the track. The cast house roof sits on its steel columns, which
-   stand on the ground.
-2. About 33 m back from the buffer, on the right of the track, is a copy of the game's Cargo Transfer panel titled
-   "BLAST FURNACE", screen "THIS MACHINE LOADS: MOLTEN IRON". Its lever only moves to the Load side; the "Unload"
-   label is hidden.
-3. Go to the end of the steel shop spur (SM-Z2P). The old factory with its two tall chimneys stands on the left
-   along the last 80 m of track. A Cargo Transfer panel titled "STEEL SHOP" stands on the right, about 20 m back from
-   the buffer. Its lever only moves to Unload; the "Load" label is hidden.
-4. The buildings have the game's own brick, concrete and metal textures (not plain colours). If a building comes up as
+## AM. The blast furnace, the steel shop and the clearings (v0.6.7: game models, Keith's layout)
+1. Go to the end of the furnace spur (SM-Z1O, now 143 m). On the left of the track: the old factory (the furnace
+   works) right beside the cast house, its two tall stacks beyond the bumper. The braced tower (the furnace shaft)
+   stands against the factory's south end, next to the track. The glowing iron runner goes straight from the
+   factory wall to the spout over the track. The cast house roof sits on its steel columns, which stand on the ground.
+2. Six empty hoppers (the shuttle set) stand on the spur, the last one touching the bumper and the first well clear
+   of the switch. If an older set stood 19 m short of the bumper, it is replaced once at load.
+3. About 33 m back from the bumper, on the right of the track, is a copy of the game's Cargo Transfer panel titled
+   "BLAST FURNACE", screen "THIS MACHINE LOADS: MOLTEN IRON". You can grab its lever, and it only moves to the Load
+   side; the "Unload" label is hidden. Without a torpedo run job, pulling it only shows "Take the torpedo run job at
+   the Steel Mill office first".
+4. Go to the end of the steel shop spur (SM-Z2P). The old factory stands on the left on level ground, with no side
+   buried in the slope, and its windows glow molten orange front and back. A complete Cargo Transfer panel titled
+   "STEEL SHOP" stands on the right, about 20 m back from the bumper (not just a floating rod and light). Its lever only
+   moves to Unload; the "Load" label is hidden.
+5. The buildings have the game's own brick, concrete and metal textures (not plain colours). If a building comes up as
    plain shapes, the game model couldn't be read: press "Test: rebuild furnace and shop" and tell me the status line.
-5. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each building,
-   including the overhangs you saw near the Z2P switch and buffer end.
-6. Nothing floats: buildings sit on concrete pads at ground level, and both control panels stand on the ground.
+6. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each building.
+7. Nothing floats: buildings sit on concrete pads at ground level, and both control panels stand on the ground.
 
 ## AN. Torpedo run 1: take the job, pour, run, pour off, hand in
 1. Six empty hoppers, the shuttle set, are on the furnace spur (a message says so when they first appear).
