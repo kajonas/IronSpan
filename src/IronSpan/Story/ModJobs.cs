@@ -259,6 +259,19 @@ namespace IronSpan.Story
         {
             if (records == null || records.Count == 0) return;
             var manager = SingletonBehaviour<JobSaveManager>.Instance;
+            // The game finds a saved job's tracks only in the yard track list; our parking spur (SM-Z2P) isn't in
+            // it, so the load would skip the job. Make sure every track a saved job names can be found.
+            try
+            {
+                var yto = SingletonBehaviour<YardTracksOrganizer>.Instance;
+                foreach (var t in RailTrackRegistry.LogicToRailTrack.Keys)
+                {
+                    string full = t?.ID?.FullID;
+                    if (string.IsNullOrEmpty(full) || yto.yardTrackIdToTrack.ContainsKey(full)) continue;
+                    if (records.Any(r => r.ChainJson != null && r.ChainJson.Contains("\"" + full + "\""))) { yto.yardTrackIdToTrack[full] = t; Log.Info($"Made track {full} findable for saved jobs."); }
+                }
+            }
+            catch (Exception e) { Log.Warn($"Preparing tracks for saved jobs: {e.Message}"); }
             int ok = 0;
             foreach (var r in records)
             {
