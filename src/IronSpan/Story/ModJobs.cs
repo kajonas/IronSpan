@@ -78,6 +78,16 @@ namespace IronSpan.Story
             var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length)
                 ?? PickTrack(yto, yard.TransferInTracks, length) // a busy yard (e.g. SM) may have every outbound track taken
                 ?? PickTrack(yto, yard.WarehouseMachines?.Select(m => m.WarehouseTrack).Where(t => t != null).Distinct().ToList(), length); // loading tracks
+            // Last resort at the Steel Mill: the furnace spur, once the torpedo runs are done and it stands empty.
+            if (startTrack == null && src.stationInfo.YardID == "SM" && TorpedoRuns.RunsComplete)
+            {
+                var spur = Chapter3.TrackById(Chapter3.FurnaceTrackId);
+                if (spur != null && spur.IsFree() && yto.GetFreeSpaceOnTrack(spur) > length)
+                {
+                    startTrack = spur;
+                    if (!yto.yardTrackIdToTrack.ContainsKey(spur.ID.FullID)) yto.yardTrackIdToTrack[spur.ID.FullID] = spur; // so the job saves and loads
+                }
+            }
             if (startTrack == null) return $"no free track for {carCount} cars at {src.stationInfo.YardID}";
             var dstYard = dst.logicStation.yard;
             destTrack = destTrack

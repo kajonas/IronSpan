@@ -36,6 +36,7 @@ namespace IronSpan.Story
         public const int PhaseEmpty = 0, PhaseHot = 1, PhasePouredOff = 2, PhaseCooled = 3;
 
         private static Chapter3State State => Chapter3.State;
+        public static bool RunsComplete => State != null && State.RunsDone >= RunsNeeded;
         private static bool _busy;               // a pour or pour-off is running
         private static bool _warned5, _warned1;
         private static readonly Dictionary<string, float> SettledPay = new Dictionary<string, float>();
