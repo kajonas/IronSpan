@@ -21,10 +21,8 @@ namespace IronSpan.World
         private const float OutwardShift = 3f;
 
         private static Coroutine _tick;
-        private static Transform _stand;
+        private static readonly List<(Transform, Vector3, Quaternion)> _parts = new List<(Transform, Vector3, Quaternion)>();
         private static Junction _junction;
-        private static Vector3 _targetLocal; // relative to the junction
-        private static Quaternion _targetRot;
         private static bool _gaveUp;
 
         public static void OnSessionStart()
@@ -36,7 +34,7 @@ namespace IronSpan.World
         public static void OnSessionEnd()
         {
             if (_tick != null && Runner.Exists) Runner.Instance.StopCoroutine(_tick);
-            _tick = null; _stand = null; _junction = null; _gaveUp = false;
+            _tick = null; _parts.Clear(); _junction = null; _gaveUp = false;
         }
 
         private static IEnumerator Tick()
@@ -53,12 +51,15 @@ namespace IronSpan.World
 
         private static void Keep()
         {
-            if (_stand != null)
+            if (_parts.Count > 0)
             {
-                var j = _junction;
-                if (j == null) { _stand = null; return; }
-                var want = j.transform.TransformPoint(_targetLocal);
-                if ((_stand.position - want).sqrMagnitude > 0.25f) { _stand.position = want; _stand.rotation = j.transform.rotation * _targetRot; }
+                if (_junction == null) { _parts.Clear(); return; }
+                foreach (var (t, lp, lr) in _parts)
+                {
+                    if (t == null) continue;
+                    var want = _junction.transform.TransformPoint(lp);
+                    if ((t.position - want).sqrMagnitude > 0.25f) { t.position = want; t.rotation = _junction.transform.rotation * lr; }
+                }
                 return;
             }
             Vector3 at = FurnaceSwitchAbs + SiteMarkers.CurrentMove();
@@ -67,41 +68,45 @@ namespace IronSpan.World
                 .OrderBy(v => (v.junction.position - at).sqrMagnitude).FirstOrDefault();
             if (vs == null) return; // not loaded yet
             var junction = vs.junction;
-            // VisualSwitch sits on the stand's trigger; move the whole stand (its topmost part that isn't the junction
-            // or something shared with the track).
-            var stand = vs.transform;
-            while (stand.parent != null && stand.parent != junction.transform && !junction.transform.IsChildOf(stand.parent)
-                   && stand.parent.GetComponentsInChildren<VisualSwitch>(true).Length == 1 && stand.parent.GetComponent<RailTrack>() == null)
-                stand = stand.parent;
-            Log.Info($"Furnace spur switch stand: moving '{Path(stand)}' (trigger '{vs.name}', junction '{Path(junction.transform)}'); parts: " +
-                     string.Join(", ", stand.GetComponentsInChildren<Transform>(true).Take(12).Select(t => t.name)));
-            if (stand == junction.transform || junction.transform.IsChildOf(stand))
-            {
-                Log.Warn($"The furnace spur switch stand '{stand.name}' carries the junction itself; left where it is.");
-                _gaveUp = true; return;
-            }
-
+            var trigger = vs.transform;
             Vector3 fwd = TrackDirection(junction) ?? Vector3.ProjectOnPlane(junction.transform.forward, Vector3.up).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, fwd);
-            Vector3 jp = junction.position, sp = stand.position;
+            Vector3 jp = junction.position, sp = trigger.position;
             float lateral = Vector3.Dot(sp - jp, right);
-            float oldClear = Clearance(sp);
+            Vector3 centre = jp + Vector3.Dot(sp - jp, fwd) * fwd; // on the track centre line beside the stand
 
-            Vector3 mirrored = sp - 2f * lateral * right;
-            Vector3 outward = sp + Mathf.Sign(lateral) * OutwardShift * right;
-            float mirClear = Clearance(mirrored), outClear = Clearance(outward);
-            bool useMirror = mirClear >= 1.9f; // Keith (2026-12-30): there is room on the other side; keep it 1.9 m+ from any track centre
-            Vector3 np = useMirror ? mirrored : outward;
-            Quaternion nr = useMirror ? Quaternion.AngleAxis(180f, Vector3.up) * stand.rotation : stand.rotation;
-            float dy = sp.y - (Ground(sp) ?? sp.y);
-            np.y = (Ground(np) ?? sp.y) + dy;
+            // The stand is several sibling objects under the switch's root (trigger, lever model, sign...): take every
+            // sibling on the stand's side, near it, that holds no junction or track.
+            var root = trigger.parent;
+            var parts = new List<Transform> { trigger };
+            var report = new List<string>();
+            if (root != null)
+                foreach (Transform c in root)
+                {
+                    if (c == trigger) continue;
+                    float lat = Vector3.Dot(c.position - jp, right);
+                    float d = Vector2.Distance(new Vector2(c.position.x, c.position.z), new Vector2(sp.x, sp.z));
+                    bool track = c.GetComponentInChildren<Junction>(true) != null || c.GetComponentInChildren<RailTrack>(true) != null;
+                    bool take = !track && d < 4f && Mathf.Sign(lat) == Mathf.Sign(lateral) && Mathf.Abs(lat) > 1.2f;
+                    report.Add($"{c.name} (d {d:F1}, lat {lat:F1}{(track ? ", track" : "")}{(take ? ", MOVED" : "")})");
+                    if (take) parts.Add(c);
+                }
+            Log.Info($"Furnace spur switch '{Path(root)}': parts {string.Join("; ", report)}.");
 
-            stand.position = np; stand.rotation = nr;
-            _stand = stand; _junction = junction;
-            _targetLocal = junction.transform.InverseTransformPoint(np);
-            _targetRot = Quaternion.Inverse(junction.transform.rotation) * nr;
-            Log.Info($"Moved the furnace spur switch stand '{stand.name}' {(useMirror ? "to the other side of the track" : $"{OutwardShift:F0} m farther out")}: " +
-                     $"clearance was {oldClear:F1} m, other side {mirClear:F1} m, outward {outClear:F1} m (lateral {lateral:F1} m).");
+            // Turn the stand half round about the track centre beside it: it ends up mirrored on the other side.
+            var turn = Quaternion.AngleAxis(180f, Vector3.up);
+            Vector3 np0 = centre + turn * (sp - centre);
+            float dy = (Ground(np0) ?? sp.y) - (Ground(sp) ?? sp.y);
+            _parts.Clear();
+            foreach (var t in parts)
+            {
+                Vector3 np = centre + turn * (t.position - centre); np.y = t.position.y + dy;
+                Quaternion nr = turn * t.rotation;
+                t.position = np; t.rotation = nr;
+                _parts.Add((t, junction.transform.InverseTransformPoint(np), Quaternion.Inverse(junction.transform.rotation) * nr));
+            }
+            _junction = junction;
+            Log.Info($"Moved the furnace spur switch stand ({parts.Count} part(s)) to the other side of the track (lateral {lateral:F1} m, clearance there {Clearance(np0):F1} m).");
         }
 
         private static string Path(Transform t) => t == null ? "-" : (t.parent == null ? t.name : Path(t.parent) + "/" + t.name);

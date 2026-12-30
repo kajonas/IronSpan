@@ -59,6 +59,8 @@ namespace IronSpan.Story
         /// offers a haul job to <paramref name="destTrack"/> (or a free inbound track at <paramref name="dst"/>).
         /// Returns null on success, otherwise why it couldn't.
         /// </summary>
+        private static float _nextSpurNote;
+
         public static string Create(string taskId, StationController src, StationController dst, Track destTrack,
             CargoType cargo, int carCount, JobLicenses extraLicenses)
         {
@@ -82,6 +84,11 @@ namespace IronSpan.Story
             if (startTrack == null && src.stationInfo.YardID == "SM" && TorpedoRuns.RunsComplete)
             {
                 var spur = Chapter3.TrackById(Chapter3.FurnaceTrackId);
+                if (spur != null && !(spur.IsFree() && yto.GetFreeSpaceOnTrack(spur) > length) && Time.time > _nextSpurNote)
+                {
+                    _nextSpurNote = Time.time + 300f;
+                    Log.Info($"Furnace spur not usable for a {length:F0} m train: free {spur.IsFree()}, free space {yto.GetFreeSpaceOnTrack(spur):F0} m, occupied {spur.OccupiedLength:F0} m.");
+                }
                 if (spur != null && spur.IsFree() && yto.GetFreeSpaceOnTrack(spur) > length)
                 {
                     startTrack = spur;
