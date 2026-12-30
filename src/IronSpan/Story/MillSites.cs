@@ -4,6 +4,7 @@ using System.Linq;
 using DV.CabControls;
 using IronSpan.Cargo;
 using IronSpan.Core;
+using IronSpan.World;
 using UnityEngine;
 
 namespace IronSpan.Story
@@ -46,6 +47,17 @@ namespace IronSpan.Story
 
         public static void ClearAll() { foreach (var s in Sites) Clear(s); }
 
+        /// <summary>Test: tear down and rebuild both buildings now (re-reads the game models).</summary>
+        public static string DevRebuild()
+        {
+            ClearAll();
+            GameModels.ResetLookups();
+            foreach (var s in Sites) s.RetryAt = 0f;
+            Update(true);
+            return $"Rebuilt: furnace {(Furnace.Root != null ? "OK" : "not built")}, steel shop {(Shop.Root != null ? "OK" : "not built")}. " +
+                   string.Join(" | ", GameModels.Report.Skip(Math.Max(0, GameModels.Report.Count - 4)));
+        }
+
         private static void Clear(Site s)
         {
             if (s.Root != null) UnityEngine.Object.Destroy(s.Root);
@@ -82,7 +94,60 @@ namespace IronSpan.Story
             Log.Info($"Built the {s.Name} at the end of {s.TrackId} ({(s.ButtonWorks ? "panel button ready" : "panel works by standing at it")}).");
         }
 
+        /// <summary>The game model used for the steel shop (Keith's pick).</summary>
+        public static string ShopModel = "Factory_Old";
+
+        private static Material Mat(string game, Material fallback) => GameModels.GetMaterial(game) ?? fallback;
+
         private static void BuildFurnace(Transform r, Site s)
+        {
+            // Game models: the refinery's distillation tower as the furnace shaft, Silo_Giant's three tall
+            // cylinders as the hot-blast stoves, the power plant chimney as the stack.
+            if (!GameModels.Has("DistillationTower_LOD0")) { Log.Warn("Game models unavailable; using the simple furnace."); BuildFurnaceSimple(r, s); return; }
+            var concrete = Mat("MB_ConcreteRough", Concrete);
+            var rusty = Mat("MB_TrimMetalRusty", Steel);
+            var sheets = Mat("MB_SheetsHorRustyWhite", Roof);
+            Box(r, "Pad", new Vector3(-20f, -3.8f, -10f), new Vector3(36f, 6f, 52f), concrete);
+            GameModels.Spawn("DistillationTower_LOD0", r, new Vector3(-15.5f, -0.4f, -15f), 0f);
+            GameModels.Spawn("Silo_Giant", r, new Vector3(-29f, -0.4f, -12f), 0f);
+            GameModels.Spawn("ThermalPowerPlant_Chimney_LOD0", r, new Vector3(-28f, -0.4f, 9f), 0f, 0.8f);
+            // Cast house: a roof on steel columns over the last 30 m of track, open on the right.
+            float len = 30f, width = 14f, height = 10.5f;
+            for (int i = 0; i <= 3; i++)
+            {
+                float z = -len + i * (len / 3f);
+                Box(r, "ColL" + i, new Vector3(-width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
+                Box(r, "ColR" + i, new Vector3(width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
+            }
+            Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 2f, 0.4f, len + 2f), sheets);
+            Box(r, "CastWall", new Vector3(-width / 2f, height * 0.7f, -len / 2f), new Vector3(0.25f, height * 0.6f, len), sheets);
+            // The glowing iron runner from the tap hole to the spout over the cars.
+            Box(r, "Runner", new Vector3(-5f, 6.2f, -15f), new Vector3(10f, 0.5f, 1.2f), Glow);
+            Box(r, "RunnerTrough", new Vector3(-5f, 5.85f, -15f), new Vector3(10.2f, 0.3f, 1.6f), rusty);
+            Box(r, "Spout", new Vector3(0f, 5.4f, -15f), new Vector3(1.2f, 1.6f, 1.2f), Glow);
+            var light = new GameObject("TapGlow").AddComponent<Light>();
+            light.transform.SetParent(r, false);
+            light.transform.localPosition = new Vector3(0f, 4.5f, -15f);
+            light.type = LightType.Point; light.range = 22f; light.intensity = 3f; light.color = new Color(1f, 0.55f, 0.2f);
+            Panel(r, s, new Vector3(3.6f, 0f, -len - 3f), "POUR");
+        }
+
+        private static void BuildShop(Transform r, Site s)
+        {
+            var mesh = GameModels.GetMesh(ShopModel);
+            if (mesh == null) { Log.Warn("Game models unavailable; using the simple steel shop."); BuildShopSimple(r, s); return; }
+            var size = mesh.bounds.size;
+            float x = -(size.x / 2f + 5f), z = -(size.z / 2f) + 4f;
+            Box(r, "Pad", new Vector3(x + 2f, -3.9f, z), new Vector3(size.x + 10f, 6f, size.z + 8f), Mat("MB_ConcreteRough", Concrete));
+            GameModels.Spawn(ShopModel, r, new Vector3(x, -0.4f, z), 0f);
+            var light = new GameObject("ShopGlow").AddComponent<Light>();
+            light.transform.SetParent(r, false);
+            light.transform.localPosition = new Vector3(-4f, 4f, -20f);
+            light.type = LightType.Point; light.range = 16f; light.intensity = 1.5f; light.color = new Color(1f, 0.55f, 0.2f);
+            Panel(r, s, new Vector3(3.6f, 0f, -20f), "POUR OFF");
+        }
+
+        private static void BuildFurnaceSimple(Transform r, Site s)
         {
             const float side = -1f; // the furnace stands to the left of the track
             float bx = side * 22f, bz = -14f;
@@ -136,7 +201,7 @@ namespace IronSpan.Story
             Panel(r, s, new Vector3(3.6f, 0f, -len - 3f), "POUR");
         }
 
-        private static void BuildShop(Transform r, Site s)
+        private static void BuildShopSimple(Transform r, Site s)
         {
             const float side = -1f;
             float len = 46f, width = 26f, height = 18f;

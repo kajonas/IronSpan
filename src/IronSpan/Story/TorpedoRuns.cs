@@ -129,7 +129,7 @@ namespace IronSpan.Story
         public static void Tick(Chapter3State st)
         {
             bool open = IsOpen(st);
-            MillSites.Update(open || (st != null && st.Started && !st.Complete && Chapter3.Charged(st)));
+            MillSites.Update(st != null && st.Started);
             if (!open) return;
             KeepShuttle(st);
             string task = RunTask(st);

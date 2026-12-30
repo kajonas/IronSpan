@@ -203,6 +203,10 @@ namespace IronSpan
             if (GUILayout.Button("Test: add 100 t steel billets", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter3.DevAddSteel(0f, 100f);
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: rebuild furnace and shop", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.MillSites.DevRebuild();
+            GUILayout.EndHorizontal();
         }
 
         private static bool _showSpikes;

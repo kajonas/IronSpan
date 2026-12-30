@@ -1,0 +1,1333 @@
+{
+ "meshes": {
+  "DistillationTower_LOD0": {
+   "file": "sharedassets406.assets",
+   "materials": [
+    "MB_TrimMetalRusty",
+    "MB_SheetsHorRustyPipe",
+    "MB_RoofsheetsGray"
+   ]
+  },
+  "ThermalPowerPlant_Chimney_LOD0": {
+   "file": "sharedassets406.assets",
+   "materials": [
+    "MB_SheetsNewGray",
+    "MB_SheetsNewRed",
+    "MB_TrimMetalRusty",
+    "MB_SheetsHorRustyWhite",
+    "MB_ConcreteRed",
+    "MB_ConcreteVertical",
+    "MB_TrimConcrete",
+    "MB_ConcreteRough"
+   ]
+  },
+  "Silo_Giant": {
+   "file": "sharedassets378.assets",
+   "materials": [
+    "MB_PaintFlatWhite",
+    "MB_TrimMetalRusty",
+    "MB_SheetsHorRustyPipe",
+    "MB_MetalBrown",
+    "MB_MetalBrown"
+   ]
+  },
+  "Factory_Old": {
+   "file": "sharedassets394.assets",
+   "materials": [
+    "MB_TrimConcrete",
+    "MB_ConcreteRough",
+    "MB_BrickYellow",
+    "MB_TrimMetalRusty",
+    "MB_RooftilesBrown",
+    "MB_BrickWhite",
+    "MB_MortarRough",
+    "MB_WindowsNoAlpha",
+    "MB_CinderGray",
+    "MB_MetalBrown",
+    "MB_BrickBrown",
+    "MB_PaintFlatRed",
+    "MB_PaintFlatWhite",
+    "MB_PlasterWhite"
+   ]
+  },
+  "Burner_Large2": {
+   "file": "sharedassets330.assets",
+   "materials": [
+    "MB_TrimMetal",
+    "MB_BrickBrown",
+    "MB_WindowsNoAlpha",
+    "MB_CinderGray",
+    "MB_BrickWhite",
+    "MB_TrimConcrete",
+    "MB_MortarSmooth",
+    "MB_MortarRough",
+    "MB_RooftilesRed",
+    "MB_PlasterWhite",
+    "MB_SheetsHorRustyWhite",
+    "MB_ConcreteRough",
+    "MB_LinoleumGray"
+   ]
+  },
+  "Factory_FlatL": {
+   "file": "sharedassets330.assets",
+   "materials": [
+    "MB_TrimMetal",
+    "MB_SheetsNewBlue",
+    "MB_SheetsNewGray",
+    "MB_TrimConcrete",
+    "MB_ConcreteRough",
+    "MB_SheetsNewRed",
+    "MB_CinderGray",
+    "MB_PlasterWhite",
+    "MB_PaintWhite",
+    "MB_WindowsNoAlpha"
+   ]
+  }
+ },
+ "materials": {
+  "MB_TrimMetalRusty": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_trim_metal_01n",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_trim_metal_02d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_trim_metal_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_trim_metal_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 0.699999988079071,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 0.2919999957084656,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.6000000238418579,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_SheetsHorRustyPipe": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_sheets_hor_rusty_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_sheets_hor_rusty_01d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_sheets_hor_rusty_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_RoofsheetsGray": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_roofsheets_01n",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_roofsheets_01d_gray",
+     "file": "sharedassets285.assets",
+     "scale": [
+      0.10000000149011612,
+      0.10000000149011612
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_roofsheets_01s",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_SheetsNewGray": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_sheets_new_01n",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_sheets_new_01d_gray",
+     "file": "sharedassets285.assets",
+     "scale": [
+      0.23999999463558197,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_sheets_new_01s",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.03400000184774399,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_SheetsNewRed": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_sheets_new_01n",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_sheets_new_01d_red",
+     "file": "sharedassets285.assets",
+     "scale": [
+      0.23999999463558197,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_sheets_new_01s2",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.03400000184774399,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_SheetsHorRustyWhite": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_sheets_hor_rusty_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_sheets_hor_rusty_01d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_sheets_hor_rusty_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_ConcreteRed": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_concrete_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_concrete_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_concrete_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_concrete_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 2.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4050000011920929,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    0.47641509771347046,
+    0.47641509771347046,
+    1.0
+   ]
+  },
+  "MB_ConcreteVertical": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_concrete_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_concrete_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_concrete_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_concrete_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 2.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4050000011920929,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_TrimConcrete": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_trim_concrete_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_trim_concrete_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.06599999964237213,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_ConcreteRough": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_concrete_rough_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_concrete_rough_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_concrete_rough_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.027000000700354576,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.12700000405311584,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PaintFlatWhite": {
+   "tex": {
+    "_MainTex": {
+     "name": "MB_paint_02d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_paint_02s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.22499999403953552,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.17000000178813934,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_MetalBrown": {
+   "tex": {
+    "_MainTex": {
+     "name": "MB_metal_brown_01d",
+     "file": "resources.assets",
+     "scale": [
+      0.20999999344348907,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_metal_brown_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_BrickYellow": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_brick_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_brick_01d_yellow",
+     "file": "sharedassets291.assets",
+     "scale": [
+      0.23000000417232513,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4740000069141388,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_RooftilesBrown": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_rooftile_red_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_rooftile_brown_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.25,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_rooftile_red_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_rooftile_red_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.20900000631809235,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_BrickWhite": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_brick_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_brick_01d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.23000000417232513,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4740000069141388,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_MortarRough": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_mortar_rough_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_mortar_rough_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.4000000059604645,
+      0.4000000059604645
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_mortar_rough_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_mortar_rough_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_WindowsNoAlpha": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_windows_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_windows_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_windows_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_CinderGray": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_rooftop_cinder_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.25,
+      0.25
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_rooftop_cinder_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.25,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_rooftop_cinder_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 1.0,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_BrickBrown": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_brick_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_brick_01d_brown",
+     "file": "sharedassets6.assets",
+     "scale": [
+      0.23000000417232513,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_brick_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4740000069141388,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PaintFlatRed": {
+   "tex": {
+    "_MainTex": {
+     "name": "MB_paint_02d_red",
+     "file": "resources.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_paint_02s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.22499999403953552,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.17000000178813934,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PlasterWhite": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_plaster_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_plaster_01d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.23999999463558197,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_plaster_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.03400000184774399,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_TrimMetal": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_trim_metal_01n",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_trim_metal_01d",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_trim_metal_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_trim_metal_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.6000000238418579,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_MortarSmooth": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_mortar_smooth_01n",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_mortar_smooth_01d",
+     "file": "sharedassets6.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_mortar_smooth_01s",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_mortar_smooth_01s",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.3659999966621399,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_RooftilesRed": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_rooftile_red_01n",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_rooftile_red_01d",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.25,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_rooftile_red_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "MB_rooftile_red_01s",
+     "file": "sharedassets5.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.20900000631809235,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_LinoleumGray": {
+   "tex": {
+    "_MainTex": {
+     "name": "TT_RubberFloor_01d",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "TT_RubberFloor_01s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_OcclusionMap": {
+     "name": "util_ao",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.4699999988079071,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_SheetsNewBlue": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_sheets_new_01n",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_sheets_new_01d_blue",
+     "file": "sharedassets285.assets",
+     "scale": [
+      0.23999999463558197,
+      0.25
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_sheets_new_01s2",
+     "file": "sharedassets285.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.03400000184774399,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PaintWhite": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_paint_01n",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_paint_01d_white",
+     "file": "sharedassets330.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_paint_01s",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.17000000178813934,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ }
+}
