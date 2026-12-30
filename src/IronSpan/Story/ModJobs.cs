@@ -91,7 +91,7 @@ namespace IronSpan.Story
                         applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: true);
                     if (cars != null && cars.Count == liveries.Count)
                     {
-                        Log.Info($"Placed {cars.Count} cars in a {a - from:F0} m gap on {track.ID.FullDisplayID} (from {start:F0} m of {span:F0} m).");
+                        Log.Info($"Placed {cars.Count} cars in a {a - from:F0} m gap on {track.ID.FullDisplayID} (from {start:F0} m of {span:F0} m; reserved there {YardTracksOrganizer.Instance.GetReservedSpace(track):F0} m).");
                         return cars;
                     }
                     if (cars != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
@@ -139,7 +139,12 @@ namespace IronSpan.Story
                 var tracks = yard.TransferOutTracks.Concat(yard.StorageTracks)
                     .Concat(yard.WarehouseMachines?.Select(m => m.WarehouseTrack).Where(t => t != null) ?? Enumerable.Empty<Track>())
                     .Concat(yard.TransferInTracks).Distinct()
-                    .OrderBy(t => Preferred.IndexOf(t.ID.FullDisplayID) is int i && i >= 0 ? i : 99).ToList();
+                    // Keith (2026-12-30): never take a vanilla job's reservation away; prefer tracks whose room isn't
+                    // reserved (free space after reservations still fits the train), then the least reserved. Our cars
+                    // then count as occupying the track, so vanilla jobs leave that room alone.
+                    .OrderBy(t => yto.GetFreeSpaceOnTrack(t) >= length ? 0 : 1)
+                    .ThenBy(t => Preferred.IndexOf(t.ID.FullDisplayID) is int i && i >= 0 ? i : 99)
+                    .ThenBy(t => yto.GetReservedSpace(t)).ToList();
                 foreach (var t in tracks)
                 {
                     gapCars = SpawnInGap(t, liveries, length);
