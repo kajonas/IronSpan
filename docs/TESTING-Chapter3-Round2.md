@@ -1,23 +1,24 @@
-# Iron Span: Chapter 3 round 2 tests (v0.6.0)
+# Iron Span: Chapter 3 round 2 tests (v0.6.1)
 
-Installed while the game was running, so it takes effect at your next game start (one restart covers this round).
+Installed while the game was closed: start the game and test in one running session.
 Then test in one running session. The mod panel (Ctrl+F10), section **Chapter 3: Fire in the Furnace**, has new
 test buttons and a "Torpedo runs:" status line.
 
 Before you start: your save is where round 1 left it, with the furnace charged (stage 3 of 4). Test AK comes last
 because it resets Chapter 3.
 
-## AM. The blast furnace, the steel shop and the clearings
-1. Go to the end of the furnace spur (SM-Z1O). A blast furnace stands on the left of the track: tall brick shaft,
-   three round hot-blast stoves behind it, a dust catcher, and a cast house roof over the last 30 m of track
-   with a glowing iron runner and spout above the cars.
+## AM. The blast furnace, the steel shop and the clearings (v0.6.1: game models)
+1. Go to the end of the furnace spur (SM-Z1O). On the left of the track stand game buildings: the tall braced
+   tower (the furnace shaft), three tall silos behind it (the hot-blast stoves) and a tall chimney past the buffer.
+   A cast house roof covers the last 30 m of track, with a glowing iron runner and spout above the cars.
 2. About 33 m back from the buffer, on the right of the track, is a green panel with a red button and "POUR" above it.
-3. Go to the end of the steel shop spur (SM-Z2P). A long shed with a pitched roof covers the end of the track
-   (the track runs in through an opening in the front wall), with a converter and a tall stack on the left.
-   A "POUR OFF" panel stands on the right, just outside the front wall.
-4. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each
-   building, including the overhangs you saw near the Z2P switch and buffer end.
-5. Nothing floats or is buried: buildings sit on a concrete pad, and no part of a building is in the way of the track.
+3. Go to the end of the steel shop spur (SM-Z2P). The old factory with its two tall chimneys stands on the left
+   along the last 80 m of track. A "POUR OFF" panel stands on the right, about 20 m back from the buffer.
+4. The buildings have the game's own brick, concrete and metal textures (not plain colours). If a building comes up as
+   plain shapes, the game model couldn't be read: press "Test: rebuild furnace and shop" and tell me the status line.
+5. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each building,
+   including the overhangs you saw near the Z2P switch and buffer end.
+6. Nothing floats badly or blocks the track: buildings sit on a concrete pad (uneven ground may hide part of the base).
 
 ## AN. Torpedo run 1: take the job, pour, run, pour off, hand in
 1. Six empty hoppers, the shuttle set, are on the furnace spur (a message says so when they first appear).
