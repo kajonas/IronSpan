@@ -83,7 +83,7 @@ namespace IronSpan.Story
             Log.Info("Chapter 3 (Fire in the Furnace) started.");
             Notify.Show("Chapter 3: Fire in the Furnace. The Steel Mill's blast furnace is cold and its lining is worn out. " +
                         "First, haul refractory brick from the Harbor to reline it." +
-                        (printedWithLicense ? "" : " Press Print on Hot Metal at a Career Manager for your Work Order."), 25f);
+                        (printedWithLicense ? "" : " Press Print on Hot Metal at a Career Manager for your Work Order."), 30f);
         }
 
         // ---------------- state and order text ----------------

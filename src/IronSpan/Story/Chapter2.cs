@@ -122,7 +122,7 @@ namespace IronSpan.Story
             Log.Info("Chapter 2 (Breaking Ground) started.");
             Notify.Show("Chapter 2: Breaking Ground. A rockslide buried the ore chute at Iron Ore Mine East. " +
                         "The DVRA needs demolition charges hauled from the Harbor to blast it clear." +
-                        (printedWithLicense ? "" : " Press Print on Heavy Industry at a Career Manager for your Work Order."), 25f);
+                        (printedWithLicense ? "" : " Press Print on Heavy Industry at a Career Manager for your Work Order."), 30f);
         }
 
         // ---------------- names and order text ----------------
