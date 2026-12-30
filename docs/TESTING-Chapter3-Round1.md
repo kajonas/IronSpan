@@ -1,4 +1,4 @@
-# Iron Span: Chapter 3 round 1 tests (v0.5.0)
+# Iron Span: Chapter 3 round 1 tests (v0.5.0): PASSED 30 Dec except AK (moved to round 2)
 
 Install while the game is closed, then test in one running session. The mod panel (Ctrl+F10) has a
 **Chapter 3: Fire in the Furnace** section with test buttons.
@@ -6,7 +6,7 @@ Install while the game is closed, then test in one running session. The mod pane
 Before you start: Chapter 2 complete. If you don't own Hot Metal yet, buying it is test AG. If you already
 own it, Chapter 3 starts as soon as the save loads.
 
-## AG. Chapter 3 starts and Work Order 3 prints
+## AG. Chapter 3 starts and Work Order 3 prints (PASSED 30 Dec, v0.5.0)
 1. Load the save.
    - If you already own Hot Metal: a "Chapter 3: Fire in the Furnace" message appears and asks you to press Print on Hot Metal.
    - If not: buy Hot Metal at a Career Manager. The license, a Work Order and a message print together.
@@ -18,12 +18,12 @@ own it, Chapter 3 starts as soon as the save loads.
    - LATER First steel: slabs and billets to the Machine Factory (MF)
    - Top fields: Cryo oxygen and Scrap metal "later", Stage "1 of 4, reline the furnace".
 
-## AH. Our spurs stay ours
+## AH. Our spurs stay ours (PASSED 30 Dec, v0.5.0)
 1. The panel's Chapter 3 section shows: furnace spur SM-Z1O about 124 m, steel shop spur SM-Z2P about 125 m,
    "kept out of vanilla jobs".
 2. Optional: the spike tool "Check station job track pools" no longer lists SM-Z1O in the Steel Mill's pools.
 
-## AI. Reline: the brick job
+## AI. Reline: the brick job (PASSED 30 Dec, v0.5.0)
 1. The handheld map shows a magenta pin on the Harbor.
 2. At the Harbor, a job for 3 boxcars of **Refractory Brick** to the Steel Mill is on the board (needs Hot Metal).
    Shortcut: "Test: offer job here now" while at HB.
@@ -32,7 +32,7 @@ own it, Chapter 3 starts as soon as the save loads.
    DONE and "Charge the furnace" TO DO. The Harbor pin is gone.
    Shortcut instead of hauling: "Test: complete next task".
 
-## AJ. Charge: oxygen and scrap stockpile
+## AJ. Charge: oxygen and scrap stockpile (PASSED 30 Dec, v0.5.0)
 1. Lime green pins mark the cryo oxygen and scrap metal feeder stations (the Work Order names them).
 2. Any completed job (vanilla or mod) delivering cryo oxygen or scrap metal to the Steel Mill adds to the count:
    a message shows the tonnes, the panel and Work Order update.
@@ -45,7 +45,7 @@ own it, Chapter 3 starts as soon as the save loads.
 3. If it has 17 or more cars, its pay includes the Unit Train bonus (the log shows "Unit Train: job ...").
    This is the 17-car check carried over from Chapter 2.
 
-## AL. Furnace charged
+## AL. Furnace charged (PASSED 30 Dec, v0.5.0)
 1. Reach 200 t cryo oxygen and 600 t scrap metal (or use the add buttons).
 2. A message says the furnace is charged and the torpedo runs come in the next build.
 3. Green pins go, untaken Supply Priority jobs are withdrawn, the Work Order shows "Relight" TO DO and Stage "3 of 4".
