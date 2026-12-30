@@ -23,6 +23,16 @@ namespace IronSpan.Core
             }
         }
 
+        private bool _watching;
+
+        /// <summary>Start polling for the key that closes open messages.</summary>
+        public void Watch() => _watching = true;
+
+        private void Update()
+        {
+            if (_watching) _watching = Notify.Poll();
+        }
+
         public static void DestroyInstance()
         {
             if (_instance != null) Destroy(_instance.gameObject);

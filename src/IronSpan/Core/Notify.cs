@@ -8,22 +8,44 @@ namespace IronSpan.Core
     /// <summary>Short on-screen messages using the game's own notification panel.</summary>
     internal static class Notify
     {
-        /// <summary>Keith (2026-12-30): every message stays up 30 s unless he asks otherwise for a specific one.</summary>
-        public const float DefaultSeconds = 30f;
+        /// <summary>Keith (2026-12-30): every message stays up until the player presses E (like some vanilla
+        /// messages). A safety limit clears a forgotten one after 10 minutes (e.g. for VR, which has no keyboard).</summary>
+        public const float SafetySeconds = 600f;
+        private const float IgnoreKeyFor = 1f; // an E press that comes with the message (e.g. using a lever) doesn't close it
 
-        public static void Show(string text, float seconds = DefaultSeconds)
+        private static readonly System.Collections.Generic.List<UnityEngine.GameObject> Open = new System.Collections.Generic.List<UnityEngine.GameObject>();
+        private static float _shownAt;
+
+        public static void Show(string text, float seconds = SafetySeconds)
         {
-            seconds = DefaultSeconds; // per-call durations are ignored on purpose (see above)
             Log.Info("Message: " + text);
             try
             {
                 var canvas = SingletonBehaviour<ACanvasController<CanvasController.ElementType>>.Instance;
-                canvas?.NotificationManager?.ShowNotification(text, null, seconds, clearExisting: false, localize: false);
+                var go = canvas?.NotificationManager?.ShowNotification(text + "\n<size=70%>(Press E to close)</size>", null, SafetySeconds, clearExisting: false, localize: false);
+                if (go != null) { Open.Add(go); _shownAt = UnityEngine.Time.time; Runner.Instance.Watch(); }
             }
             catch (Exception e)
             {
                 Log.Warn("Could not show a message on screen: " + e.Message);
             }
+        }
+    
+
+        /// <summary>Called every frame while messages are open: E closes all of them.</summary>
+        internal static bool Poll()
+        {
+            Open.RemoveAll(g => g == null);
+            if (Open.Count == 0) return false;
+            if (UnityEngine.Time.time - _shownAt < IgnoreKeyFor || !UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.E)) return true;
+            try
+            {
+                var nm = SingletonBehaviour<ACanvasController<CanvasController.ElementType>>.Instance?.NotificationManager;
+                foreach (var g in Open) if (g != null) nm?.ClearNotification(g);
+            }
+            catch (Exception e) { Log.Warn("Could not close a message: " + e.Message); }
+            Open.Clear();
+            return false;
         }
     }
 }
