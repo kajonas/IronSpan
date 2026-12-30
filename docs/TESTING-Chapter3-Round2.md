@@ -1,4 +1,4 @@
-# Iron Span: Chapter 3 round 2 tests (v0.6.2)
+# Iron Span: Chapter 3 round 2 tests (v0.6.3)
 
 Installed while the game was closed: start the game and test in one running session.
 Then test in one running session. The mod panel (Ctrl+F10), section **Chapter 3: Fire in the Furnace**, has new
@@ -8,9 +8,10 @@ Before you start: your save is where round 1 left it, with the furnace charged (
 because it resets Chapter 3.
 
 ## AM. The blast furnace, the steel shop and the clearings (v0.6.1: game models)
-1. Go to the end of the furnace spur (SM-Z1O). On the left of the track stand game buildings: the tall braced
-   tower (the furnace shaft), three tall silos behind it (the hot-blast stoves) and a tall chimney past the buffer.
-   A cast house roof covers the last 30 m of track, with a glowing iron runner and spout above the cars.
+1. Go to the end of the furnace spur (SM-Z1O). On the left of the track: the tall braced tower (the furnace shaft),
+   the old factory beyond it (the furnace works) and a tall chimney past the buffer. A glowing iron runner on steel
+   posts runs from the factory's wall to a spout over the track. The cast house roof sits on its steel columns, which
+   stand on the ground.
 2. About 33 m back from the buffer, on the right of the track, is a copy of the game's Cargo Transfer panel titled
    "BLAST FURNACE", screen "THIS MACHINE LOADS: MOLTEN IRON". Its lever only moves to the Load side; the "Unload"
    label is hidden.
@@ -21,7 +22,7 @@ because it resets Chapter 3.
    plain shapes, the game model couldn't be read: press "Test: rebuild furnace and shop" and tell me the status line.
 5. Trees and brush are cleared along both spurs (about 11 m each side) and in a wide clearing around each building,
    including the overhangs you saw near the Z2P switch and buffer end.
-6. Nothing floats badly or blocks the track: buildings sit on a concrete pad (uneven ground may hide part of the base).
+6. Nothing floats: buildings sit on concrete pads at ground level, and both control panels stand on the ground.
 
 ## AN. Torpedo run 1: take the job, pour, run, pour off, hand in
 1. Six empty hoppers, the shuttle set, are on the furnace spur (a message says so when they first appear).

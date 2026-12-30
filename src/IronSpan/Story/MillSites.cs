@@ -85,6 +85,7 @@ namespace IronSpan.Story
             var end = endIsLast ? ps.points[ps.points.Length - 1] : ps.points[0];
             Vector3 endPos = (Vector3)end.position + SiteMarkers.CurrentMove();
             Vector3 fwd = Vector3.ProjectOnPlane(endIsLast ? end.forward : -end.forward, Vector3.up).normalized; // pointing into the buffer
+            if (!TerrainUnder(endPos)) return; // wait until the ground there is loaded, so things sit on it
             var root = new GameObject("IronSpan_" + (s == Furnace ? "BlastFurnace" : "SteelShop"));
             root.transform.SetParent(rail.transform, true);
             root.transform.position = endPos;
@@ -95,6 +96,17 @@ namespace IronSpan.Story
             Log.Info($"Built the {s.Name} at the end of {s.TrackId} ({(s.ButtonWorks ? "panel button ready" : "panel works by standing at it")}).");
         }
 
+        private static bool TerrainUnder(Vector3 w)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var tp = t.transform.position; var size = t.terrainData.size;
+                if (w.x >= tp.x && w.z >= tp.z && w.x <= tp.x + size.x && w.z <= tp.z + size.z) return true;
+            }
+            return false;
+        }
+
         /// <summary>The game model used for the steel shop (Keith's pick).</summary>
         public static string ShopModel = "Factory_Old";
 
@@ -102,36 +114,86 @@ namespace IronSpan.Story
 
         private static void BuildFurnace(Transform r, Site s)
         {
-            // Game models: the refinery's distillation tower as the furnace shaft, Silo_Giant's three tall
-            // cylinders as the hot-blast stoves, the power plant chimney as the stack.
+            // Game models: the refinery's distillation tower as the furnace shaft, the old factory as the furnace
+            // works behind it, the power plant chimney as the stack.
             if (!GameModels.Has("DistillationTower_LOD0")) { Log.Warn("Game models unavailable; using the simple furnace."); BuildFurnaceSimple(r, s); return; }
             var concrete = Mat("MB_ConcreteRough", Concrete);
             var rusty = Mat("MB_TrimMetalRusty", Steel);
             var sheets = Mat("MB_SheetsHorRustyWhite", Roof);
-            Box(r, "Pad", new Vector3(-20f, -3.8f, -10f), new Vector3(36f, 6f, 52f), concrete);
-            GameModels.Spawn("DistillationTower_LOD0", r, new Vector3(-15.5f, -0.4f, -15f), 0f);
-            GameModels.Spawn("Silo_Giant", r, new Vector3(-29f, -0.4f, -12f), 0f);
-            GameModels.Spawn("ThermalPowerPlant_Chimney_LOD0", r, new Vector3(-28f, -0.4f, 9f), 0f, 0.8f);
+            const float runnerZ = -24f;
+            // The tower (furnace shaft) beside the cast house.
+            PlaceModel(r, "DistillationTower_LOD0", new Vector3(-15.5f, 0f, -15f), 0f, 1f, concrete);
+            // The old factory (furnace works) to the left; its east wall is where the iron runner starts.
+            float worksEast = -26f;
+            var works = GameModels.GetMesh("Factory_Old");
+            if (works != null)
+                PlaceModel(r, "Factory_Old", new Vector3(worksEast - works.bounds.size.x / 2f, 0f, -14f), 0f, 1f, concrete);
+            PlaceModel(r, "ThermalPowerPlant_Chimney_LOD0", new Vector3(-15f, 0f, 6f), 0f, 0.8f, concrete);
             // Cast house: a roof on steel columns over the last 30 m of track, open on the right.
-            float len = 30f, width = 14f, height = 10.5f;
+            float len = 30f, width = 14f, height = 10.5f, roofT = 0.4f;
+            float roofUnder = height - roofT / 2f;
             for (int i = 0; i <= 3; i++)
             {
                 float z = -len + i * (len / 3f);
-                Box(r, "ColL" + i, new Vector3(-width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
-                Box(r, "ColR" + i, new Vector3(width / 2f, height / 2f - 0.5f, z), new Vector3(0.5f, height, 0.5f), rusty);
+                Column(r, "ColL" + i, -width / 2f, z, roofUnder + 0.05f, rusty);
+                Column(r, "ColR" + i, width / 2f, z, roofUnder + 0.05f, rusty);
             }
-            NoCollider(Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 2f, 0.4f, len + 2f), sheets));
+            NoCollider(Box(r, "CastRoof", new Vector3(0f, height, -len / 2f), new Vector3(width + 1f, roofT, len + 1f), sheets));
+            NoCollider(Box(r, "RoofBeamL", new Vector3(-width / 2f, roofUnder - 0.2f, -len / 2f), new Vector3(0.4f, 0.4f, len + 0.5f), rusty));
+            NoCollider(Box(r, "RoofBeamR", new Vector3(width / 2f, roofUnder - 0.2f, -len / 2f), new Vector3(0.4f, 0.4f, len + 0.5f), rusty));
             Box(r, "CastWall", new Vector3(-width / 2f, height * 0.7f, -len / 2f), new Vector3(0.25f, height * 0.6f, len), sheets);
-            // The glowing iron runner from the tap hole to the spout over the cars.
+            // The glowing iron runner from the furnace works' wall to the spout over the cars, on steel trestles.
             // No colliders over the track: the game won't place cars where something overlaps them.
-            NoCollider(Box(r, "Runner", new Vector3(-5f, 6.4f, -15f), new Vector3(10f, 0.5f, 1.2f), Glow));
-            NoCollider(Box(r, "RunnerTrough", new Vector3(-5f, 6.05f, -15f), new Vector3(10.2f, 0.3f, 1.6f), rusty));
-            NoCollider(Box(r, "Spout", new Vector3(0f, 5.8f, -15f), new Vector3(1.2f, 1.4f, 1.2f), Glow));
+            float runLen = -worksEast;
+            NoCollider(Box(r, "Runner", new Vector3(-runLen / 2f, 6.4f, runnerZ), new Vector3(runLen, 0.5f, 1.2f), Glow));
+            NoCollider(Box(r, "RunnerTrough", new Vector3(-runLen / 2f, 6.05f, runnerZ), new Vector3(runLen + 0.2f, 0.3f, 1.6f), rusty));
+            NoCollider(Box(r, "Spout", new Vector3(0f, 5.8f, runnerZ), new Vector3(1.2f, 1.4f, 1.2f), Glow));
+            for (float x = -9f; x > worksEast + 1f; x -= 6f) Column(r, "RunnerPost", x, runnerZ, 5.9f, rusty);
             var light = new GameObject("TapGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
-            light.transform.localPosition = new Vector3(0f, 4.5f, -15f);
+            light.transform.localPosition = new Vector3(0f, 4.5f, runnerZ);
             light.type = LightType.Point; light.range = 22f; light.intensity = 3f; light.color = new Color(1f, 0.55f, 0.2f);
             Panel(r, s, new Vector3(3.6f, 0f, -len - 3f), "POUR");
+        }
+
+        // ---------------- standing things on the ground ----------------
+
+        /// <summary>Height of the ground under a point, in the site's local frame, or null if no terrain is loaded there.</summary>
+        private static float? GroundLocalY(Transform r, Vector3 local)
+        {
+            var w = r.TransformPoint(new Vector3(local.x, 0f, local.z));
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var tp = t.transform.position; var size = t.terrainData.size;
+                if (w.x < tp.x || w.z < tp.z || w.x > tp.x + size.x || w.z > tp.z + size.z) continue;
+                float h = t.SampleHeight(w) + tp.y;
+                return r.InverseTransformPoint(new Vector3(w.x, h, w.z)).y;
+            }
+            return null;
+        }
+
+        private static float Ground(Transform r, Vector3 local, float fallback = -0.6f) => GroundLocalY(r, local) ?? fallback;
+
+        /// <summary>A steel column from the ground up to <paramref name="top"/>.</summary>
+        private static void Column(Transform r, string name, float x, float z, float top, Material m)
+        {
+            float bottom = Ground(r, new Vector3(x, 0f, z)) - 0.3f;
+            Box(r, name, new Vector3(x, (top + bottom) / 2f, z), new Vector3(0.5f, top - bottom, 0.5f), m);
+        }
+
+        /// <summary>Places a game model with its base on the lowest ground under its footprint, on a concrete pad.</summary>
+        private static void PlaceModel(Transform r, string mesh, Vector3 at, float yaw, float scale, Material pad)
+        {
+            var m = GameModels.GetMesh(mesh);
+            if (m == null) return;
+            var half = new Vector3(m.bounds.size.x, 0f, m.bounds.size.z) * (scale / 2f);
+            float y = float.MaxValue;
+            foreach (var c in new[] { Vector3.zero, new Vector3(half.x, 0, half.z), new Vector3(-half.x, 0, half.z), new Vector3(half.x, 0, -half.z), new Vector3(-half.x, 0, -half.z) })
+                y = Math.Min(y, Ground(r, at + c, -0.5f));
+            y -= 0.15f;
+            Box(r, mesh + "_Pad", new Vector3(at.x, y - 3f, at.z), new Vector3(half.x * 2f + 3f, 6f, half.z * 2f + 3f), pad);
+            GameModels.Spawn(mesh, r, new Vector3(at.x, y, at.z), yaw, scale);
         }
 
         private static void BuildShop(Transform r, Site s)
@@ -140,8 +202,7 @@ namespace IronSpan.Story
             if (mesh == null) { Log.Warn("Game models unavailable; using the simple steel shop."); BuildShopSimple(r, s); return; }
             var size = mesh.bounds.size;
             float x = -(size.x / 2f + 5f), z = -(size.z / 2f) + 4f;
-            Box(r, "Pad", new Vector3(x + 2f, -3.9f, z), new Vector3(size.x + 10f, 6f, size.z + 8f), Mat("MB_ConcreteRough", Concrete));
-            GameModels.Spawn(ShopModel, r, new Vector3(x, -0.4f, z), 0f);
+            PlaceModel(r, ShopModel, new Vector3(x, 0f, z), 0f, 1f, Mat("MB_ConcreteRough", Concrete));
             var light = new GameObject("ShopGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
             light.transform.localPosition = new Vector3(-4f, 4f, -20f);
@@ -247,6 +308,7 @@ namespace IronSpan.Story
 
         private static void Panel(Transform r, Site s, Vector3 at, string label)
         {
+            at.y = Ground(r, at, 0f);
             try
             {
                 bool load = s == Furnace;
