@@ -22,6 +22,7 @@ namespace IronSpan.World
 
         private static Coroutine _tick;
         private static Transform _stand;
+        private static Junction _junction;
         private static Vector3 _targetLocal; // relative to the junction
         private static Quaternion _targetRot;
         private static bool _gaveUp;
@@ -35,7 +36,7 @@ namespace IronSpan.World
         public static void OnSessionEnd()
         {
             if (_tick != null && Runner.Exists) Runner.Instance.StopCoroutine(_tick);
-            _tick = null; _stand = null; _gaveUp = false;
+            _tick = null; _stand = null; _junction = null; _gaveUp = false;
         }
 
         private static IEnumerator Tick()
@@ -54,7 +55,7 @@ namespace IronSpan.World
         {
             if (_stand != null)
             {
-                var j = _stand.GetComponent<VisualSwitch>()?.junction;
+                var j = _junction;
                 if (j == null) { _stand = null; return; }
                 var want = j.transform.TransformPoint(_targetLocal);
                 if ((_stand.position - want).sqrMagnitude > 0.25f) { _stand.position = want; _stand.rotation = j.transform.rotation * _targetRot; }
@@ -66,7 +67,14 @@ namespace IronSpan.World
                 .OrderBy(v => (v.junction.position - at).sqrMagnitude).FirstOrDefault();
             if (vs == null) return; // not loaded yet
             var junction = vs.junction;
+            // VisualSwitch sits on the stand's trigger; move the whole stand (its topmost part that isn't the junction
+            // or something shared with the track).
             var stand = vs.transform;
+            while (stand.parent != null && stand.parent != junction.transform && !junction.transform.IsChildOf(stand.parent)
+                   && stand.parent.GetComponentsInChildren<VisualSwitch>(true).Length == 1 && stand.parent.GetComponent<RailTrack>() == null)
+                stand = stand.parent;
+            Log.Info($"Furnace spur switch stand: moving '{Path(stand)}' (trigger '{vs.name}', junction '{Path(junction.transform)}'); parts: " +
+                     string.Join(", ", stand.GetComponentsInChildren<Transform>(true).Take(12).Select(t => t.name)));
             if (stand == junction.transform || junction.transform.IsChildOf(stand))
             {
                 Log.Warn($"The furnace spur switch stand '{stand.name}' carries the junction itself; left where it is.");
@@ -82,19 +90,21 @@ namespace IronSpan.World
             Vector3 mirrored = sp - 2f * lateral * right;
             Vector3 outward = sp + Mathf.Sign(lateral) * OutwardShift * right;
             float mirClear = Clearance(mirrored), outClear = Clearance(outward);
-            bool useMirror = mirClear >= oldClear - 0.2f;
+            bool useMirror = mirClear >= 1.9f; // Keith (2026-12-30): there is room on the other side; keep it 1.9 m+ from any track centre
             Vector3 np = useMirror ? mirrored : outward;
             Quaternion nr = useMirror ? Quaternion.AngleAxis(180f, Vector3.up) * stand.rotation : stand.rotation;
             float dy = sp.y - (Ground(sp) ?? sp.y);
             np.y = (Ground(np) ?? sp.y) + dy;
 
             stand.position = np; stand.rotation = nr;
-            _stand = stand;
+            _stand = stand; _junction = junction;
             _targetLocal = junction.transform.InverseTransformPoint(np);
             _targetRot = Quaternion.Inverse(junction.transform.rotation) * nr;
             Log.Info($"Moved the furnace spur switch stand '{stand.name}' {(useMirror ? "to the other side of the track" : $"{OutwardShift:F0} m farther out")}: " +
                      $"clearance was {oldClear:F1} m, other side {mirClear:F1} m, outward {outClear:F1} m (lateral {lateral:F1} m).");
         }
+
+        private static string Path(Transform t) => t == null ? "-" : (t.parent == null ? t.name : Path(t.parent) + "/" + t.name);
 
         /// <summary>The direction of the track through the junction (from the in-branch track's nearest segment).</summary>
         private static Vector3? TrackDirection(Junction j)
