@@ -121,14 +121,18 @@ namespace IronSpan.Story
             var rusty = Mat("MB_TrimMetalRusty", Steel);
             var sheets = Mat("MB_SheetsHorRustyWhite", Roof);
             const float runnerZ = -24f;
-            // The tower (furnace shaft) beside the cast house.
-            PlaceModel(r, "DistillationTower_LOD0", new Vector3(-15.5f, 0f, -15f), 0f, 1f, concrete);
-            // The old factory (furnace works) to the left; its east wall is where the iron runner starts.
-            float worksEast = -26f;
-            var works = GameModels.GetMesh("Factory_Old");
-            if (works != null)
-                PlaceModel(r, "Factory_Old", new Vector3(worksEast - works.bounds.size.x / 2f, 0f, -14f), 0f, 1f, concrete);
-            PlaceModel(r, "ThermalPowerPlant_Chimney_LOD0", new Vector3(-15f, 0f, 6f), 0f, 0.8f, concrete);
+            // The old factory (furnace works) right beside the cast house. In the model its main hall runs from
+            // z -40 to +6 with walls at x +-16.8; the wider back block (with its two tall stacks) sits beyond the
+            // buffer, where it can't reach over the track.
+            const float hallHalfWidth = 16.8f, hallSouth = -40f;
+            float worksEast = -8f;
+            var worksAt = new Vector3(worksEast - hallHalfWidth, 0f, -5f);
+            PlaceModel(r, "Factory_Old", worksAt, 0f, 1f, concrete, padMaxX: worksEast);
+            // The tower (furnace shaft) in front of the factory's south end, against its wall, near the track.
+            var tower = GameModels.GetMesh("DistillationTower_LOD0");
+            float towerHalf = tower != null ? tower.bounds.size.z / 2f : 6.5f;
+            float towerHalfX = tower != null ? tower.bounds.size.x / 2f : 6.5f;
+            PlaceModel(r, "DistillationTower_LOD0", new Vector3(worksEast - towerHalfX - 0.5f, 0f, worksAt.z + hallSouth - towerHalf), 0f, 1f, concrete);
             // Cast house: a roof on steel columns over the last 30 m of track, open on the right.
             float len = 30f, width = 14f, height = 10.5f, roofT = 0.4f;
             float roofUnder = height - roofT / 2f;
@@ -144,11 +148,10 @@ namespace IronSpan.Story
             Box(r, "CastWall", new Vector3(-width / 2f, height * 0.7f, -len / 2f), new Vector3(0.25f, height * 0.6f, len), sheets);
             // The glowing iron runner from the furnace works' wall to the spout over the cars, on steel trestles.
             // No colliders over the track: the game won't place cars where something overlaps them.
-            float runLen = -worksEast;
+            float runLen = -worksEast + 0.5f; // into the factory wall
             NoCollider(Box(r, "Runner", new Vector3(-runLen / 2f, 6.4f, runnerZ), new Vector3(runLen, 0.5f, 1.2f), Glow));
             NoCollider(Box(r, "RunnerTrough", new Vector3(-runLen / 2f, 6.05f, runnerZ), new Vector3(runLen + 0.2f, 0.3f, 1.6f), rusty));
             NoCollider(Box(r, "Spout", new Vector3(0f, 5.8f, runnerZ), new Vector3(1.2f, 1.4f, 1.2f), Glow));
-            for (float x = -9f; x > worksEast + 1f; x -= 6f) Column(r, "RunnerPost", x, runnerZ, 5.9f, rusty);
             var light = new GameObject("TapGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
             light.transform.localPosition = new Vector3(0f, 4.5f, runnerZ);
@@ -183,7 +186,7 @@ namespace IronSpan.Story
         }
 
         /// <summary>Places a game model with its base on the lowest ground under its footprint, on a concrete pad.</summary>
-        private static void PlaceModel(Transform r, string mesh, Vector3 at, float yaw, float scale, Material pad)
+        private static void PlaceModel(Transform r, string mesh, Vector3 at, float yaw, float scale, Material pad, float padMaxX = float.MaxValue)
         {
             var m = GameModels.GetMesh(mesh);
             if (m == null) return;
@@ -192,7 +195,8 @@ namespace IronSpan.Story
             foreach (var c in new[] { Vector3.zero, new Vector3(half.x, 0, half.z), new Vector3(-half.x, 0, half.z), new Vector3(half.x, 0, -half.z), new Vector3(-half.x, 0, -half.z) })
                 y = Math.Min(y, Ground(r, at + c, -0.5f));
             y -= 0.15f;
-            Box(r, mesh + "_Pad", new Vector3(at.x, y - 3f, at.z), new Vector3(half.x * 2f + 3f, 6f, half.z * 2f + 3f), pad);
+            float padMin = at.x - half.x - 1.5f, padMax = Math.Min(at.x + half.x + 1.5f, padMaxX);
+            Box(r, mesh + "_Pad", new Vector3((padMin + padMax) / 2f, y - 3f, at.z), new Vector3(padMax - padMin, 6f, half.z * 2f + 3f), pad);
             GameModels.Spawn(mesh, r, new Vector3(at.x, y, at.z), yaw, scale);
         }
 

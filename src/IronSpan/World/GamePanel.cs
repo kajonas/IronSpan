@@ -101,7 +101,8 @@ namespace IronSpan.World
             foreach (var tr in copy.GetComponentsInChildren<Transform>(true))
             {
                 var n = tr.name.ToLowerInvariant();
-                bool isOther = loadSide ? n.Contains("unload") : (n.Contains("load") && !n.Contains("unload"));
+                // Only label meshes (names with "text"): "LoadMachine" is the panel's own body.
+                bool isOther = n.Contains("text") && (loadSide ? n.Contains("unload") : (n.Contains("load") && !n.Contains("unload")));
                 if (isOther && tr.GetComponent<Renderer>() != null && tr.childCount == 0) tr.gameObject.SetActive(false);
             }
         }

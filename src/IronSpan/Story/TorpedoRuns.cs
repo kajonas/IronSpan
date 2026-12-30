@@ -104,14 +104,20 @@ namespace IronSpan.Story
             if (molten == null || !Globals.G.Types.CargoToLoadableCarTypes.TryGetValue(molten, out var types)) { Log.Warn("Molten Iron isn't registered (is Custom Cargo on?)."); return; }
             var type = types.FirstOrDefault(t => t.liveries != null && t.liveries.Count > 0);
             if (type == null) return;
-            var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackRandomOrientation(
-                Enumerable.Repeat(type.liveries[0], ShuttleSize).ToList(), rail, preventAutoCoupleOnLastCars: false, applyHandbrakeOnLastCars: true);
+            // The game's own placement keeps 15 m clear of the switch at each end, and six hoppers don't fit on the
+            // spur that way. Place them ourselves: against the buffer end, 2.5 m short of it.
+            var liveries = Enumerable.Repeat(type.liveries[0], ShuttleSize).ToList();
+            float trainLen = liveries.Sum(l => l.prefab.GetComponent<TrainCar>().Bounds.size.z);
+            double span = rail.GetKinkedPointSet().span;
+            bool switchAtStart = rail.inBranch != null && rail.inBranch.track != null;
+            double start = switchAtStart ? span - 2.5 - trainLen : 2.5;
+            if (start < 0) start = 0;
+            var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(
+                liveries, rail, preventAutoCoupleOnLastcars: false, applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: true);
             if (spawned == null || spawned.Count != ShuttleSize)
             {
                 if (spawned != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(spawned, forceInstantDestroy: true);
-                string why = "";
-                try { var sd = CarSpawner.GetTrackMiddleBasedSpawnData(Enumerable.Repeat(type.liveries[0], ShuttleSize).ToList(), null, rail); why = $" ({sd.result} {sd.message})"; } catch { }
-                Log.Warn($"Couldn't place the six shuttle hoppers on the furnace spur{why}; trying again in 30 s.");
+                Log.Warn($"Couldn't place the six shuttle hoppers on the furnace spur (track {span:0.0} m, train {trainLen:0.0} m, start {start:0.0} m; the game's reason is just above in the log); trying again in 30 s.");
                 return;
             }
             st.ShuttleCars = spawned.Select(c => c.CarGUID).ToList();
