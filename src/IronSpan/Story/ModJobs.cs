@@ -59,7 +59,58 @@ namespace IronSpan.Story
         /// offers a haul job to <paramref name="destTrack"/> (or a free inbound track at <paramref name="dst"/>).
         /// Returns null on success, otherwise why it couldn't.
         /// </summary>
-        private static float _nextSpurNote;
+
+        private static readonly List<string> Preferred = new List<string> { "SM-B6O", "SM-B8S", "SM-A7L" };
+        private const float GapEndMargin = 8f, GapCarMargin = 4f;
+
+        /// <summary>Spawns the cars in the first gap on <paramref name="track"/> long enough for them (clear of its ends
+        /// and of the cars already there), or returns null.</summary>
+        private static List<TrainCar> SpawnInGap(Track track, List<TrainCarLivery> liveries, float length)
+        {
+            var rail = track?.RailTrack();
+            var ps = rail?.GetKinkedPointSet();
+            if (ps?.points == null || ps.points.Length < 2) return null;
+            double span = ps.span;
+            var used = new List<(double a, double b)>();
+            foreach (var c in SingletonBehaviour<CarSpawner>.Instance.AllCars)
+            {
+                if (c == null || c.logicCar == null) continue;
+                if (c.logicCar.CurrentTrack != track && c.logicCar.FrontBogieTrack != track && c.logicCar.RearBogieTrack != track) continue;
+                double s = NearestSpan(ps, c.transform.position - IronSpan.Story.SiteMarkers.CurrentMove());
+                double half = c.Bounds.size.z / 2.0;
+                used.Add((s - half - GapCarMargin, s + half + GapCarMargin));
+            }
+            used.Sort((x, y) => x.a.CompareTo(y.a));
+            double from = GapEndMargin;
+            foreach (var (a, b) in used.Concat(new[] { (span - GapEndMargin, double.MaxValue) }))
+            {
+                if (a - from >= length)
+                {
+                    double start = from + (a - from - length) / 2.0;
+                    var cars = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(liveries, rail, preventAutoCoupleOnLastcars: true,
+                        applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: true);
+                    if (cars != null && cars.Count == liveries.Count)
+                    {
+                        Log.Info($"Placed {cars.Count} cars in a {a - from:F0} m gap on {track.ID.FullDisplayID} (from {start:F0} m of {span:F0} m).");
+                        return cars;
+                    }
+                    if (cars != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
+                }
+                from = Math.Max(from, b);
+            }
+            return null;
+        }
+
+        private static double NearestSpan(DV.PointSet.EquiPointSet ps, Vector3 p)
+        {
+            double best = double.MaxValue, at = 0;
+            foreach (var pt in ps.points)
+            {
+                double d = ((Vector3)pt.position - p).sqrMagnitude;
+                if (d < best) { best = d; at = pt.span; }
+            }
+            return at;
+        }
 
         public static string Create(string taskId, StationController src, StationController dst, Track destTrack,
             CargoType cargo, int carCount, JobLicenses extraLicenses)
@@ -80,19 +131,19 @@ namespace IronSpan.Story
             var startTrack = PickTrack(yto, yard.TransferOutTracks, length) ?? PickTrack(yto, yard.StorageTracks, length)
                 ?? PickTrack(yto, yard.TransferInTracks, length) // a busy yard (e.g. SM) may have every outbound track taken
                 ?? PickTrack(yto, yard.WarehouseMachines?.Select(m => m.WarehouseTrack).Where(t => t != null).Distinct().ToList(), length); // loading tracks
-            // Last resort at the Steel Mill: the furnace spur, once the torpedo runs are done and it stands empty.
-            if (startTrack == null && src.stationInfo.YardID == "SM" && TorpedoRuns.RunsComplete)
+            List<TrainCar> gapCars = null;
+            if (startTrack == null)
             {
-                var spur = Chapter3.TrackById(Chapter3.FurnaceTrackId);
-                if (spur != null && !(spur.IsFree() && yto.GetFreeSpaceOnTrack(spur) > length) && Time.time > _nextSpurNote)
+                // Every track has cars on it: put the train in a long enough gap on a partly used track (Keith, 2026-12-30:
+                // at SM, B6O and B8S have room for 6 cars and A7L for 10 to 17).
+                var tracks = yard.TransferOutTracks.Concat(yard.StorageTracks)
+                    .Concat(yard.WarehouseMachines?.Select(m => m.WarehouseTrack).Where(t => t != null) ?? Enumerable.Empty<Track>())
+                    .Concat(yard.TransferInTracks).Distinct()
+                    .OrderBy(t => Preferred.IndexOf(t.ID.FullDisplayID) is int i && i >= 0 ? i : 99).ToList();
+                foreach (var t in tracks)
                 {
-                    _nextSpurNote = Time.time + 300f;
-                    Log.Info($"Furnace spur not usable for a {length:F0} m train: free {spur.IsFree()}, free space {yto.GetFreeSpaceOnTrack(spur):F0} m, occupied {spur.OccupiedLength:F0} m.");
-                }
-                if (spur != null && spur.IsFree() && yto.GetFreeSpaceOnTrack(spur) > length)
-                {
-                    startTrack = spur;
-                    if (!yto.yardTrackIdToTrack.ContainsKey(spur.ID.FullID)) yto.yardTrackIdToTrack[spur.ID.FullID] = spur; // so the job saves and loads
+                    gapCars = SpawnInGap(t, liveries, length);
+                    if (gapCars != null) { startTrack = t; break; }
                 }
             }
             if (startTrack == null) return $"no free track for {carCount} cars at {src.stationInfo.YardID}";
@@ -101,10 +152,14 @@ namespace IronSpan.Story
                 ?? PickTrack(yto, dstYard.TransferInTracks, length, onlyEmpty: false)
                 ?? PickTrack(yto, dstYard.StorageTracks, length, onlyEmpty: false)
                 ?? PickTrack(yto, dstYard.TransferOutTracks, length, onlyEmpty: false); // long trains (e.g. SM-B4O/B6O)
-            if (destTrack == null) return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
+            if (destTrack == null)
+            {
+                if (gapCars != null) spawner.DeleteTrainCars(gapCars, forceInstantDestroy: true);
+                return $"no track with room for {carCount} cars at {dst.stationInfo.YardID}";
+            }
 
             var rail = startTrack.RailTrack();
-            var trainCars = spawner.SpawnCarTypesOnTrackRandomOrientation(liveries, rail, preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true);
+            var trainCars = gapCars ?? spawner.SpawnCarTypesOnTrackRandomOrientation(liveries, rail, preventAutoCoupleOnLastCars: true, applyHandbrakeOnLastCars: true);
             if (trainCars == null || trainCars.Count == 0) return $"cars could not be placed on {startTrack.ID?.FullDisplayID}";
             var why = Offer(taskId, src, dst, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: true, wageScale: 1f);
             if (why != null) spawner.DeleteTrainCars(trainCars, forceInstantDestroy: true);
