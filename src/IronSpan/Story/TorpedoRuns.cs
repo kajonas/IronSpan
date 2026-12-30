@@ -234,6 +234,7 @@ namespace IronSpan.Story
                 if (c == null) continue;
                 if (c.logicCar.CurrentCargoTypeInCar != CargoType.None && c.logicCar.CurrentCargoTypeInCar != Molten) EmptyCar(c);
                 if (c.logicCar.CurrentCargoTypeInCar == Molten) continue;
+                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f);
                 yield return new WaitForSeconds(PourSecondsPerCar);
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
@@ -281,6 +282,7 @@ namespace IronSpan.Story
             {
                 i++;
                 if (c == null || c.logicCar.CurrentCargoTypeInCar == CargoType.None) continue;
+                IronSpan.World.SteamSound.Play(c.transform.position + Vector3.up * 3f);
                 yield return new WaitForSeconds(PourSecondsPerCar * 0.75f);
                 if (c == null || cars.Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
