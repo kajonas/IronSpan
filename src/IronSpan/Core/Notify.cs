@@ -9,8 +9,8 @@ namespace IronSpan.Core
     internal static class Notify
     {
         /// <summary>Keith (2026-12-30): every message stays up until the player presses E (like some vanilla
-        /// messages). A safety limit clears a forgotten one after 10 minutes (e.g. for VR, which has no keyboard).</summary>
-        public const float SafetySeconds = 600f;
+        /// messages). A safety limit clears a forgotten one after 1 minute (e.g. for VR, which has no keyboard).</summary>
+        public const float SafetySeconds = 60f;
         private const float IgnoreKeyFor = 1f; // an E press that comes with the message (e.g. using a lever) doesn't close it
 
         private static readonly System.Collections.Generic.List<UnityEngine.GameObject> Open = new System.Collections.Generic.List<UnityEngine.GameObject>();
