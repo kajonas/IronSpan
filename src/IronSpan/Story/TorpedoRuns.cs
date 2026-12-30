@@ -174,7 +174,7 @@ namespace IronSpan.Story
             if (cars.Count != ShuttleSize) return "the shuttle set isn't complete";
             var mill = StationController.GetStationByYardID(Chapter3.MillYard);
             var why = ModJobs.CreateForCars(task, mill, Chapter3.TrackById(Chapter3.FurnaceTrackId), Chapter3.TrackById(Chapter3.ShopTrackId),
-                cars, Molten, IronSpanLicenses.HotMetal.Flag, wageScale: 4f);
+                cars, Molten, IronSpanLicenses.HotMetal.Flag, wageScale: 4f, emptyHaul: true);
             if (why != null) Log.Warn($"Could not offer torpedo run {st.RunsDone + 1}: {why}. Trying again in 30 s.");
             return why;
         }

@@ -95,16 +95,16 @@ namespace IronSpan.Story
         /// cars keep whatever they carry; the job names <paramref name="cargo"/> and pays for it.
         /// </summary>
         public static string CreateForCars(string taskId, StationController src, Track startTrack, Track destTrack,
-            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f)
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f, bool emptyHaul = false)
         {
             if (Has(taskId)) return null;
             if (src == null || startTrack == null || destTrack == null) return "station or track not found";
             if (trainCars == null || trainCars.Count == 0 || trainCars.Any(c => c == null)) return "cars missing";
-            return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale);
+            return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale, emptyHaul: emptyHaul);
         }
 
         private static string Offer(string taskId, StationController src, StationController dst, Track startTrack, Track destTrack,
-            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale)
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale, bool emptyHaul = false)
         {
             var cars = TrainCar.ExtractLogicCars(trainCars);
             int carCount = cars.Count;
@@ -116,7 +116,7 @@ namespace IronSpan.Story
 
             var lm = SingletonBehaviour<LicenseManager>.Instance;
             var licenses = new HashSet<JobLicenseType_v2>(lm.GetRequiredLicensesForCargoTypes(new[] { cargo }));
-            licenses.UnionWith(lm.GetRequiredLicensesForJobType(JobType.Transport));
+            licenses.UnionWith(lm.GetRequiredLicensesForJobType(emptyHaul ? JobType.EmptyHaul : JobType.Transport));
             var forLength = lm.GetRequiredLicenseForNumberOfTransportedCars(carCount);
             if (forLength != null) licenses.Add(forLength);
             var flags = JobLicenseType_v2.ListToFlags(licenses) | extraLicenses;
@@ -128,14 +128,30 @@ namespace IronSpan.Story
             float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale;
             float bonusTime = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance);
 
-            var def = go.AddComponent<StaticTransportJobDefinition>();
-            def.PopulateBaseJobDefinition(src.logicStation, bonusTime, wage, new StationsChainData(src.stationInfo.YardID, dst.stationInfo.YardID), flags);
-            def.startingTrack = startTrack;
-            def.destinationTrack = destTrack;
-            def.carsToTransport = cars;
-            def.transportedCargoPerCar = Enumerable.Repeat(cargo, carCount).ToList();
-            def.cargoAmountPerCar = Enumerable.Repeat(1f, carCount).ToList();
-            def.forceCorrectCargoStateOnCars = forceCargo;
+            StaticJobDefinition def;
+            if (emptyHaul)
+            {
+                // The cars start empty (the game won't make a transport job for empty cars); the cargo is
+                // loaded during the job, and the job only checks that the cars reach the destination.
+                var eh = go.AddComponent<StaticEmptyHaulJobDefinition>();
+                eh.PopulateBaseJobDefinition(src.logicStation, bonusTime, wage, new StationsChainData(src.stationInfo.YardID, dst.stationInfo.YardID), flags);
+                eh.startingTrack = startTrack;
+                eh.destinationTrack = destTrack;
+                eh.carsToTransport = cars;
+                def = eh;
+            }
+            else
+            {
+                var tr = go.AddComponent<StaticTransportJobDefinition>();
+                tr.PopulateBaseJobDefinition(src.logicStation, bonusTime, wage, new StationsChainData(src.stationInfo.YardID, dst.stationInfo.YardID), flags);
+                tr.startingTrack = startTrack;
+                tr.destinationTrack = destTrack;
+                tr.carsToTransport = cars;
+                tr.transportedCargoPerCar = Enumerable.Repeat(cargo, carCount).ToList();
+                tr.cargoAmountPerCar = Enumerable.Repeat(1f, carCount).ToList();
+                tr.forceCorrectCargoStateOnCars = forceCargo;
+                def = tr;
+            }
 
             try
             {
