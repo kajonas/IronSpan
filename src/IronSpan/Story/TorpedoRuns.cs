@@ -154,7 +154,14 @@ namespace IronSpan.Story
             if (!open) return;
             KeepShuttle(st);
             string task = RunTask(st);
-            if (st.RunPhase == PhaseCooled && !ModJobs.Has(task)) st.RunPhase = PhaseEmpty; // job abandoned after cooling
+            if (st.RunPhase == PhaseCooled)
+            {
+                // A cooled run pays nothing and the cars may be anywhere, so cancel its job here (keeping the shuttle cars);
+                // the run is then offered again at the office.
+                if (ModJobs.Has(task)) ModJobs.Withdraw(task, keepCars: true);
+                st.RunPhase = PhaseEmpty;
+                _nextOffer = 0f;
+            }
             if (!ModJobs.Has(task) && Time.time >= _nextOffer) Offer(st, task);
             if (st.RunPhase == PhaseHot && !_busy) Cool(st, 1f);
             // If the game button couldn't be made, standing at a panel presses it.
@@ -190,7 +197,7 @@ namespace IronSpan.Story
             foreach (var c in ShuttleCars(st)) EmptyCar(c);
             Log.Info($"Torpedo run {st.RunsDone + 1}: the metal cooled before pour-off.");
             Notify.Show("The molten iron has cooled and set in the torpedo cars; they've been dug out empty. This run pays nothing: " +
-                        "hand the job in (or abandon it) and the run is offered again.", 15f);
+                        "its Hot Metal job has been cancelled (throw the old papers away). Take the new copy at the Steel Mill office and bring the shuttle set back to the furnace spur (SM-Z1O).", 15f);
             WorkOrder3.RefreshAll();
         }
 
@@ -215,7 +222,7 @@ namespace IronSpan.Story
             if (_busy) return;
             if (st.RunPhase == PhaseHot) { Notify.Show("These cars are already full of molten iron. Run them to the steel shop (SM-Z2P).", 6f); return; }
             if (st.RunPhase == PhasePouredOff) { Notify.Show("This run is poured off. Hand in the Hot Metal job at the Steel Mill office.", 6f); return; }
-            if (st.RunPhase == PhaseCooled) { Notify.Show("This run cooled. Hand in or abandon its job; the run is then offered again.", 6f); return; }
+            if (st.RunPhase == PhaseCooled) { Notify.Show("This run cooled. Take the new Hot Metal job at the Steel Mill office.", 6f); return; }
             if (!ModJobs.IsTaken(RunTask(st))) { Notify.Show("Take the Hot Metal job (a Logistical Haul) at the Steel Mill office first: the metal starts cooling as soon as it's poured.", 8f); return; }
             var why = CheckSet(st, Chapter3.FurnaceTrackId, out var cars);
             if (why != null) { Notify.Show(why, 6f); return; }
@@ -267,7 +274,7 @@ namespace IronSpan.Story
             if (_busy) return;
             if (st.RunPhase == PhaseEmpty) { Notify.Show("These cars are empty. Fill them at the blast furnace on the furnace spur (SM-Z1O) first.", 6f); return; }
             if (st.RunPhase == PhasePouredOff) { Notify.Show("Already poured off. Hand in the Hot Metal job at the Steel Mill office.", 6f); return; }
-            if (st.RunPhase == PhaseCooled) { Notify.Show("The metal cooled before it got here. Hand in or abandon the job; the run is then offered again.", 8f); return; }
+            if (st.RunPhase == PhaseCooled) { Notify.Show("The metal cooled before it got here. Take the new Hot Metal job at the Steel Mill office and go back to the furnace spur (SM-Z1O).", 8f); return; }
             var why = CheckSet(st, Chapter3.ShopTrackId, out var cars);
             if (why != null) { Notify.Show(why, 6f); return; }
             Runner.Instance.StartCoroutine(PourOff(st, cars));
@@ -400,7 +407,7 @@ namespace IronSpan.Story
             {
                 now = st.RunPhase == PhaseHot ? $", run {st.RunsDone + 1} is HOT ({Math.Max(0, (int)st.CoolingLeft / 60)} min left)"
                     : st.RunPhase == PhasePouredOff ? $", run {st.RunsDone + 1} poured off: hand in the job"
-                    : st.RunPhase == PhaseCooled ? $", run {st.RunsDone + 1} cooled: hand in the job to redo it" : "";
+                    : st.RunPhase == PhaseCooled ? $", run {st.RunsDone + 1} cooled: take the new job to redo it" : "";
             }
             return $"{mark}  Relight: {RunsNeeded} torpedo runs, furnace ({Chapter3.FurnaceTrackId}) to steel shop ({Chapter3.ShopTrackId}): {Math.Min(st?.RunsDone ?? 0, RunsNeeded)} of {RunsNeeded} done{now}";
         }

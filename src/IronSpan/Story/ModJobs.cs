@@ -312,7 +312,7 @@ namespace IronSpan.Story
         }
 
         /// <summary>Abandons (if taken) or withdraws (if on the board) one task's job, and deletes its cars.</summary>
-        public static bool Withdraw(string taskId)
+        public static bool Withdraw(string taskId, bool keepCars = false)
         {
             if (!Live.TryGetValue(taskId, out var chain)) return false;
             Live.Remove(taskId);
@@ -334,6 +334,7 @@ namespace IronSpan.Story
                 }
             }
             catch (Exception e) { Log.Warn($"Withdrawing job for '{taskId}': {e.Message}"); }
+            if (keepCars) { Log.Info($"Withdrew the job for task '{taskId}' and kept its {cars.Count} car(s)."); return true; }
             if (cars.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
             Log.Info($"Withdrew the job for task '{taskId}' and deleted its {cars.Count} car(s).");
             return true;
