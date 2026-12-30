@@ -299,7 +299,7 @@ namespace IronSpan.Story
             return true;
         }
 
-        public static string SetHere(string id)
+        public static string SetHere(string id, string label = "Viaduct site")
         {
             var player = PlayerManager.PlayerTransform;
             if (player == null) return "Load a career first.";
@@ -308,7 +308,7 @@ namespace IronSpan.Story
             File.WriteAllText(FilePath, JsonConvert.SerializeObject(Sites, Formatting.Indented));
             Log.Info($"Dev site '{id}' set to absolute {abs} (saved in dev_sites.json).");
             SiteMarkers.Rebuild(id);
-            return $"Viaduct site set here: {abs.x:0.0}, {abs.y:0.0}, {abs.z:0.0}. Tell Claude when you're happy with it.";
+            return $"{label} set here: {abs.x:0.0}, {abs.y:0.0}, {abs.z:0.0}. Tell Claude when you're happy with it.";
         }
     }
 }

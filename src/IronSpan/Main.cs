@@ -149,6 +149,15 @@ namespace IronSpan
             if (GUILayout.Button("Test: offer unit train here", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter2.DevOfferUnitTrain();
             GUILayout.EndHorizontal();
+            GUILayout.Label("<b>Chapter 3 groundwork</b> (test only)");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: mark steel shop switch here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.SetHere("shop_switch", "Steel shop switch spot");
+            if (GUILayout.Button("Test: mark steel shop spur end here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.SetHere("shop_end", "Steel shop spur end");
+            if (GUILayout.Button("Test: survey the area around me", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.AreaSurvey.Run();
+            GUILayout.EndHorizontal();
         }
 
         private static bool _showSpikes;
