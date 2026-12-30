@@ -26,6 +26,9 @@ namespace IronSpan.Story
             public bool ButtonWorks;
             public GamePanel Game;
             public float RetryAt;
+            // Ground levelled under the building: target height (site frame), area, and the original heights.
+            public float? LevelY; public Rect LevelArea; public float LevelClipX; public float NextLevelCheck;
+            public readonly List<(TerrainData data, int x, int y, float[,] heights)> LevelUndo = new List<(TerrainData, int, int, float[,])>();
         }
 
         public static readonly Site Furnace = new Site { TrackId = Chapter3.FurnaceTrackId, Name = "blast furnace" };
@@ -39,7 +42,8 @@ namespace IronSpan.Story
             foreach (var s in Sites)
             {
                 if (!wanted) { Clear(s); continue; }
-                if (s.Root != null || Time.time < s.RetryAt) continue;
+                if (s.Root != null) { KeepLevel(s); continue; }
+                if (Time.time < s.RetryAt) continue;
                 s.RetryAt = Time.time + 20f;
                 try { Build(s); }
                 catch (Exception e) { Log.Warn($"Building the {s.Name} failed: {e.Message}"); Clear(s); }
@@ -62,6 +66,7 @@ namespace IronSpan.Story
         private static void Clear(Site s)
         {
             if (s.Root != null) UnityEngine.Object.Destroy(s.Root);
+            UndoLevel(s);
             s.Root = null; s.Panel = null; s.ButtonWorks = false; s.Game = null;
         }
 
@@ -186,10 +191,10 @@ namespace IronSpan.Story
         }
 
         /// <summary>Places a game model with its base on the lowest ground under its footprint, on a concrete pad.</summary>
-        private static void PlaceModel(Transform r, string mesh, Vector3 at, float yaw, float scale, Material pad, float padMaxX = float.MaxValue)
+        private static GameObject PlaceModel(Transform r, string mesh, Vector3 at, float yaw, float scale, Material pad, float padMaxX = float.MaxValue)
         {
             var m = GameModels.GetMesh(mesh);
-            if (m == null) return;
+            if (m == null) return null;
             var half = new Vector3(m.bounds.size.x, 0f, m.bounds.size.z) * (scale / 2f);
             float y = float.MaxValue;
             foreach (var c in new[] { Vector3.zero, new Vector3(half.x, 0, half.z), new Vector3(-half.x, 0, half.z), new Vector3(half.x, 0, -half.z), new Vector3(-half.x, 0, -half.z) })
@@ -197,7 +202,130 @@ namespace IronSpan.Story
             y -= 0.15f;
             float padMin = at.x - half.x - 1.5f, padMax = Math.Min(at.x + half.x + 1.5f, padMaxX);
             Box(r, mesh + "_Pad", new Vector3((padMin + padMax) / 2f, y - 3f, at.z), new Vector3(padMax - padMin, 6f, half.z * 2f + 3f), pad);
-            GameModels.Spawn(mesh, r, new Vector3(at.x, y, at.z), yaw, scale);
+            return GameModels.Spawn(mesh, r, new Vector3(at.x, y, at.z), yaw, scale);
+        }
+
+        // ---------------- levelling the ground (runtime only, never saved) ----------------
+
+        private const float LevelFalloff = 12f;
+
+        /// <summary>Flattens the terrain over <paramref name="area"/> (site frame x/z) to the area's median height,
+        /// blending back to the natural ground over a margin. Nothing past <paramref name="clipX"/> (towards the track)
+        /// is touched.</summary>
+        private static void Level(Transform r, Site s, Rect area, float clipX)
+        {
+            var samples = new List<float>();
+            for (int i = 0; i <= 4; i++)
+                for (int j = 0; j <= 4; j++)
+                {
+                    var g = GroundLocalY(r, new Vector3(area.xMin + area.width * i / 4f, 0f, area.yMin + area.height * j / 4f));
+                    if (g.HasValue) samples.Add(g.Value);
+                }
+            if (samples.Count == 0) return;
+            samples.Sort();
+            s.LevelY = samples[samples.Count / 2];
+            s.LevelArea = area; s.LevelClipX = clipX;
+            ApplyLevel(r, s);
+            Log.Info($"Levelled the ground under the {s.Name} to {s.LevelY:0.0} m (natural ground {samples[0]:0.0} to {samples[samples.Count - 1]:0.0} m).");
+        }
+
+        private static void ApplyLevel(Transform r, Site s)
+        {
+            if (!s.LevelY.HasValue) return;
+            UndoLevel(s, keepTarget: true);
+            var area = s.LevelArea; float target = s.LevelY.Value;
+            // World-space box around the area plus its margin.
+            var wmin = new Vector3(float.MaxValue, 0, float.MaxValue); var wmax = new Vector3(float.MinValue, 0, float.MinValue);
+            foreach (var c in new[] { new Vector2(area.xMin - LevelFalloff, area.yMin - LevelFalloff), new Vector2(area.xMax + LevelFalloff, area.yMin - LevelFalloff),
+                                      new Vector2(area.xMin - LevelFalloff, area.yMax + LevelFalloff), new Vector2(area.xMax + LevelFalloff, area.yMax + LevelFalloff) })
+            {
+                var w = r.TransformPoint(new Vector3(c.x, 0f, c.y));
+                wmin = Vector3.Min(wmin, w); wmax = Vector3.Max(wmax, w);
+            }
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var td = t.terrainData; var tp = t.transform.position; var size = td.size; int res = td.heightmapResolution;
+                int x0 = Mathf.Clamp(Mathf.FloorToInt((wmin.x - tp.x) / size.x * (res - 1)), 0, res - 1);
+                int x1 = Mathf.Clamp(Mathf.CeilToInt((wmax.x - tp.x) / size.x * (res - 1)), 0, res - 1);
+                int y0 = Mathf.Clamp(Mathf.FloorToInt((wmin.z - tp.z) / size.z * (res - 1)), 0, res - 1);
+                int y1 = Mathf.Clamp(Mathf.CeilToInt((wmax.z - tp.z) / size.z * (res - 1)), 0, res - 1);
+                if (x1 <= x0 || y1 <= y0) continue;
+                int w = x1 - x0 + 1, h = y1 - y0 + 1;
+                var orig = td.GetHeights(x0, y0, w, h);
+                var heights = (float[,])orig.Clone();
+                bool changed = false;
+                for (int iy = 0; iy < h; iy++)
+                    for (int ix = 0; ix < w; ix++)
+                    {
+                        float wx = tp.x + (x0 + ix) / (float)(res - 1) * size.x;
+                        float wz = tp.z + (y0 + iy) / (float)(res - 1) * size.z;
+                        float natural = tp.y + orig[iy, ix] * size.y;
+                        var l = r.InverseTransformPoint(new Vector3(wx, natural, wz));
+                        float dx = Mathf.Max(area.xMin - l.x, 0f, l.x - area.xMax);
+                        float dz = Mathf.Max(area.yMin - l.z, 0f, l.z - area.yMax);
+                        float d = Mathf.Sqrt(dx * dx + dz * dz);
+                        float k = 1f - Mathf.SmoothStep(0f, 1f, d / LevelFalloff);
+                        // Fade out before the track bed.
+                        k *= 1f - Mathf.SmoothStep(0f, 1f, (l.x - (s.LevelClipX - 2f)) / 2f);
+                        if (k <= 0f) continue;
+                        // Target height in world space at this point.
+                        float wantY = r.TransformPoint(new Vector3(l.x, target, l.z)).y;
+                        heights[iy, ix] = Mathf.Lerp(orig[iy, ix], (wantY - tp.y) / size.y, k);
+                        changed = true;
+                    }
+                if (!changed) continue;
+                td.SetHeights(x0, y0, heights);
+                s.LevelUndo.Add((td, x0, y0, orig));
+            }
+        }
+
+        private static void UndoLevel(Site s, bool keepTarget = false)
+        {
+            for (int i = s.LevelUndo.Count - 1; i >= 0; i--)
+            {
+                var u = s.LevelUndo[i];
+                try { if (u.data != null) u.data.SetHeights(u.x, u.y, u.heights); } catch { }
+            }
+            s.LevelUndo.Clear();
+            if (!keepTarget) s.LevelY = null;
+        }
+
+        /// <summary>Terrain tiles stream in and out: if the levelled ground came back natural, level it again.</summary>
+        private static void KeepLevel(Site s)
+        {
+            if (!s.LevelY.HasValue || Time.time < s.NextLevelCheck || s.Root == null) return;
+            s.NextLevelCheck = Time.time + 5f;
+            var r = s.Root.transform;
+            var c = s.LevelArea.center;
+            var g = GroundLocalY(r, new Vector3(c.x, 0f, c.y));
+            if (g.HasValue && Mathf.Abs(g.Value - s.LevelY.Value) > 0.3f)
+            {
+                s.LevelUndo.Clear(); // those tiles were reloaded; their old copies are gone
+                ApplyLevel(r, s);
+            }
+        }
+
+        /// <summary>Molten-metal glow behind the building's windows.</summary>
+        private static void GlowWindows(GameObject building)
+        {
+            if (building == null) return;
+            foreach (var mr in building.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = mr.sharedMaterials; bool any = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null || m.name.IndexOf("Window", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var g = new Material(m) { name = m.name + "_HotGlow" };
+                    g.EnableKeyword("_EMISSION");
+                    g.SetTexture("_EmissionMap", m.GetTexture("_MainTex")); // bright glass glows, dark frames don't
+                    g.SetColor("_EmissionColor", new Color(1f, 0.42f, 0.1f) * 3.5f);
+                    g.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    mats[i] = g; any = true;
+                }
+                if (any) mr.sharedMaterials = mats;
+            }
         }
 
         private static void BuildShop(Transform r, Site s)
@@ -206,7 +334,11 @@ namespace IronSpan.Story
             if (mesh == null) { Log.Warn("Game models unavailable; using the simple steel shop."); BuildShopSimple(r, s); return; }
             var size = mesh.bounds.size;
             float x = -(size.x / 2f + 5f), z = -(size.z / 2f) + 4f;
-            PlaceModel(r, ShopModel, new Vector3(x, 0f, z), 0f, 1f, Mat("MB_ConcreteRough", Concrete));
+            // Level the ground under the shop (and a margin) so the slope doesn't bury one side of it.
+            var area = new Rect(x - size.x / 2f - 4f, z - size.z / 2f - 4f, size.x + 8f, size.z + 8f);
+            Level(r, s, area, clipX: -3.5f);
+            var shop = PlaceModel(r, ShopModel, new Vector3(x, 0f, z), 0f, 1f, Mat("MB_ConcreteRough", Concrete));
+            GlowWindows(shop);
             var light = new GameObject("ShopGlow").AddComponent<Light>();
             light.transform.SetParent(r, false);
             light.transform.localPosition = new Vector3(-4f, 4f, -20f);
