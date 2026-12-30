@@ -144,6 +144,8 @@ namespace IronSpan.Save
             catch (Exception e) { Log.Error("Starting Chapter 2 failed.", e); }
             try { Chapter3.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting Chapter 3 failed.", e); }
+            try { IronSpan.World.SwitchStand.OnSessionStart(); }
+            catch (Exception e) { Log.Error("Starting the switch stand mover failed.", e); }
             _restoreRoutine = null;
         }
 
@@ -207,6 +209,7 @@ namespace IronSpan.Save
         private void EndSession()
         {
             Chapter3.OnSessionEnd();
+            IronSpan.World.SwitchStand.OnSessionEnd();
             Chapter2.OnSessionEnd();
             Chapter1.OnSessionEnd();
             ModJobs.Clear();
