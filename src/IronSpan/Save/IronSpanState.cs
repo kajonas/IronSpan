@@ -72,6 +72,9 @@ namespace IronSpan.Save
         public float CoolingLeft;
         /// <summary>Spills on the current run (each takes 10% off its pay).</summary>
         public int Spills;
+
+        /// <summary>Which spur layout the shuttle set was placed for (2 = the spur lengthened by one hopper).</summary>
+        public int ShuttleLayout;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>

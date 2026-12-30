@@ -78,10 +78,23 @@ namespace IronSpan.Story
             return st.ShuttleCars.Where(byGuid.ContainsKey).Select(g => byGuid[g]).ToList();
         }
 
+        private const int CurrentLayout = 2;
+
         private static void KeepShuttle(Chapter3State st)
         {
             var cars = ShuttleCars(st);
             foreach (var c in cars) c.preventDelete = true; // never cleared away as unused
+            if (cars.Count == ShuttleSize && st.ShuttleLayout < CurrentLayout && st.RunPhase == PhaseEmpty && !ModJobs.IsTaken(RunTask(st)))
+            {
+                // The spur got longer: an idle, empty set is replaced so it stands against the buffer again.
+                Log.Info("The furnace spur is longer now: replacing the idle shuttle set so it stands at the buffer.");
+                ModJobs.Withdraw(RunTask(st));
+                SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
+                st.ShuttleCars.Clear();
+                st.ShuttleLayout = CurrentLayout;
+                _nextSpawn = Time.time + 2f;
+                return;
+            }
             if (cars.Count == ShuttleSize) { _shortChecks = 0; return; }
             if (Time.time < _nextSpawn) return;
             _nextSpawn = Time.time + 30f;
@@ -121,7 +134,7 @@ namespace IronSpan.Story
                 return;
             }
             st.ShuttleCars = spawned.Select(c => c.CarGUID).ToList();
-            st.RunPhase = PhaseEmpty; st.Spills = 0; st.CoolingLeft = 0f;
+            st.RunPhase = PhaseEmpty; st.Spills = 0; st.CoolingLeft = 0f; st.ShuttleLayout = CurrentLayout;
             foreach (var c in spawned) c.preventDelete = true;
             Log.Info($"Spawned the torpedo shuttle set on {Chapter3.FurnaceTrackId}: {string.Join(", ", spawned.Select(c => c.ID))}.");
             Notify.Show("Six empty hoppers, your torpedo shuttle set, stand at the blast furnace on the furnace spur (SM-Z1O). " +
