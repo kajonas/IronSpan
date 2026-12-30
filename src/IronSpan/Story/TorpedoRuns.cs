@@ -20,7 +20,7 @@ namespace IronSpan.Story
     /// Chapter 3 stage 3, the relight: three torpedo runs with a kept shuttle set of six hoppers. Each run is its own
     /// job at the Steel Mill office (furnace spur SM-Z1O to steel shop spur SM-Z2P). The player takes the job, presses
     /// POUR at the furnace panel (fills the six cars with Molten Iron), then has 15 minutes to get them to the steel shop
-    /// and press POUR OFF. Harsh braking (over 0.9 m/s²) spills metal: each spill takes 10% off the run's pay. If the
+    /// and press POUR OFF. Harsh braking (over 0.5 m/s²) spills metal: each spill takes 10% off the run's pay. If the
     /// metal cools first, the cars are emptied, the run pays nothing and is offered again.
     /// </summary>
     internal static class TorpedoRuns
@@ -28,7 +28,7 @@ namespace IronSpan.Story
         public const int RunsNeeded = 3;
         public const int ShuttleSize = 6;
         public const float CoolSeconds = 15f * 60f;
-        public const float SpillDecel = 0.9f;
+        public const float SpillDecel = 0.5f;
         private const float PourSecondsPerCar = 4f;
         private const float SpillCooldown = 4f;
         public const string RunPrefix = "c3_run";
