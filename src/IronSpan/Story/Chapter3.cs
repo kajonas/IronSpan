@@ -258,7 +258,7 @@ namespace IronSpan.Story
                 // The brick goes into the furnace lining: empty the boxcars.
                 foreach (var car in cars ?? new List<Car>())
                     if (car != null && IronSpanCargo.IsModCargo(car.CurrentCargoTypeInCar)) car.UnloadCargo(car.LoadedCargoAmount, car.CurrentCargoTypeInCar);
-                Notify.Show($"The refractory brick is at the Steel Mill and the furnace is relined. Next: charge it with {OxygenTarget:N0} t of cryo oxygen " +
+                Notify.Progress("Hot Metal", $"The refractory brick is at the Steel Mill and the furnace is relined. Next: charge it with {OxygenTarget:N0} t of cryo oxygen " +
                             $"and {ScrapTarget:N0} t of scrap metal. Your Work Order lists the feeder stations; green pins mark them on your map.", 15f);
             }
             WorkOrder3.RefreshAll();
@@ -326,7 +326,7 @@ namespace IronSpan.Story
             if (Charged(st))
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
-                Notify.Show("The blast furnace is charged: the Steel Mill has its cryo oxygen and scrap metal. Next, relight it: three torpedo runs of molten iron " +
+                Notify.Progress("Hot Metal", "The blast furnace is charged: the Steel Mill has its cryo oxygen and scrap metal. Next, relight it: three torpedo runs of molten iron " +
                             "from the blast furnace (furnace spur SM-Z1O) to the steel shop (SM-Z2P). Your shuttle set of six hoppers is waiting at the furnace.", 15f);
                 WorkOrder3.RefreshAll();
                 return;
@@ -338,7 +338,7 @@ namespace IronSpan.Story
             string msg = "Furnace charge: " + string.Join(" and ", parts) + ".";
             if (oxMet) msg += " The cryo oxygen target is met; only scrap metal is needed now.";
             if (scrapMet) msg += " The scrap metal target is met; only cryo oxygen is needed now.";
-            Notify.Show(msg, 10f);
+            Notify.Progress("Hot Metal", msg, 10f);
             if (oxMet || scrapMet)
                 foreach (var id in SupplyJobIds())
                     if (!ModJobs.IsTaken(id) && !OpenStockpileCargos(st).Any(c => id.StartsWith(SupplyPrefix(c)))) ModJobs.Withdraw(id);
@@ -383,7 +383,7 @@ namespace IronSpan.Story
         public static void OnRelit()
         {
             Log.Info("Chapter 3: the blast furnace is relit (3 torpedo runs).");
-            Notify.Show($"Hot Metal job {TorpedoRuns.RunsNeeded} of {TorpedoRuns.RunsNeeded} has been completed. The blast furnace is relit and the steel shop is pouring again. Last step: ship the first steel to the Machine Factory (MF), " +
+            Notify.Progress("Hot Metal", $"Hot Metal job {TorpedoRuns.RunsNeeded} of {TorpedoRuns.RunsNeeded} has been completed. The blast furnace is relit and the steel shop is pouring again. Last step: ship the first steel to the Machine Factory (MF), " +
                         $"{SlabTarget:N0} t of steel slabs and {BilletTarget:N0} t of steel billets. Any job from the Steel Mill to MF counts, and the Steel Mill office always offers one for each.", 30f);
             WorkOrder3.RefreshAll();
         }
@@ -427,7 +427,7 @@ namespace IronSpan.Story
             string msg = "First steel at the Machine Factory: " + string.Join(" and ", parts) + ".";
             if (slabWasOpen && st.SlabTonnes >= SlabTarget) msg += " The slab target is met; only billets are needed now.";
             if (billetWasOpen && st.BilletTonnes >= BilletTarget) msg += " The billet target is met; only slabs are needed now.";
-            Notify.Show(msg, 10f);
+            Notify.Progress("Hot Metal", msg, 10f);
             foreach (var id in SteelJobIds())
                 if (!ModJobs.IsTaken(id) && !OpenSteelCargos(st).Any(c => id == SteelJobId(c))) ModJobs.Withdraw(id);
             WorkOrder3.RefreshAll();

@@ -32,6 +32,11 @@ namespace IronSpan.Core
         }
     
 
+        /// <summary>A message after a job that counts toward a Work Order is handed in: adds a pointer to that Work
+        /// Order (Keith, 2026-12-30), named by the license that prints it.</summary>
+        public static void Progress(string license, string text, float seconds = SafetySeconds) =>
+            Show(text.TrimEnd() + $" Check your Work Order ({license}) for progress.", seconds);
+
         /// <summary>Called every frame while messages are open: E closes all of them.</summary>
         internal static bool Poll()
         {

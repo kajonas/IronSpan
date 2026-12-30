@@ -387,7 +387,7 @@ namespace IronSpan.Story
             {
                 foreach (var c in ShuttleCars(st)) EmptyCar(c);
                 Log.Info($"Torpedo run job {job?.ID} handed in without a hot pour-off: pays nothing, offered again.");
-                Notify.Show("That Hot Metal job doesn't count (the metal wasn't poured off hot at the steel shop), so it pays nothing. " +
+                Notify.Progress("Hot Metal", "That Hot Metal job doesn't count (the metal wasn't poured off hot at the steel shop), so it pays nothing. " +
                             "The same Hot Metal job is available again at the Steel Mill office.", 12f);
                 WorkOrder3.RefreshAll();
                 return;
@@ -396,7 +396,7 @@ namespace IronSpan.Story
             MillSites.SetDisplay(MillSites.Shop, MillSites.IdleText(MillSites.Shop));
             Log.Info($"Torpedo run {st.RunsDone} of {RunsNeeded} done (pay {factor:P0}).");
             if (st.RunsDone < RunsNeeded)
-                Notify.Show($"Hot Metal job {st.RunsDone} of {RunsNeeded} has been completed. Hot Metal job {st.RunsDone + 1} of {RunsNeeded} " +
+                Notify.Progress("Hot Metal", $"Hot Metal job {st.RunsDone} of {RunsNeeded} has been completed. Hot Metal job {st.RunsDone + 1} of {RunsNeeded} " +
                             "is now available at the Steel Mill office. Take the shuttle set back to the furnace spur (SM-Z1O).", 15f);
             else
                 Chapter3.OnRelit();

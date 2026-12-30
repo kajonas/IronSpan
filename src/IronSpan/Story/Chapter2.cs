@@ -306,13 +306,13 @@ namespace IronSpan.Story
             }
             else if (ChuteCleared(st))
             {
-                Notify.Show("The machinery is at Iron Ore Mine East and the chute is clear. The loading dock is back in service. " +
+                Notify.Progress("Heavy Industry", "The machinery is at Iron Ore Mine East and the chute is clear. The loading dock is back in service. " +
                             "Next: stockpile 1,200 t of iron ore and 800 t of coal at the Steel Mill. Your Work Order lists the feeder stations.", 15f);
             }
             else
             {
                 int left = Tasks.Count(x => x.Stage == 2 && !st.TasksDone.Contains(x.Id));
-                Notify.Show($"{t.Label} delivered to Iron Ore Mine East. {left} machinery delivery(ies) to go.", 10f);
+                Notify.Progress("Heavy Industry", $"{t.Label} delivered to Iron Ore Mine East. {left} machinery delivery(ies) to go.", 10f);
             }
             WorkOrder.RefreshAll();
         }
@@ -336,7 +336,7 @@ namespace IronSpan.Story
                 if (panel != null && player != null && Vector3.Distance(player.position, panel.position) <= BlastTriggerDistance) break;
                 if (shown < 5 && Time.time >= nextReminder)
                 {
-                    Notify.Show($"The charges are at Iron Ore Mine East. Go to the green loading dock control panel on track {Rubble.TrackName()} " +
+                    Notify.Progress("Heavy Industry", $"The charges are at Iron Ore Mine East. Go to the green loading dock control panel on track {Rubble.TrackName()} " +
                                 "to set off the blast.", 12f);
                     nextReminder = Time.time + 120f;
                     shown++;
@@ -352,7 +352,7 @@ namespace IronSpan.Story
             if (st != null)
             {
                 st.Blasted = true;
-                Notify.Show("The rockslide is blasted. Now bring excavators and mining trucks from the Machine Factory and crane parts " +
+                Notify.Progress("Heavy Industry", "The rockslide is blasted. Now bring excavators and mining trucks from the Machine Factory and crane parts " +
                             "from the Harbor to clear the chute. The jobs wait on those stations' boards.", 15f);
                 WorkOrder.RefreshAll();
             }
@@ -428,7 +428,7 @@ namespace IronSpan.Story
             string msg = "Steel Mill stockpile: " + string.Join(" and ", parts) + ".";
             if (oreMet) msg += " The iron ore target is met; only coal is needed now.";
             if (coalMet) msg += " The coal target is met; only iron ore is needed now.";
-            Notify.Show(msg, 10f);
+            Notify.Progress("Heavy Industry", msg, 10f);
             if (oreMet || coalMet) foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id) && !OpenStockpileCargos(st).Any(c => id.StartsWith(SupplyPrefix(c)))) ModJobs.Withdraw(id);
             WorkOrder.RefreshAll();
         }
