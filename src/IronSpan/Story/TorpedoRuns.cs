@@ -177,7 +177,11 @@ namespace IronSpan.Story
         public static void Tick(Chapter3State st)
         {
             bool open = IsOpen(st);
-            MillSites.Update(st != null && st.Started);
+            // Keith (2026-12-30): both buildings always stand; they look dormant until their part of the story.
+            MillSites.Update(true);
+            bool done = st != null && st.Complete;
+            MillSites.SetLit(MillSites.Furnace, done || Chapter3.Charged(st));
+            MillSites.SetLit(MillSites.Shop, done || Chapter3.Charged(st)); // it takes the metal from the first run on
             if (!open) return;
             KeepShuttle(st);
             string task = RunTask(st);

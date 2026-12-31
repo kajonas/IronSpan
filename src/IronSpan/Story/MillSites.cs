@@ -29,7 +29,14 @@ namespace IronSpan.Story
             // Ground levelled under the building: target height (site frame), area, and the original heights.
             public float? LevelY; public Rect LevelArea; public float LevelClipX; public float NextLevelCheck;
             public readonly List<(TerrainData data, int x, int y, float[,] heights)> LevelUndo = new List<(TerrainData, int, int, float[,])>();
+            // Lit (working) or dormant look: window materials, glowing metal shapes and lights (Keith, 2026-12-30).
+            public readonly List<(MeshRenderer mr, Material[] dark, Material[] lit)> Windows = new List<(MeshRenderer, Material[], Material[])>();
+            public readonly List<Renderer> HotShapes = new List<Renderer>();
+            public readonly List<Light> Lights = new List<Light>();
+            public bool Lit;
         }
+
+        private static Site _building; // the site being built, for GlowWindows
 
         public static readonly Site Furnace = new Site { TrackId = Chapter3.FurnaceTrackId, Name = "blast furnace" };
         public static readonly Site Shop = new Site { TrackId = Chapter3.ShopTrackId, Name = "steel shop" };
@@ -51,6 +58,23 @@ namespace IronSpan.Story
         }
 
         public static void ClearAll() { foreach (var s in Sites) Clear(s); }
+
+        /// <summary>Working (glowing windows, molten metal, lights) or dormant (dark and cold) look.</summary>
+        public static void SetLit(Site s, bool lit)
+        {
+            if (s.Lit == lit) return;
+            s.Lit = lit;
+            ApplyLit(s, force: false);
+        }
+
+        private static void ApplyLit(Site s, bool force)
+        {
+            if (s.Root == null) return;
+            foreach (var w in s.Windows) if (w.mr != null) w.mr.sharedMaterials = s.Lit ? w.lit : w.dark;
+            foreach (var r in s.HotShapes) if (r != null) r.enabled = s.Lit;
+            foreach (var l in s.Lights) if (l != null) l.enabled = s.Lit;
+            SetDisplay(s, IdleText(s));
+        }
 
         /// <summary>Test: tear down and rebuild both buildings now (re-reads the game models).</summary>
         public static string DevRebuild()
@@ -97,7 +121,13 @@ namespace IronSpan.Story
             root.transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
             s.Root = root;
             // Local frame: +z along the track toward the buffer, +x to the right, origin at the buffer on the rail top.
-            if (s == Furnace) BuildFurnace(root.transform, s); else BuildShop(root.transform, s);
+            s.Windows.Clear(); s.HotShapes.Clear(); s.Lights.Clear();
+            _building = s;
+            try { if (s == Furnace) BuildFurnace(root.transform, s); else BuildShop(root.transform, s); }
+            finally { _building = null; }
+            s.Lights.AddRange(root.GetComponentsInChildren<Light>(true));
+            s.HotShapes.AddRange(root.GetComponentsInChildren<Renderer>(true).Where(x => x.sharedMaterial != null && x.sharedMaterial == Glow));
+            ApplyLit(s, force: true);
             Log.Info($"Built the {s.Name} at the end of {s.TrackId} ({(s.ButtonWorks ? "panel button ready" : "panel works by standing at it")}).");
         }
 
@@ -325,7 +355,11 @@ namespace IronSpan.Story
                     g.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     mats[i] = g; any = true;
                 }
-                if (any) mr.sharedMaterials = mats;
+                if (any)
+                {
+                    if (_building != null) _building.Windows.Add((mr, mr.sharedMaterials, mats));
+                    else mr.sharedMaterials = mats;
+                }
             }
         }
 
@@ -439,7 +473,10 @@ namespace IronSpan.Story
         /// <summary>Shows text on a site's panel screen (the copied game panel only).</summary>
         public static void SetDisplay(Site s, string body) { if (s?.Game != null) s.Game.SetBody(body); }
 
-        public static string IdleText(Site s) => s == Furnace
+        public static string IdleText(Site s) => !s.Lit
+            ? (s == Furnace ? "BLAST FURNACE COLD\n\nIt has to be relined and\ncharged before it can be\ntapped. See your Work Order\n(Hot Metal)."
+                            : "STEEL SHOP IDLE\n\nWaiting for molten iron from\nthe blast furnace.")
+            : s == Furnace
             ? "THIS MACHINE LOADS:\nMOLTEN IRON\n\nSix shuttle hoppers on this spur,\nstopped, then pull the lever\nto LOAD to tap the furnace."
             : "THIS MACHINE UNLOADS:\nMOLTEN IRON\n\nSix full hoppers on this spur,\nstopped, then pull the lever\nto UNLOAD to pour off.";
 
