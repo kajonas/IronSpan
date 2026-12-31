@@ -169,17 +169,27 @@ namespace IronSpan.World
                 if (LoadSide) lim.max = mid; else lim.min = mid;
                 joint.limits = lim;
                 joint.useLimits = true;
+                // Spring the lever back to the middle when let go, so it never rests on Load/Unload: otherwise the
+                // game reports it as pulled when the panel wakes up, and the next real pull only moves it back up.
+                joint.spring = new JointSpring { spring = 4f, damper = 0.6f, targetPosition = mid };
+                joint.useSpring = true;
             }
             var checker = fix.gameObject.GetComponent<RotaryAmplitudeChecker>() ?? fix.gameObject.AddComponent<RotaryAmplitudeChecker>();
             float range = joint != null ? Mathf.Abs(joint.limits.max - joint.limits.min) : 60f;
             checker.checkThreshold = range * 0.35f;
             checker.checkPeriod = 0.1f;
+            checker.RotaryStateChanged -= OnLever;
             checker.RotaryStateChanged += OnLever;
+            _hookedAt = Time.time;
+            _armed = true;
         }
+
+        private float _hookedAt;
 
         private void OnLever(int state)
         {
             if (state == RotaryAmplitudeChecker.NEUTRAL_REACHED) { _armed = true; return; }
+            if (Time.time - _hookedAt < 2f) return; // the lever's starting position, reported as the panel wakes up
             bool wanted = LoadSide ? state == RotaryAmplitudeChecker.MIN_REACHED : state == RotaryAmplitudeChecker.MAX_REACHED;
             if (!wanted || !_armed) return;
             _armed = false;
