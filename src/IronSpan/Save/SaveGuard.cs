@@ -225,15 +225,41 @@ namespace IronSpan.Save
             FoundKeyOnLoad = false;
         }
 
-        public void PrepareForRemoval()
+        /// <summary>Returns the IDs of other cars still standing on Iron Span track: the player must move them off before saving.</summary>
+        public List<string> PrepareForRemoval()
         {
+            var stillOnModTrack = new List<string>();
             try
             {
                 int jobs = ModJobs.RemoveAll();
                 if (jobs > 0) Log.Info($"Withdrew {jobs} Iron Span job(s) and deleted their cars.");
+                // Stop every chapter's timers first, so nothing (e.g. the torpedo shuttle set) is made again afterwards.
+                Chapter3.OnSessionEnd(); // also removes the furnace and steel shop props and undoes the ground levelling
+                IronSpan.World.SwitchStand.OnSessionEnd();
                 Chapter2.OnSessionEnd(); // removes the rockslide
             }
             catch (Exception e) { Log.Error("Withdrawing Iron Span jobs failed.", e); }
+
+            try
+            {
+                var st = State?.Chapter3;
+                var shuttle = st != null ? TorpedoRuns.ShuttleCars(st) : new List<TrainCar>();
+                if (shuttle.Count > 0)
+                {
+                    foreach (var c in shuttle) c.preventDelete = false;
+                    SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(shuttle, forceInstantDestroy: true);
+                    Log.Info($"Deleted the {shuttle.Count} torpedo shuttle hoppers.");
+                }
+                var modTracks = new[] { Chapter3.FurnaceTrackId, Chapter3.ShopTrackId }.Select(Chapter3.TrackById).Where(t => t != null).ToList();
+                foreach (var c in SingletonBehaviour<CarSpawner>.Instance.AllCars)
+                {
+                    if (c == null || c.logicCar == null || shuttle.Contains(c)) continue;
+                    var lc = c.logicCar;
+                    if (modTracks.Any(t => lc.CurrentTrack == t || lc.FrontBogieTrack == t || lc.RearBogieTrack == t)) stillOnModTrack.Add(c.ID);
+                }
+                if (stillOnModTrack.Count > 0) Log.Warn($"Cars still on Iron Span track: {string.Join(", ", stillOnModTrack)}. Move them off before saving.");
+            }
+            catch (Exception e) { Log.Error("Clearing Iron Span track failed.", e); }
 
             int unloaded = 0;
             try { unloaded = ModCargoGuard.UnloadAllModCargo(); }
@@ -242,6 +268,7 @@ namespace IronSpan.Save
 
             try
             {
+                Chapter1.OnSessionEnd(); // stops its timers, so the caboose isn't made again
                 if (Chapter1.RemoveCaboose()) Log.Info("Deleted the Survey Caboose.");
                 SiteMarkers.ClearAll();
             }
@@ -263,6 +290,8 @@ namespace IronSpan.Save
             Log.Info(removed
                 ? $"Removed '{SaveKey}' from the in-memory save. The next save will contain no Iron Span data."
                 : $"No '{SaveKey}' key in the in-memory save; nothing to remove. Iron Span will not write again this session.");
+
+            return stillOnModTrack;
         }
 
         /// <summary>Reads Iron Span data straight from the loaded save, for things drawn before the world finishes loading.</summary>

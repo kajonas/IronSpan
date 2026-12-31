@@ -246,8 +246,11 @@ namespace IronSpan
             }
             if (GUILayout.Button("Prepare for removal", GUILayout.Width(200)))
             {
-                SaveGuard.PrepareForRemoval();
-                _statusLine = "Iron Span cargo unloaded and Iron Span data removed from this session. Save the game now, then you can uninstall the mod.";
+                var left = SaveGuard.PrepareForRemoval();
+                _statusLine = left.Count == 0
+                    ? "Iron Span cargo unloaded and Iron Span data removed from this session. Save the game now, then you can uninstall the mod."
+                    : $"Iron Span data removed, but these cars are still on Iron Span track (furnace or steel shop spur): {string.Join(", ", left)}. Move them off, then save and uninstall.";
+                IronSpan.Core.Notify.Show(_statusLine);
             }
             GUILayout.EndHorizontal();
 
