@@ -195,6 +195,25 @@ namespace IronSpan.Story
             return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale, emptyHaul: emptyHaul);
         }
 
+        /// <summary>Like CreateForCars, but delivered to another station; the destination track is picked there if not given.</summary>
+        public static string CreateForCarsTo(string taskId, StationController src, StationController dst, Track startTrack, Track destTrack,
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f)
+        {
+            if (Has(taskId)) return null;
+            if (src == null || dst == null || startTrack == null) return "station or track not found";
+            if (trainCars == null || trainCars.Count == 0 || trainCars.Any(c => c == null)) return "cars missing";
+            if (destTrack == null)
+            {
+                var yto = YardTracksOrganizer.Instance;
+                float length = SingletonBehaviour<CarSpawner>.Instance.GetTotalCarLiveriesLength(trainCars.Select(c => c.carLivery).ToList(), includeSeparationBetweenCars: true);
+                var y = dst.logicStation.yard;
+                destTrack = PickTrack(yto, y.TransferInTracks, length, onlyEmpty: false) ?? PickTrack(yto, y.StorageTracks, length, onlyEmpty: false)
+                    ?? PickTrack(yto, y.TransferOutTracks, length, onlyEmpty: false);
+                if (destTrack == null) return $"no track with room for {trainCars.Count} cars at {dst.stationInfo.YardID}";
+            }
+            return Offer(taskId, src, dst, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale);
+        }
+
         private static string Offer(string taskId, StationController src, StationController dst, Track startTrack, Track destTrack,
             List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale, bool emptyHaul = false)
         {

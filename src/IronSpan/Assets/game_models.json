@@ -82,6 +82,26 @@
     "MB_PaintWhite",
     "MB_WindowsNoAlpha"
    ]
+  },
+  "Gantry_Crane_1": {
+   "file": "sharedassets336.assets",
+   "materials": [
+    "MB_PaintFlatRed",
+    "MB_MetalBrown",
+    "MB_PaintFlatWhite",
+    "MB_PaintYellow",
+    "MB_WindowsNoAlpha"
+   ]
+  },
+  "Gantry_Crane_2": {
+   "file": "sharedassets336.assets",
+   "materials": [
+    "MB_PaintFlatRed",
+    "MB_MetalBrown",
+    "MB_PaintFlatWhiteClean",
+    "MB_PaintYellow",
+    "MB_WindowsNoAlpha"
+   ]
   }
  },
  "materials": {
@@ -1298,6 +1318,94 @@
     "_MainTex": {
      "name": "MB_paint_01d_white",
      "file": "sharedassets330.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_paint_01s",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.5,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.17000000178813934,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PaintFlatWhiteClean": {
+   "tex": {
+    "_MainTex": {
+     "name": "MB_paint_02d_white",
+     "file": "sharedassets5.assets",
+     "scale": [
+      0.20000000298023224,
+      0.20000000298023224
+     ]
+    },
+    "_MetallicGlossMap": {
+     "name": "MB_paint_02s",
+     "file": "resources.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "floats": {
+    "_BumpScale": 1.0,
+    "_Cutoff": 0.5,
+    "_GlossMapScale": 1.0,
+    "_Glossiness": 0.22499999403953552,
+    "_Metallic": 0.0,
+    "_Mode": 0.0,
+    "_OcclusionStrength": 0.17000000178813934,
+    "_SmoothnessTextureChannel": 0.0
+   },
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "MB_PaintYellow": {
+   "tex": {
+    "_BumpMap": {
+     "name": "MB_paint_01n",
+     "file": "sharedassets6.assets",
+     "scale": [
+      1.0,
+      1.0
+     ]
+    },
+    "_DetailAlbedoMap": {
+     "name": "MB_macrodetail_01d",
+     "file": "resources.assets",
+     "scale": [
+      0.029999999329447746,
+      0.029999999329447746
+     ]
+    },
+    "_MainTex": {
+     "name": "MB_paint_01d_yellow",
+     "file": "sharedassets6.assets",
      "scale": [
       0.20000000298023224,
       0.20000000298023224

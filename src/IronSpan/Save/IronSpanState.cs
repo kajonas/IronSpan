@@ -91,6 +91,12 @@ namespace IronSpan.Save
         public float ToolsTonnes;
         /// <summary>Girder loads delivered to the Goods Factory (round 2).</summary>
         public int GirderLoadsDone;
+        /// <summary>The girder set's car GUIDs: the caboose first, then the six flatcars.</summary>
+        public List<string> SetCars = new List<string>();
+        /// <summary>0 empty, 1 loaded with girders.</summary>
+        public int GirderPhase;
+        /// <summary>Seconds the loaded set has run over the oversize limit on this load.</summary>
+        public float OverSeconds;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>

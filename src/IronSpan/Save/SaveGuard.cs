@@ -259,7 +259,9 @@ namespace IronSpan.Save
                     SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(shuttle, forceInstantDestroy: true);
                     Log.Info($"Deleted the {shuttle.Count} torpedo shuttle hoppers.");
                 }
-                var modTracks = new[] { Chapter3.FurnaceTrackId, Chapter3.ShopTrackId }.Select(Chapter3.TrackById).Where(t => t != null).ToList();
+                int girderSet = GirderLine.DeleteSet();
+                if (girderSet > 0) Log.Info($"Deleted the {girderSet} girder set cars.");
+                var modTracks = new[] { Chapter3.FurnaceTrackId, Chapter3.ShopTrackId, IronSpan.World.CraneSite.TrackId }.Select(Chapter3.TrackById).Where(t => t != null).ToList();
                 foreach (var c in SingletonBehaviour<CarSpawner>.Instance.AllCars)
                 {
                     if (c == null || c.logicCar == null || shuttle.Contains(c)) continue;

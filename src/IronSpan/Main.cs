@@ -256,17 +256,21 @@ namespace IronSpan
                     _statusLine = IronSpan.Story.Chapter4.DevSupplyHere();
                 GUILayout.EndHorizontal();
             }
+            GUILayout.Label("   " + IronSpan.Story.GirderLine.Status());
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Test: set girder spur switch here", GUILayout.Width(220)))
+            if (IronSpan.Story.Chapter4.GirdersOpen(st))
             {
-                _statusLine = IronSpan.Story.DevSites.SetHere("crane_switch", "Girder spur switch");
-                IronSpan.Story.AreaSurvey.WriteCraneGeometry();
+                if (GUILayout.Button("Test: load girders now", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevLoadNow();
+                if (GUILayout.Button("Test: place girder set now", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevSpawnSet();
+                if (GUILayout.Button("Test: add 10 s overspeed", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevOverspeed();
+                if (GUILayout.Button("Test: complete girder load", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevCompleteLoad();
             }
-            if (GUILayout.Button("Test: set girder spur end here", GUILayout.Width(220)))
-            {
-                _statusLine = IronSpan.Story.DevSites.SetHere("crane_end", "Girder spur end");
-                IronSpan.Story.AreaSurvey.WriteCraneGeometry();
-            }
+            if (GUILayout.Button("Test: rebuild girder crane", GUILayout.Width(220)))
+                _statusLine = IronSpan.World.CraneSite.DevRebuild();
             GUILayout.EndHorizontal();
         }
 

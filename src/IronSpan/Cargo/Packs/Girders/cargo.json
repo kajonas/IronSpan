@@ -1,0 +1,13 @@
+{
+  "Identifier": "IronSpan_Girders",
+  "MassPerUnit": 22000.0,
+  "FullDamagePrice": 60000.0,
+  "EnvironmentDamagePrice": 0.0,
+  "TranslationDataFull": { "Items": [ { "Value": "Bridge Girders" } ] },
+  "TranslationDataShort": { "Items": [ { "Value": "Girders" } ] },
+  "CargoGroups": [],
+  "VanillaTypesToLoad": [ 201 ],
+  "Licenses": [],
+  "Author": "Keith",
+  "Version": "0.0.1"
+}

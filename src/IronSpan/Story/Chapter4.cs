@@ -80,6 +80,7 @@ namespace IronSpan.Story
             _licenses = SingletonBehaviour<LicenseManager>.Instance;
             if (_licenses != null) _licenses.JobLicenseAcquired += OnLicenseAcquired;
             _tick = Runner.Instance.StartCoroutine(Tick());
+            GirderLine.OnSessionStart();
             LogFeeders();
             var st = State;
             if (st != null && !st.Started && Chapter3.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.OversizeLoad))
@@ -94,6 +95,7 @@ namespace IronSpan.Story
             if (_tick != null && Runner.Exists) Runner.Instance.StopCoroutine(_tick);
             _tick = null;
             RetryAt.Clear();
+            GirderLine.OnSessionEnd();
         }
 
         private static void OnLicenseAcquired(JobLicenseType_v2 license)
@@ -166,10 +168,10 @@ namespace IronSpan.Story
             return $"{mark}  Welding gases and tools to the Machine Factory (MF): argon from {FeederText(Argon)}; acetylene from {FeederText(Acetylene)}; tools from {FeederText(Tools)}";
         }
 
-        public static string GirderLine(Chapter4State st)
+        public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF), oversize rules: {st?.GirderLoadsDone ?? 0} of {GirderLoadsNeeded} done";
+            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF), oversize rules: {Math.Min(st?.GirderLoadsDone ?? 0, GirderLoadsNeeded)} of {GirderLoadsNeeded} done{GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -183,7 +185,7 @@ namespace IronSpan.Story
                 yield return $"{(done ? "DONE " : st != null && IsOpen(t, st) ? "TO DO" : "LATER")}  {t.OrderLine()} (repairs the gantry crane)";
             }
             yield return StockpileLine(st);
-            yield return GirderLine(st);
+            yield return GirderOrderLine(st);
         }
 
         private static void LogFeeders()
@@ -214,6 +216,7 @@ namespace IronSpan.Story
                         Start(printedWithLicense: false);
                         WorkOrder4.RefreshAll();
                     }
+                    GirderLine.Tick(st); // the crane stands from the start, out of service until repaired
                     if (st == null || !st.Started || st.Complete) continue;
                     foreach (var t in Tasks)
                         if (IsOpen(t, st) && !ModJobs.Has(t.Id) && PlayerNear(t.SourceYard)) TryOffer(t);
@@ -254,6 +257,7 @@ namespace IronSpan.Story
         public static void OnDelivered(string taskId, List<Car> cars)
         {
             var st = State;
+            if (taskId != null && taskId.StartsWith(GirderLine.TaskPrefix)) { GirderLine.OnDelivered(taskId, ModJobs.CompletingJob); WorkOrder4.RefreshAll(); return; }
             var t = Tasks.FirstOrDefault(x => x.Id == taskId);
             if (st == null || t == null || st.TasksDone.Contains(taskId)) return;
             st.TasksDone.Add(taskId);
@@ -328,7 +332,7 @@ namespace IronSpan.Story
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
                 Notify.Progress(LicenseName, "The Machine Factory has its welding gases and tools, and the repaired crane is ready. " +
                     $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF) under the oversize rules. " +
-                    "(Test build: the girder crane spur comes in the next round.)");
+                    $"A caboose and six flatcars wait under the gantry crane on the girder spur ({World.CraneSite.TrackId}): stop them there and pull the CRANE panel's lever.");
                 WorkOrder4.RefreshAll();
                 return;
             }
@@ -431,7 +435,7 @@ namespace IronSpan.Story
             var st = State;
             if (st == null || !st.Started) return "Chapter 4 hasn't started (Chapter 3 complete and Oversize Load owned).";
             var t = Tasks.FirstOrDefault(x => IsOpen(x, st));
-            if (t == null) return Stocked(st) ? "The welding shop is stocked. The girder line comes in round 2." : "The crane is repaired. Haul gases and tools, or use the add-100-t buttons.";
+            if (t == null) return Stocked(st) ? "The welding shop is stocked: use the girder buttons below." : "The crane is repaired. Haul gases and tools, or use the add-100-t buttons.";
             ModJobs.Withdraw(t.Id);
             OnDelivered(t.Id, null);
             return $"Marked '{t.Label}' as delivered.";
@@ -452,11 +456,27 @@ namespace IronSpan.Story
             if (st == null) return "Load a career first.";
             foreach (var t in Tasks) ModJobs.Withdraw(t.Id);
             foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
+            for (int n = 1; n <= GirderLoadsNeeded; n++) ModJobs.Withdraw(GirderLine.TaskPrefix + n, keepCars: true);
+            GirderLine.DeleteSet();
             Guard.State.Chapter4 = new Chapter4State();
             RetryAt.Clear();
             if (Chapter3.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.OversizeLoad)) Start(printedWithLicense: false);
             WorkOrder4.RefreshAll();
             return "Chapter 4 reset to its start.";
+        }
+    
+        public static void RefreshOrders() => WorkOrder4.RefreshAll();
+
+        /// <summary>The third girder load is at the Goods Factory: Chapter 4 is complete.</summary>
+        public static void OnGirdersDone(string pay)
+        {
+            var st = State;
+            if (st == null || st.Complete) return;
+            st.Complete = true;
+            Log.Info("Chapter 4 (The Girder Line) complete.");
+            Notify.Progress(LicenseName, $"The last girder load is at the Goods Factory ({pay}). All {GirderLoadsNeeded} crane loads of bridge girders are delivered: " +
+                "Chapter 4, The Girder Line, is complete. The girders wait at the Goods Factory for their protective coating.", 30f);
+            WorkOrder4.RefreshAll();
         }
     }
 }
