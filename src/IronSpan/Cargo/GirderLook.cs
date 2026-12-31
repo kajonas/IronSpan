@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DV;
 using DV.ThingTypes;
+using DV.ThingTypes.TransitionHelpers;
 using IronSpan.Core;
 using UnityEngine;
 
@@ -14,7 +15,8 @@ namespace IronSpan.Cargo
     /// </summary>
     internal static class GirderLook
     {
-        public const float Depth = 3.5f, FlangeWidth = 0.9f, FlangeThick = 0.09f, WebThick = 0.04f;
+        public static float Depth = 3.5f, Width = 0.9f;
+        public const float FlangeWidth = 0.9f, FlangeThick = 0.09f, WebThick = 0.04f;
         public static float Length = 14f;
 
         private static Material _primer;
@@ -74,16 +76,164 @@ namespace IronSpan.Cargo
             return _cube;
         }
 
-        /// <summary>A girder object under <paramref name="parent"/> with its base centre at <paramref name="localPos"/>.</summary>
+        /// <summary>A girder object under <paramref name="parent"/> with its base centre at <paramref name="localPos"/>.
+        /// Keith (2026-12-31): girders look like trusses, so this is the game's crane parts load, scaled up and painted red;
+        /// the plate girder is only a fallback.</summary>
         public static GameObject Make(Transform parent, Vector3 localPos, float yaw = 0f, string name = "IronSpan_Girder")
         {
-            var g = new GameObject(name);
-            g.transform.SetParent(parent, false);
+            var truss = Truss();
+            GameObject g;
+            if (truss != null)
+            {
+                g = Object.Instantiate(truss, parent, false);
+                g.name = name;
+                g.SetActive(true);
+            }
+            else
+            {
+                g = new GameObject(name);
+                g.transform.SetParent(parent, false);
+                g.AddComponent<MeshFilter>().sharedMesh = Mesh;
+                g.AddComponent<MeshRenderer>().sharedMaterial = Primer;
+            }
             g.transform.localPosition = localPos;
             g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            g.AddComponent<MeshFilter>().sharedMesh = Mesh;
-            g.AddComponent<MeshRenderer>().sharedMaterial = Primer;
             return g;
+        }
+
+        private static GameObject _truss;
+        private static bool _trussTried;
+
+        private static GameObject Holder
+        {
+            get
+            {
+                if (_holder != null) return _holder;
+                _holder = new GameObject("IronSpan_GirderLoads");
+                _holder.SetActive(false);
+                Object.DontDestroyOnLoad(_holder);
+                return _holder;
+            }
+        }
+
+        /// <summary>The truss girder template (inactive): base centre at 0, length along z.</summary>
+        private static GameObject Truss()
+        {
+            if (_trussTried) return _truss;
+            _trussTried = true;
+            try
+            {
+                var stakes = TrainCarType.FlatbedStakes.ToV2()?.prefab?.GetComponent<TrainCar>();
+                if (stakes != null) Length = Mathf.Min(14f, stakes.Bounds.size.z - 1.2f);
+                var src = FirstLoadPrefab(CargoType.CraneParts, out var srcCar);
+                if (src == null) { Log.Warn("No crane parts load model found; girders use the plate girder shape."); return null; }
+                var copy = StrippedCopy(src, Holder.transform);
+                Repaint(copy);
+                var b = LocalBounds(copy.transform, copy.transform);
+                if (b.size.z < 0.5f) { Object.Destroy(copy); return null; }
+                float sz = Length / b.size.z;
+                float sx = Mathf.Min(Mathf.Max(1f, sz * 0.8f), 2.8f / Mathf.Max(0.3f, b.size.x)); // never wider than the car
+                float sy = Mathf.Clamp(sz, 1f, 1.7f);
+                var root = new GameObject("IronSpan_TrussGirder");
+                root.transform.SetParent(Holder.transform, false);
+                copy.transform.SetParent(root.transform, false);
+                var scale = new Vector3(sx, sy, sz);
+                copy.transform.localScale = scale;
+                copy.transform.localPosition = Vector3.Scale(new Vector3(-b.center.x, -b.min.y, -b.center.z), scale);
+                copy.SetActive(true);
+                Depth = b.size.y * sy; Width = b.size.x * sx;
+                _truss = root;
+                Log.Info($"Girders use the crane parts load ({src.name}, from {srcCar}) painted red: {b.size.x * sx:0.0} x {Depth:0.0} x {Length:0.0} m (scale {sx:0.00}/{sy:0.00}/{sz:0.00}).");
+            }
+            catch (System.Exception e) { Log.Warn("Building the truss girder failed: " + e.Message); _truss = null; }
+            return _truss;
+        }
+
+        /// <summary>The first load model the game has for <paramref name="cargo"/>, on any car type.</summary>
+        public static GameObject FirstLoadPrefab(CargoType cargo, out string carType)
+        {
+            carType = null;
+            var c = IronSpanCargo.Find(cargo);
+            if (c?.loadableCarTypes == null) return null;
+            foreach (var info in c.loadableCarTypes)
+            {
+                var v = info?.cargoPrefabVariants;
+                if (v == null) continue;
+                foreach (var p in v) if (p != null) { carType = info.carType?.id; return p; }
+            }
+            return null;
+        }
+
+        /// <summary>A copy of a game load model with only its visible parts (no colliders or scripts), under <paramref name="parent"/>.</summary>
+        public static GameObject StrippedCopy(GameObject src, Transform parent)
+        {
+            var copy = Object.Instantiate(src, parent, false);
+            copy.name = src.name;
+            for (int pass = 0; pass < 3; pass++)
+                foreach (var comp in copy.GetComponentsInChildren<Component>(true))
+                {
+                    if (comp == null || comp is Transform || comp is MeshFilter || comp is MeshRenderer || comp is LODGroup) continue;
+                    try { Object.DestroyImmediate(comp); } catch { }
+                }
+            return copy;
+        }
+
+        /// <summary>A stripped copy of the game's load model for <paramref name="cargo"/>, standing with its base centre at <paramref name="localPos"/>.</summary>
+        public static GameObject PlaceLoad(CargoType cargo, Transform parent, Vector3 localPos, float yaw, string name)
+        {
+            var src = FirstLoadPrefab(cargo, out _);
+            if (src == null) return null;
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = localPos;
+            root.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            var copy = StrippedCopy(src, root.transform);
+            var b = LocalBounds(copy.transform, copy.transform);
+            copy.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+            copy.SetActive(true);
+            return root;
+        }
+
+        private static readonly Dictionary<Material, Material> Painted = new Dictionary<Material, Material>();
+        private static void Repaint(GameObject g)
+        {
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null) continue;
+                    if (!Painted.TryGetValue(m, out var p))
+                    {
+                        p = new Material(m) { name = m.name + "_IronSpanRed" };
+                        if (p.HasProperty("_MainTex")) p.SetTexture("_MainTex", null);
+                        if (p.HasProperty("_Color")) p.SetColor("_Color", new Color(0.55f, 0.11f, 0.07f));
+                        if (p.HasProperty("_DetailAlbedoMap")) p.SetTexture("_DetailAlbedoMap", null);
+                        Painted[m] = p;
+                    }
+                    mats[i] = p;
+                }
+                r.sharedMaterials = mats;
+            }
+        }
+
+        /// <summary>Bounds of the meshes under <paramref name="root"/>, in <paramref name="frame"/>'s local space.</summary>
+        public static Bounds LocalBounds(Transform root, Transform frame)
+        {
+            bool any = false; var bounds = new Bounds();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var w = frame.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (!any) { bounds = new Bounds(w, Vector3.zero); any = true; } else bounds.Encapsulate(w);
+                }
+            }
+            return bounds;
         }
 
         /// <summary>
@@ -117,17 +267,12 @@ namespace IronSpan.Cargo
 
         private static GameObject BuildPrefab(GameObject sample, TrainCarType_v2 carType)
         {
-            if (_holder == null)
-            {
-                _holder = new GameObject("IronSpan_GirderLoads");
-                _holder.SetActive(false);
-                Object.DontDestroyOnLoad(_holder);
-            }
+            var holder = Holder;
             float deck = 1.25f;
             GameObject p;
             if (sample != null)
             {
-                p = Object.Instantiate(sample, _holder.transform);
+                p = Object.Instantiate(sample, holder.transform);
                 var rs = p.GetComponentsInChildren<Renderer>(true);
                 if (rs.Length > 0)
                 {
@@ -153,9 +298,7 @@ namespace IronSpan.Cargo
             }
             else p = new GameObject();
             // Fit the section to the car: about the deck length, never longer than 14 m.
-            var car = carType?.liveries?.FirstOrDefault()?.prefab?.GetComponent<TrainCar>();
-            if (car != null) Length = Mathf.Min(14f, car.Bounds.size.z - 1.2f);
-            _mesh = null;
+            Truss(); // sets the length from the stake flatcar
             p.name = "IronSpan_GirderLoad_" + carType?.id;
             Make(p.transform, new Vector3(0f, deck, 0f));
             Log.Info($"Girder load for {carType?.id}: deck at {deck:0.00} m, section {Length:0.0} m{(sample != null ? $" (placed like {sample.name})" : "")}.");

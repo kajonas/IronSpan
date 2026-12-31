@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using DV.ThingTypes;
+using DV.ThingTypes.TransitionHelpers;
 using IronSpan.Cargo;
 using IronSpan.Core;
 using IronSpan.Story;
@@ -25,7 +27,7 @@ namespace IronSpan.World
         public static Transform Crane;          // moves along the spur; its frame: +z along the track, legs at x +-7
         public static GamePanel Panel;
         public static Action Pulled;
-        private static GameObject _broken, _working, _trolley, _hook, _cable, _load, _groundHook, _crate, _sign, _plates, _sparks;
+        private static GameObject _broken, _working, _trolley, _hook, _cable, _load, _crate, _sign, _plates, _sparks;
         private static readonly List<GameObject> RedLamps = new List<GameObject>(), Beacons = new List<GameObject>();
         private static readonly List<Light> Floods = new List<Light>();
         private static float _retryAt;
@@ -117,28 +119,22 @@ namespace IronSpan.World
             Box(_hook.transform, "Block", new Vector3(0f, 0.6f, 0f), new Vector3(1.2f, 1.2f, 0.7f), Amber);
             Box(_hook.transform, "Spreader", new Vector3(0f, 0f, 0f), new Vector3(0.4f, 0.25f, 10f), Steel);
             _cable = Box(Crane, "Cables", Vector3.zero, new Vector3(0.12f, 1f, 0.12f), Steel);
-            _load = GirderLook.Make(_hook.transform, new Vector3(0f, -GirderLook.Depth - 0.3f, 0f), 0f, "HookGirder");
+            _load = GirderLook.Make(_hook.transform, Vector3.zero, 0f, "HookGirder");
+            _load.transform.localPosition = new Vector3(0f, -GirderLook.Depth - 0.3f, 0f); // Depth is known once the truss look is built
             _load.SetActive(false);
             SetTrolley(StackX * 0.6f, 12f);
 
-            // Broken look: hook resting on the ground, the gearbox crate, red lamps and the sign.
-            float g0 = Ground(r, new Vector3(0f, 0f, ParkZ));
-            _groundHook = new GameObject("FallenHook");
-            _groundHook.transform.SetParent(Crane, false);
-            Box(_groundHook.transform, "Block", new Vector3(-9f, g0 + 0.35f, 2f), new Vector3(1.2f, 0.7f, 1.3f), Amber).transform.localRotation = Quaternion.Euler(0f, 0f, 80f);
-            Box(_groundHook.transform, "SlackCable", new Vector3(-9f, g0 + 0.1f, 5f), new Vector3(0.12f, 0.12f, 6f), Steel);
+            // Broken look: the gearbox crate, red lamps and the OUT OF ORDER sign. (The crane model has its own hook.)
             _crate = Box(r, "GearboxCrate", new Vector3(-9f, Ground(r, new Vector3(-9f, 0f, ParkZ - 14f)) + 0.9f, ParkZ - 14f), new Vector3(2.4f, 1.8f, 3.2f), CrateMat);
             Label(_crate.transform, "GEARBOX\nHOIST No.1", new Vector3(0.51f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f), 0.4f);
-            foreach (var p in new[] { new Vector3(-7f, 39.6f, 0f), new Vector3(7f, 39.6f, 0f) })
-                RedLamps.Add(Lamp(Crane, "RedLamp", p, Red, new Color(1f, 0.1f, 0.05f)));
-            _sign = new GameObject("OutOfServiceSign");
-            _sign.transform.SetParent(Crane, false);
-            var board = Box(_sign.transform, "Board", new Vector3(-6.2f, 3.2f, -6f), new Vector3(0.1f, 1.4f, 3.2f), SignMat);
-            Label(board.transform, "OUT OF\nSERVICE", new Vector3(0.6f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f), 1.2f, new Color(0.85f, 0.05f, 0.05f));
+            // Lamps sit on the model itself: on the highest point and the far ends, so none floats in the air.
+            foreach (var p in TopPoints(_broken, Crane, boomTip: false))
+                RedLamps.Add(Lamp(_broken != null ? _broken.transform : Crane, "RedLamp", p, Red, new Color(1f, 0.1f, 0.05f), Crane));
+            _sign = BuildSign(Crane, new Vector3(-4.9f, CraneGround(), -1.5f));
 
-            // Repaired look: amber beacons on the portal and the boom tip, floodlights under the boom.
-            foreach (var p in new[] { new Vector3(-7f, 39.6f, 0f), new Vector3(7f, 39.6f, 0f), new Vector3(-44f, 29.2f, 0f) })
-                Beacons.Add(Lamp(Crane, "Beacon", p, Amber, new Color(1f, 0.6f, 0.1f)));
+            // Repaired look: amber beacons on the top, the boom tip and the back end; floodlights under the boom.
+            foreach (var p in TopPoints(_working, Crane, boomTip: true))
+                Beacons.Add(Lamp(_working != null ? _working.transform : Crane, "Beacon", p, Amber, new Color(1f, 0.6f, 0.1f), Crane));
             foreach (var x in new[] { -2f, -14f, -26f })
             {
                 var l = new GameObject("Flood").AddComponent<Light>();
@@ -150,39 +146,50 @@ namespace IronSpan.World
             }
             Crane.gameObject.AddComponent<Blinker>().Init(RedLamps, Beacons);
 
-            // The girder stack under the boom on the open side: 4 abreast, 2 tiers, 3 lengths along the spur.
+            // The girder stack under the boom on the open side: 3 abreast, 2 tiers, 3 lengths along the spur.
             var stack = new GameObject("GirderStack").transform;
             stack.SetParent(r, false);
             float len = GirderLook.Length;
+            GirderLook.Make(stack, Vector3.zero, 0f, "Probe").SetActive(false); // builds the truss look (sets Depth and Width)
+            float w = GirderLook.Width + 0.5f;
             for (int k = 0; k < 3; k++)
             {
                 float z = -22f - k * (len + 2.5f); // House_02 stands left of the last 10 m
                 float gy = Ground(r, new Vector3(StackX, 0f, z)) + 0.25f;
-                foreach (var dz in new[] { -len / 2f + 1f, 0f, len / 2f - 1f })
+                foreach (var dz in new[] { -len / 2f + 1f, len / 2f - 1f })
                 {
-                    Box(stack, "Dunnage", new Vector3(StackX, gy - 0.12f, z + dz), new Vector3(6f, 0.25f, 0.3f), Wood);
-                    Box(stack, "Dunnage", new Vector3(StackX, gy + GirderLook.Depth + 0.12f, z + dz), new Vector3(6f, 0.25f, 0.3f), Wood);
+                    Box(stack, "Dunnage", new Vector3(StackX, gy - 0.12f, z + dz), new Vector3(3f * w + 0.6f, 0.25f, 0.3f), Wood);
+                    Box(stack, "Dunnage", new Vector3(StackX, gy + GirderLook.Depth + 0.12f, z + dz), new Vector3(3f * w + 0.6f, 0.25f, 0.3f), Wood);
                 }
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 3; i++)
                     for (int t = 0; t < 2; t++)
-                        GirderLook.Make(stack, new Vector3(StackX - 1.8f + i * 1.2f, gy + t * (GirderLook.Depth + 0.25f), z), 0f, "StackGirder");
+                        GirderLook.Make(stack, new Vector3(StackX + (i - 1) * w, gy + t * (GirderLook.Depth + 0.25f), z), 0f, "StackGirder");
             }
 
-            // Working extras (Keith, 2026-12-31): stacked steel plate and welding sparks, only once the line is open.
-            _plates = new GameObject("SteelPlates");
+            // Working extras (Keith, 2026-12-31), only once the line is open: the game's steel slab loads on dunnage,
+            // a workshop to their left and the DE2's traction motor sparks by its door.
+            _plates = new GameObject("SteelAndWorkshop");
             _plates.transform.SetParent(r, false);
-            foreach (var z in new[] { -26f, -44f })
+            const float SlabX = -35f, ShopX = -48f;
+            foreach (var z in new[] { -27f, -40f, -53f })
             {
-                float gy = Ground(r, new Vector3(-35f, 0f, z)) + 0.15f;
-                Box(_plates.transform, "Skid", new Vector3(-35f, gy - 0.05f, z), new Vector3(2.8f, 0.2f, 9f), Wood);
-                for (int i = 0; i < 14; i++)
-                    Box(_plates.transform, "Plate", new Vector3(-35f + (i % 3 - 1) * 0.04f, gy + 0.08f + i * 0.07f, z + (i % 2) * 0.05f), new Vector3(2.5f, 0.06f, 8f), Steel);
+                float gy = Ground(r, new Vector3(SlabX, 0f, z));
+                Box(_plates.transform, "Skid", new Vector3(SlabX, gy + 0.1f, z - 3f), new Vector3(3f, 0.2f, 0.3f), Wood);
+                Box(_plates.transform, "Skid", new Vector3(SlabX, gy + 0.1f, z + 3f), new Vector3(3f, 0.2f, 0.3f), Wood);
+                var slab = GirderLook.PlaceLoad(CargoType.SteelSlabs, _plates.transform, new Vector3(SlabX, gy + 0.2f, z), 0f, "SteelSlabs")
+                           ?? GirderLook.PlaceLoad(CargoType.SteelBillets, _plates.transform, new Vector3(SlabX, gy + 0.2f, z), 0f, "SteelBillets");
+                if (slab == null)
+                    for (int i = 0; i < 10; i++)
+                        Box(_plates.transform, "Slab", new Vector3(SlabX, gy + 0.3f + i * 0.22f, z), new Vector3(1.9f, 0.2f, 8f), Steel);
             }
+            float shopZ = -40f;
+            var shop = CopyLoadedModel(WorkshopModels, _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, shopZ)), shopZ), 90f, out string shopName);
+            float doorX = shop != null ? ShopX + GirderLook.LocalBounds(shop.transform, r).max.x - ShopX + 1.2f : -40f;
             _sparks = new GameObject("WeldingSparks");
             _sparks.transform.SetParent(r, false);
-            Sparks(_sparks.transform, new Vector3(StackX - 2.6f, Ground(r, new Vector3(StackX, 0f, -24f)) + 2.2f, -24f));
-            Sparks(_sparks.transform, new Vector3(StackX + 2.4f, Ground(r, new Vector3(StackX, 0f, -40f)) + 4.6f, -40f));
-            Sparks(_sparks.transform, new Vector3(-33.5f, Ground(r, new Vector3(-35f, 0f, -44f)) + 1.2f, -44f));
+            foreach (var z in new[] { shopZ - 3f, shopZ + 4f })
+                Sparks(_sparks.transform, new Vector3(doorX, Ground(r, new Vector3(doorX, 0f, z)) + 0.9f, z));
+            Log.Info($"Girder crane extras: workshop {shopName ?? "none loaded (left out)"}, sparks {(SparkPrefab() != null ? "from the DE2 traction motors" : "built-in")}, slabs {(GirderLook.FirstLoadPrefab(CargoType.SteelSlabs, out _) != null ? "game steel slab load" : "simple shapes")}.");
 
             // The CRANE panel by the loco end of the set, on the open side (a copy of the game's Cargo Transfer panel).
             float trainLen = GirderLine.ExpectedSetLength();
@@ -216,11 +223,9 @@ namespace IronSpan.World
             bool broken = _look == Look.Broken, working = _look == Look.Working;
             if (_broken != null) _broken.SetActive(broken);
             if (_working != null) _working.SetActive(!broken);
-            foreach (var g in new[] { _trolley, _hook, _cable }) if (g != null) g.SetActive(!broken);
-            foreach (var g in new[] { _groundHook, _crate, _sign }) if (g != null) g.SetActive(broken);
-            foreach (var g in RedLamps) if (g != null) g.SetActive(broken);
-            foreach (var g in Beacons) if (g != null) g.SetActive(!broken);
-            foreach (var l in Floods) if (l != null) l.enabled = !broken;
+            SetGear(false); // the trolley and hook block only show while the crane is loading
+            foreach (var g in new[] { _crate, _sign }) if (g != null) g.SetActive(broken);
+                                    foreach (var l in Floods) if (l != null) l.enabled = !broken;
             if (_plates != null) _plates.SetActive(working);
             if (_sparks != null) _sparks.SetActive(working);
             SetDisplay(IdleText());
@@ -280,6 +285,7 @@ namespace IronSpan.World
         public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds)
         {
             if (Crane == null) yield break;
+            SetGear(true);
             float zFrom = Crane.localPosition.z, zTo = SiteZ(carWorld);
             float travel = seconds * 0.25f, pick = seconds * 0.35f, set = seconds * 0.4f;
             for (float t = 0f; t < travel; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(zFrom, zTo, Smooth(t / travel))); yield return null; }
@@ -318,9 +324,130 @@ namespace IronSpan.World
             float from = Crane.localPosition.z;
             for (float t = 0f; t < 2f; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(from, ParkZ, Smooth(t / 2f))); SetTrolley(Mathf.Lerp(0f, StackX * 0.6f, t / 2f), Mathf.Lerp(4f, 12f, t / 2f)); yield return null; }
             PlaceCrane(ParkZ); SetTrolley(StackX * 0.6f, 12f);
+            SetGear(false);
         }
 
+        private static void SetGear(bool on) { foreach (var g in new[] { _trolley, _hook, _cable }) if (g != null) g.SetActive(on); }
+
         private static float Smooth(float k) { k = Mathf.Clamp01(k); return k * k * (3f - 2f * k); }
+
+
+        // ---------------- game models found at runtime ----------------
+
+        /// <summary>Lamp spots on a crane model (in <paramref name="frame"/>): its highest point, plus its far ends at the top.</summary>
+        private static List<Vector3> TopPoints(GameObject model, Transform frame, bool boomTip)
+        {
+            var pts = new List<Vector3>();
+            var mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
+            var mesh = mf != null ? mf.sharedMesh : null;
+            if (mesh == null || !mesh.isReadable) return pts;
+            var v = mesh.vertices.Select(x => frame.InverseTransformPoint(mf.transform.TransformPoint(x))).ToList();
+            var top = v.OrderByDescending(x => x.y).First();
+            pts.Add(top + Vector3.up * 0.4f);
+            // The far ends along the boom axis (x): the highest vertex within 1.5 m of each end.
+            float minX = v.Min(x => x.x), maxX = v.Max(x => x.x);
+            var back = v.Where(x => x.x > maxX - 1.5f).OrderByDescending(x => x.y).First();
+            if (Vector3.Distance(back, top) > 6f) pts.Add(back + Vector3.up * 0.4f);
+            if (boomTip)
+            {
+                var tip = v.Where(x => x.x < minX + 1.5f).OrderByDescending(x => x.y).First();
+                if (Vector3.Distance(tip, top) > 6f) pts.Add(tip + Vector3.up * 0.4f);
+            }
+            return pts;
+        }
+
+        private static readonly string[] WorkshopModels = { "garage_02_LOD0", "garage_01_LOD0", "GarageSmall", "ToolShed_Exterior_LOD0", "Warehouse_SmallSlant", "Warehouse_SmallFlat", "Warehouse_MediumFlat" };
+
+        /// <summary>A copy of the first of <paramref name="names"/> that the game has loaded (mesh and its own materials),
+        /// standing with its footprint centred on <paramref name="localPos"/>.</summary>
+        private static GameObject CopyLoadedModel(string[] names, Transform parent, Vector3 localPos, float yaw, out string used)
+        {
+            used = null;
+            var all = Resources.FindObjectsOfTypeAll<MeshFilter>();
+            foreach (var n in names)
+            {
+                var mf = all.FirstOrDefault(m => m != null && m.sharedMesh != null && m.sharedMesh.name == n && m.GetComponent<MeshRenderer>() != null);
+                if (mf == null) continue;
+                var root = new GameObject("IronSpan_" + n);
+                root.transform.SetParent(parent, false);
+                root.transform.localPosition = localPos;
+                root.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                var body = new GameObject(n);
+                body.transform.SetParent(root.transform, false);
+                var b = mf.sharedMesh.bounds;
+                body.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+                body.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                body.AddComponent<MeshRenderer>().sharedMaterials = mf.GetComponent<MeshRenderer>().sharedMaterials;
+                used = n;
+                return root;
+            }
+            var near = all.Where(m => m != null && m.sharedMesh != null && System.Text.RegularExpressions.Regex.IsMatch(m.sharedMesh.name, "garage|shed|warehouse|workshop", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                .Select(m => m.sharedMesh.name).Distinct().Take(30);
+            Log.Info("No workshop model is loaded right now. Loaded candidates: " + string.Join(", ", near));
+            return null;
+        }
+
+        /// <summary>The OUT OF ORDER sign (Keith, 2026-12-31): the game's wide track sign, scaled up on two posts and
+        /// painted dull white, standing under the crane facing the switch.</summary>
+        private static GameObject BuildSign(Transform parent, Vector3 at)
+        {
+            var sign = new GameObject("OutOfOrderSign");
+            sign.transform.SetParent(parent, false);
+            sign.transform.localPosition = at;
+            const float W = 3.6f, H = 1.6f, Bottom = 1.4f;
+            var board = CopyLoadedModel(new[] { "SignRectWide_White", "SignRect_White" }, sign.transform, new Vector3(0f, Bottom, 0f), 180f, out string used);
+            if (board != null)
+            {
+                var b = GirderLook.LocalBounds(board.transform, board.transform);
+                board.transform.localScale = new Vector3(W / Mathf.Max(0.05f, b.size.x), H / Mathf.Max(0.05f, b.size.y), 2.5f);
+                foreach (var rr in board.GetComponentsInChildren<Renderer>()) rr.sharedMaterials = Enumerable.Repeat(SignMat, Math.Max(1, rr.sharedMaterials.Length)).ToArray();
+            }
+            else Box(sign.transform, "Board", new Vector3(0f, Bottom + H / 2f, 0f), new Vector3(W, H, 0.12f), SignMat);
+            foreach (var x in new[] { -W / 2f + 0.3f, W / 2f - 0.3f })
+            {
+                var post = CopyLoadedModel(new[] { "Pole" }, sign.transform, new Vector3(x, 0f, 0.12f), 0f, out _);
+                if (post != null)
+                {
+                    var pb = GirderLook.LocalBounds(post.transform, post.transform);
+                    post.transform.localScale = new Vector3(2.5f, (Bottom + H) / Mathf.Max(0.1f, pb.size.y), 2.5f);
+                }
+                else Box(sign.transform, "Post", new Vector3(x, (Bottom + H) / 2f, 0.12f), new Vector3(0.1f, Bottom + H, 0.1f), Steel);
+            }
+            // Unscaled text, just in front of the board (the side facing the switch, -z).
+            var t = new GameObject("Text").AddComponent<TextMesh>();
+            t.transform.SetParent(sign.transform, false);
+            t.transform.localPosition = new Vector3(0f, Bottom + H / 2f, -0.2f);
+            t.text = "OUT OF\nORDER"; t.fontSize = 100; t.characterSize = 0.065f;
+            t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = new Color(0.7f, 0.06f, 0.05f);
+            Log.Info($"Out of order sign: {(used != null ? "game sign " + used : "simple board")}.");
+            return sign;
+        }
+
+        private static GameObject _sparkPrefab; private static bool _sparkLooked;
+        /// <summary>The sparks the DE2 throws when a traction motor dies (DeadTractionMotorsController.sparksPrefab).</summary>
+        private static GameObject SparkPrefab()
+        {
+            if (_sparkLooked) return _sparkPrefab;
+            _sparkLooked = true;
+            try
+            {
+                var de2 = TrainCarType.LocoShunter.ToV2()?.prefab;
+                var all = new List<MonoBehaviour>();
+                if (de2 != null) all.AddRange(de2.GetComponentsInChildren<MonoBehaviour>(true));
+                all.AddRange(Resources.FindObjectsOfTypeAll<MonoBehaviour>().Where(m => m != null && m.GetType().Name == "DeadTractionMotorsController"));
+                foreach (var m in all.Where(m => m != null && m.GetType().Name == "DeadTractionMotorsController"))
+                {
+                    foreach (var field in new[] { "sparksPrefab", "tmBlowPrefab" })
+                    {
+                        var g = m.GetType().GetField(field)?.GetValue(m) as GameObject;
+                        if (g != null) { _sparkPrefab = g; Log.Info($"Welding sparks: the DE2's {field} ({g.name})."); return g; }
+                    }
+                }
+                Log.Warn("The DE2 traction motor sparks weren't found; using built-in sparks.");
+            }
+            catch (Exception e) { Log.Warn("Looking for the DE2 sparks: " + e.Message); }
+            return null;
+        }
 
         // ---------------- helpers ----------------
 
@@ -358,10 +485,13 @@ namespace IronSpan.World
             return g;
         }
 
-        private static GameObject Lamp(Transform parent, string name, Vector3 pos, Material m, Color c)
+        private static GameObject Lamp(Transform parent, string name, Vector3 pos, Material m, Color c, Transform posFrame = null)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            g.name = name; g.transform.SetParent(parent, false); g.transform.localPosition = pos; g.transform.localScale = Vector3.one * 0.7f;
+            g.name = name; g.transform.SetParent(parent, false);
+            g.transform.position = (posFrame ?? parent).TransformPoint(pos);
+            g.transform.localScale = Vector3.one * 0.7f;
+            var ls = parent.lossyScale; g.transform.localScale = new Vector3(0.7f / ls.x, 0.7f / ls.y, 0.7f / ls.z);
             g.GetComponent<Renderer>().sharedMaterial = m;
             UnityEngine.Object.Destroy(g.GetComponent<Collider>());
             var l = new GameObject("Light").AddComponent<Light>();
@@ -383,6 +513,23 @@ namespace IronSpan.World
 
         private static void Sparks(Transform parent, Vector3 at)
         {
+            var prefab = SparkPrefab();
+            if (prefab != null)
+            {
+                var fx = UnityEngine.Object.Instantiate(prefab, parent, false);
+                fx.name = "DE2Sparks";
+                fx.transform.localPosition = at;
+                foreach (var comp in fx.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.Destroy(comp); // effect only: no fire starting
+                foreach (var c in fx.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
+                var systems = fx.GetComponentsInChildren<ParticleSystem>(true);
+                foreach (var p in systems) { var pm = p.main; pm.loop = true; pm.stopAction = ParticleSystemStopAction.None; }
+                var arc = new GameObject("ArcLight").AddComponent<Light>();
+                arc.transform.SetParent(fx.transform, false);
+                arc.type = LightType.Point; arc.range = 7f; arc.intensity = 2.5f; arc.color = new Color(0.75f, 0.85f, 1f);
+                fx.AddComponent<ArcFlicker>().Init(systems, arc);
+                fx.SetActive(true);
+                return;
+            }
             var go = new GameObject("Sparks");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = at;
@@ -406,7 +553,7 @@ namespace IronSpan.World
             var light = new GameObject("ArcLight").AddComponent<Light>();
             light.transform.SetParent(go.transform, false);
             light.type = LightType.Point; light.range = 7f; light.intensity = 2.5f; light.color = new Color(0.75f, 0.85f, 1f);
-            go.AddComponent<ArcFlicker>().Init(ps, light);
+            go.AddComponent<ArcFlicker>().Init(new[] { ps }, light);
         }
 
         private static Material Emissive(string name, Color c, float glow)
@@ -429,7 +576,7 @@ namespace IronSpan.World
         private static Material CrateMat => _crateMat ?? (_crateMat = Plain("Crate", new Color(0.55f, 0.42f, 0.25f)));
         private static Material Steel => _steel ?? (_steel = GameModels.GetMaterial("MB_TrimMetal") ?? Plain("CraneSteel", new Color(0.3f, 0.31f, 0.33f), 0.4f, 0.6f));
         private static Material Wood => _wood ?? (_wood = Plain("Dunnage", new Color(0.36f, 0.26f, 0.16f)));
-        private static Material SignMat => _signMat ?? (_signMat = Plain("SignWhite", new Color(0.95f, 0.95f, 0.92f)));
+        private static Material SignMat => _signMat ?? (_signMat = Plain("SignDullWhite", new Color(0.78f, 0.78f, 0.74f), 0.08f));
     }
 
     /// <summary>Red lamps glow steadily-ish (slow pulse); amber beacons flash.</summary>
@@ -448,12 +595,12 @@ namespace IronSpan.World
     /// <summary>A welding arc: bursts of sparks with a flickering blue-white light, with short pauses.</summary>
     internal sealed class ArcFlicker : MonoBehaviour
     {
-        private ParticleSystem _ps; private Light _light; private float _next; private bool _on;
-        public void Init(ParticleSystem ps, Light l) { _ps = ps; _light = l; }
+        private ParticleSystem[] _ps; private Light _light; private float _next; private bool _on;
+        public void Init(ParticleSystem[] ps, Light l) { _ps = ps; _light = l; }
         private void Update()
         {
             if (Time.time >= _next) { _on = !_on; _next = Time.time + (_on ? UnityEngine.Random.Range(2f, 5f) : UnityEngine.Random.Range(0.6f, 2f)); }
-            if (_ps != null) { if (_on && !_ps.isPlaying) _ps.Play(); else if (!_on && _ps.isPlaying) _ps.Stop(); }
+            if (_ps != null) foreach (var p in _ps) { if (p == null) continue; if (_on && !p.isPlaying) p.Play(); else if (!_on && p.isPlaying) p.Stop(); }
             if (_light != null) _light.intensity = _on ? UnityEngine.Random.Range(1.2f, 3.5f) : 0f;
         }
     }
