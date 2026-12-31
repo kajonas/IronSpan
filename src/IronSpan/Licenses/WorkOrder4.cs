@@ -27,9 +27,9 @@ namespace IronSpan.Licenses
             Data = PageData,
             Relabel = s =>
                 s.Contains("congratulation") || s.Contains("sample") ? "The Girder Line: girders for the viaduct" :
-                s.Contains("cost") ? "Argon / acetylene to Machine Factory:" :
-                s.Contains("insurance") ? "Tools to Machine Factory:" :
-                s.Contains("time bonus") || s.Contains("deadline") ? "Stage:" :
+                s.Contains("cost") ? "Argon to Machine Factory:" :
+                s.Contains("insurance") ? "Acetylene to Machine Factory:" :
+                s.Contains("time bonus") || s.Contains("deadline") ? "Tools to Machine Factory:" :
                 s.Contains("prerequisite") ? "" :
                 s.Contains("note") ? "Pick up at the named station; a magenta pin marks a pickup and green pins mark feeder stations on your map. Lost this? Press Print on Oversize Load at any Career Manager." :
                 null,
@@ -46,14 +46,16 @@ namespace IronSpan.Licenses
         {
             var st = Chapter4.State ?? SaveGuard.Peek()?.Chapter4;
             var sb = new StringBuilder();
+            // Only three value rows on the page: argon, acetylene and tools take them, so the stage leads the text (Keith, 2026-12-31).
+            sb.AppendLine("Stage " + Chapter4.StageName(st));
             foreach (var line in Chapter4.OrderLines(st)) sb.AppendLine(line);
             return new LicenseTemplatePaperData(
                 "Work Order",
                 sb.ToString(),
                 IronSpanLicenses.OversizeLoad.Color,
-                Chapter4.TonnesLine(Chapter4.Argon, st ?? new Chapter4State()) + " / " + Chapter4.TonnesLine(Chapter4.Acetylene, st ?? new Chapter4State()),
+                Chapter4.TonnesLine(Chapter4.Argon, st ?? new Chapter4State()),
+                Chapter4.TonnesLine(Chapter4.Acetylene, st ?? new Chapter4State()),
                 Chapter4.TonnesLine(Chapter4.Tools, st ?? new Chapter4State()),
-                Chapter4.StageName(st),
                 IronSpanLicenses.OversizeLoad.Type.icon,
                 null);
         }
