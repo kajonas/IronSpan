@@ -178,7 +178,12 @@ namespace IronSpan.Save
             try { IronSpanLicenses.StripFromVanillaSave(data); }
             catch (Exception e) { Log.Error("Stripping Iron Span licenses from the save failed.", e); }
 
-            if (RemovalPrepared) return;
+            if (RemovalPrepared)
+            {
+                try { RemovalScrub.ScrubDebts(data); }
+                catch (Exception e) { Log.Error("Cleaning Iron Span cargo out of car debts failed.", e); }
+                return;
+            }
             try
             {
                 // Saved before the cars were refilled: keep the records we loaded with.
