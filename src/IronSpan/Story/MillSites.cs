@@ -132,7 +132,8 @@ namespace IronSpan.Story
             const float hallHalfWidth = 16.8f, hallSouth = -40f;
             float worksEast = -8f;
             var worksAt = new Vector3(worksEast - hallHalfWidth, 0f, -5f);
-            PlaceModel(r, "Factory_Old", worksAt, 0f, 1f, concrete, padMaxX: worksEast);
+            var works = PlaceModel(r, "Factory_Old", worksAt, 0f, 1f, concrete, padMaxX: worksEast);
+            GlowWindows(works); // Keith (2026-12-30): same hot-metal glow as the steel shop
             // The tower (furnace shaft) in front of the factory's south end, against its wall, near the track.
             var tower = GameModels.GetMesh("DistillationTower_LOD0");
             float towerHalf = tower != null ? tower.bounds.size.z / 2f : 6.5f;
