@@ -42,6 +42,9 @@ namespace IronSpan.Story
         public static bool Has(string taskId) => Live.TryGetValue(taskId, out var c) && IsAlive(c);
 
         /// <summary>True when the player has taken this job (it is in progress).</summary>
+        /// <summary>Keith (2026-12-30): every Iron Span job pays double the vanilla rate.</summary>
+        public const float PayMultiplier = 2f;
+
         public static bool IsTaken(string taskId) => JobFor(taskId)?.State == JobState.InProgress;
 
         public static Job JobFor(string taskId) => Has(taskId) ? Live[taskId].currentJobInChain : null;
@@ -204,7 +207,7 @@ namespace IronSpan.Story
             var pay = new PaymentCalculationData(
                 new Dictionary<TrainCarLivery, int> { [livery] = carCount },
                 new Dictionary<CargoType, int> { [cargo] = carCount });
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale;
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale * PayMultiplier;
             float bonusTime = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance);
 
             StaticJobDefinition def;
