@@ -486,7 +486,13 @@ namespace IronSpan.Story
         {
             var st = State;
             if (st == null || !st.Started) return "Chapter 3 hasn't started.";
-            var here = (StationController.allStations ?? new List<StationController>()).FirstOrDefault(s => s?.stationInfo != null && PlayerNear(s.stationInfo.YardID));
+            // Station job zones overlap (HMB and HB), so take a feeder among every zone you're in, else the nearest one.
+            var wanted = new HashSet<string>((StockpileOpen(st) ? OpenStockpileCargos(st).SelectMany(Feeders) : Enumerable.Empty<string>()).Concat(new[] { MillYard }));
+            var here = (StationController.allStations ?? new List<StationController>())
+                .Where(s => s?.stationInfo != null && PlayerNear(s.stationInfo.YardID))
+                .OrderBy(s => wanted.Contains(s.stationInfo.YardID) ? 0 : 1)
+                .ThenBy(s => PlayerManager.PlayerTransform != null ? (s.transform.position - PlayerManager.PlayerTransform.position).sqrMagnitude : 0f)
+                .FirstOrDefault();
             if (here == null) return "Stand in a station's job area first.";
             string yard = here.stationInfo.YardID;
             if (!IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return "Supply Priority needs the Heavy Industry license.";

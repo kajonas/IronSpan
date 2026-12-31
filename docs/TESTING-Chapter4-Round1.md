@@ -8,6 +8,6 @@ Restart the game once (new build), load the career.
 
 **BC Gases and tools.** Green pins on the argon, acetylene and tools feeders. Reprint: line 2 TO DO with feeder stations. "Test: add 100 t ..." buttons count up; a met target drops its pins.
 
-**BD Supply Priority.** At a feeder: "Test: offer Supply Priority job here" adds a job to MF.
+**BD Supply Priority.** While line 2 is TO DO (not all done yet), at HB: "Test: offer Supply Priority job here" adds a job to MF for each cargo still needed.
 
 **BE Girder spur spot.** Stand at MF where the girder spur should branch off: "Test: set girder spur switch here". Walk ~130 m to where it should end: "Test: set girder spur end here". Tell Claude.
