@@ -154,6 +154,20 @@ namespace IronSpan.Story
                         "Take the Hot Metal job (a Logistical Haul) at the Steel Mill office, then pull the furnace panel's lever to Load.", 15f);
         }
 
+        /// <summary>Cars that keep the shuttle set from being placed (none once the set stands on the spur).
+        /// Calling this also counts as telling the player, so the 5-minute blocked reminder starts from now.</summary>
+        public static List<string> SpurBlockersForMessage(Chapter3State st)
+        {
+            var none = new List<string>();
+            if (st == null || ShuttleCars(st).Count == ShuttleSize) { _nextBlockedNote = 0f; return none; }
+            var track = Chapter3.TrackById(Chapter3.FurnaceTrackId);
+            if (track == null) return none;
+            var names = SingletonBehaviour<CarSpawner>.Instance.AllCars.Where(c => c != null && c.logicCar != null &&
+                (c.logicCar.CurrentTrack == track || c.logicCar.FrontBogieTrack == track || c.logicCar.RearBogieTrack == track)).Select(c => c.ID).ToList();
+            _nextBlockedNote = names.Count > 0 ? Time.time + 300f : 0f;
+            return names;
+        }
+
         private static int CarsOn(Track track) =>
             SingletonBehaviour<CarSpawner>.Instance.AllCars.Count(c => c != null && c.logicCar != null &&
                 (c.logicCar.CurrentTrack == track || c.logicCar.FrontBogieTrack == track || c.logicCar.RearBogieTrack == track));

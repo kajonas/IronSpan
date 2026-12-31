@@ -326,8 +326,12 @@ namespace IronSpan.Story
             if (Charged(st))
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
+                var blockers = TorpedoRuns.SpurBlockersForMessage(st);
+                string shuttle = blockers.Count == 0
+                    ? "Your shuttle set of six hoppers is waiting at the furnace."
+                    : $"Your shuttle set of six hoppers can't be placed yet: the furnace spur has other cars on it ({string.Join(", ", blockers)}). Move them off the spur and the hoppers appear within 30 seconds.";
                 Notify.Progress("Hot Metal", "The blast furnace is charged: the Steel Mill has its cryo oxygen and scrap metal. Next, relight it: three torpedo runs of molten iron " +
-                            "from the blast furnace (furnace spur SM-Z1O) to the steel shop (SM-Z2P). Your shuttle set of six hoppers is waiting at the furnace.", 15f);
+                            "from the blast furnace (furnace spur SM-Z1O) to the steel shop (SM-Z2P). " + shuttle, 15f);
                 WorkOrder3.RefreshAll();
                 return;
             }
