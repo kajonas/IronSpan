@@ -115,6 +115,11 @@ namespace IronSpan.Licenses
                 WorkOrder3.Spawn(pos, rotation, parent, true);
                 Notify.Show("A Work Order printed with your Hot Metal license. It lists the Chapter 3 jobs and where to pick them up. Pick up both pages from the printer.", 10f);
             }
+            else if (l == IronSpanLicenses.OversizeLoad && WorkOrder4.Available)
+            {
+                WorkOrder4.Spawn(pos, rotation, parent, true);
+                Notify.Show("A Work Order printed with your Oversize Load license. It lists the Chapter 4 jobs and where to pick them up. Pick up both pages from the printer.", 10f);
+            }
         }
 
         [HarmonyPatch(nameof(BookletCreator_Licenses.CreateLicenseInfo), typeof(JobLicenseType_v2), typeof(Vector3), typeof(Quaternion), typeof(Transform), typeof(bool))]
@@ -138,6 +143,11 @@ namespace IronSpan.Licenses
             if (license == IronSpanLicenses.HotMetal.Type && IronSpanLicenses.Owns(IronSpanLicenses.HotMetal) && WorkOrder3.Available)
             {
                 __result = WorkOrder3.Spawn(pos, rotation, parent, true);
+                return __result == null;
+            }
+            if (license == IronSpanLicenses.OversizeLoad.Type && IronSpanLicenses.Owns(IronSpanLicenses.OversizeLoad) && WorkOrder4.Available)
+            {
+                __result = WorkOrder4.Spawn(pos, rotation, parent, true);
                 return __result == null;
             }
             return true;

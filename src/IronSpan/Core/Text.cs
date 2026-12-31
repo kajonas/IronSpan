@@ -26,6 +26,7 @@ namespace IronSpan.Core
             ["ironspan/survey_order_item"] = "DVRA Survey Order",
             ["ironspan/work_order_item"] = "DVRA Work Order",
             ["ironspan/work_order3_item"] = "DVRA Work Order: Fire in the Furnace",
+            ["ironspan/work_order4_item"] = "DVRA Work Order: The Girder Line",
 
             ["ironspan/license_heavy"] = "Heavy Industry",
             ["ironspan/license_heavy_desc"] = "Operation Iron Span. Unit trains of ore and coal for the Steel Mill. " +

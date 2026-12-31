@@ -31,6 +31,7 @@ namespace IronSpan.Save
         public Chapter1State Chapter1 = new Chapter1State();
         public Chapter2State Chapter2 = new Chapter2State();
         public Chapter3State Chapter3 = new Chapter3State();
+        public Chapter4State Chapter4 = new Chapter4State();
 
         /// <summary>Jobs Iron Span created. They're kept out of the vanilla job list and recreated on load.</summary>
         public List<ModJobRecord> ModJobs = new List<ModJobRecord>();
@@ -75,6 +76,21 @@ namespace IronSpan.Save
 
         /// <summary>Which spur layout the shuttle set was placed for (2 = the spur lengthened by one hopper).</summary>
         public int ShuttleLayout;
+    }
+
+    /// <summary>Chapter 4, The Girder Line.</summary>
+    public class Chapter4State
+    {
+        public bool Started;
+        public bool Complete;
+        /// <summary>Task ids delivered (crane parts).</summary>
+        public List<string> TasksDone = new List<string>();
+        /// <summary>Tonnes delivered to the Machine Factory since the crane parts arrived.</summary>
+        public float ArgonTonnes;
+        public float AcetyleneTonnes;
+        public float ToolsTonnes;
+        /// <summary>Girder loads delivered to the Goods Factory (round 2).</summary>
+        public int GirderLoadsDone;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>

@@ -222,6 +222,54 @@ namespace IronSpan
             GUILayout.EndHorizontal();
         }
 
+        private static void DrawChapter4()
+        {
+            GUILayout.Label("<b>Chapter 4: The Girder Line</b>");
+            var st = SaveGuard.State.Chapter4;
+            if (!st.Started)
+                GUILayout.Label("Not started. Finish Chapter 3 and buy Oversize Load.");
+            else
+            {
+                GUILayout.Label($"Stage {IronSpan.Story.Chapter4.StageName(st)}" + (st.Complete ? " · chapter complete" : ""));
+                foreach (var line in IronSpan.Story.Chapter4.OrderLines(st)) GUILayout.Label("   " + line);
+                var job = IronSpan.Story.ModJobs.JobFor(IronSpan.Story.Chapter4.CraneParts.Id);
+                if (job != null) GUILayout.Label($"   crane parts job {job.ID} {(job.State == DV.ThingTypes.JobState.InProgress ? "taken" : "on the board")}");
+                GUILayout.Label("   " + string.Join(" · ", IronSpan.Story.Chapter4.Stocks.Select(s => $"{s.Label} {IronSpan.Story.Chapter4.TonnesLine(s, st)}")));
+            }
+            bool started = st.Started && !st.Complete;
+            bool stock = IronSpan.Story.Chapter4.StockpileOpen(st);
+            GUILayout.BeginHorizontal();
+            if (started && !IronSpan.Story.Chapter4.CraneRepaired(st) && GUILayout.Button("Test: offer task job here", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter4.DevOfferHere();
+            if (started && GUILayout.Button("Test: complete next task", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter4.DevCompleteNext();
+            if (GUILayout.Button("Test: reset Chapter 4", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter4.DevReset();
+            GUILayout.EndHorizontal();
+            if (stock)
+            {
+                GUILayout.BeginHorizontal();
+                foreach (var s in IronSpan.Story.Chapter4.Stocks)
+                    if (GUILayout.Button($"Test: add 100 t {s.Label}", GUILayout.Width(220)))
+                        _statusLine = IronSpan.Story.Chapter4.DevAddTonnes(s, 100f);
+                if (GUILayout.Button("Test: offer Supply Priority job here", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.Chapter4.DevSupplyHere();
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test: set girder spur switch here", GUILayout.Width(220)))
+            {
+                _statusLine = IronSpan.Story.DevSites.SetHere("crane_switch", "Girder spur switch");
+                IronSpan.Story.AreaSurvey.WriteCraneGeometry();
+            }
+            if (GUILayout.Button("Test: set girder spur end here", GUILayout.Width(220)))
+            {
+                _statusLine = IronSpan.Story.DevSites.SetHere("crane_end", "Girder spur end");
+                IronSpan.Story.AreaSurvey.WriteCraneGeometry();
+            }
+            GUILayout.EndHorizontal();
+        }
+
         private static bool _showSpikes;
 
         private static void OnGUI(UnityModManager.ModEntry modEntry)
@@ -262,6 +310,9 @@ namespace IronSpan
 
             GUILayout.Space(8);
             DrawChapter3();
+
+            GUILayout.Space(8);
+            DrawChapter4();
 
             GUILayout.Space(8);
             _showSpikes = GUILayout.Toggle(_showSpikes, " Show spike test tools");

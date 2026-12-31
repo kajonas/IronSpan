@@ -177,6 +177,7 @@ namespace IronSpan.Licenses
                 SurveyOrder.Build();
                 WorkOrder.Build();
                 WorkOrder3.Build();
+                WorkOrder4.Build();
                 Registered = true;
                 Log.Info($"Registered {All.Length} Iron Span licenses: {string.Join(", ", All.Select(l => l.Id))}");
                 return true;

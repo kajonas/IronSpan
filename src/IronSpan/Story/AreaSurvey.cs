@@ -97,8 +97,27 @@ namespace IronSpan.Story
         }
 
         /// <summary>Called once after loading: writes the steel shop spur geometry without a button press.</summary>
+        /// <summary>Chapter 4: track geometry around the girder crane spur spots Keith picks at the Machine Factory.</summary>
+        public static string WriteCraneGeometry()
+        {
+            try
+            {
+                if (!DevSites.TryGet("crane_switch", out var sw)) return "Set the girder spur switch spot first.";
+                var sb = new StringBuilder();
+                Section(sb, "Track geometry within 300 m of the girder spur switch spot", () => TrackGeometry(sw, 300f));
+                if (DevSites.TryGet("crane_end", out var end))
+                    Section(sb, "Track geometry within 150 m of the girder spur end spot", () => TrackGeometry(end, 150f));
+                Section(sb, "Vegetation masks near the girder spur switch spot", () => VegetationMasks(sw + SiteMarkers.CurrentMove()));
+                File.WriteAllText(Path.Combine(Main.Mod.Path, "crane_geometry.txt"), sb.ToString());
+                Log.Info("Girder spur geometry written to crane_geometry.txt.");
+                return null;
+            }
+            catch (Exception e) { Log.Warn("Girder spur geometry failed: " + e.Message); return e.Message; }
+        }
+
         public static void WriteGeometryOnLoad()
         {
+            WriteCraneGeometry();
             try
             {
                 if (!DevSites.TryGet("shop_switch", out var sw)) return;

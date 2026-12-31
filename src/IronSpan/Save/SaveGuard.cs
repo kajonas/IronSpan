@@ -144,6 +144,8 @@ namespace IronSpan.Save
             catch (Exception e) { Log.Error("Starting Chapter 2 failed.", e); }
             try { Chapter3.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting Chapter 3 failed.", e); }
+            try { Chapter4.OnSessionStart(); }
+            catch (Exception e) { Log.Error("Starting Chapter 4 failed.", e); }
             try { IronSpan.World.SwitchStand.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting the switch stand mover failed.", e); }
             _restoreRoutine = null;
@@ -213,6 +215,7 @@ namespace IronSpan.Save
 
         private void EndSession()
         {
+            Chapter4.OnSessionEnd();
             Chapter3.OnSessionEnd();
             IronSpan.World.SwitchStand.OnSessionEnd();
             Chapter2.OnSessionEnd();
@@ -239,6 +242,7 @@ namespace IronSpan.Save
                 int jobs = ModJobs.RemoveAll();
                 if (jobs > 0) Log.Info($"Withdrew {jobs} Iron Span job(s) and deleted their cars.");
                 // Stop every chapter's timers first, so nothing (e.g. the torpedo shuttle set) is made again afterwards.
+                Chapter4.OnSessionEnd();
                 Chapter3.OnSessionEnd(); // also removes the furnace and steel shop props and undoes the ground levelling
                 IronSpan.World.SwitchStand.OnSessionEnd();
                 Chapter2.OnSessionEnd(); // removes the rockslide
