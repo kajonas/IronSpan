@@ -655,11 +655,28 @@ namespace IronSpan.Story
             {
                 if (__result <= 0f || !IronSpanLicenses.Owns(IronSpanLicenses.HeavyIndustry)) return;
                 int block = JobCargo.LargestBlock(__instance);
-                if (block < MinCars) return;
+                // Keith (2026-12-31): every Supply Priority job earns the bonus whatever its length (free track decides that, not the player). Once, not twice.
+                bool supply = ModJobs.IsSupplyPriority(ModJobs.TaskFor(__instance));
+                if (block < MinCars && !supply) return;
                 float before = __result;
                 __result *= 1f + Bonus;
                 if (Logged.Add(__instance.ID))
-                    Log.Info($"Unit Train: job {__instance.ID} has {block} cars of one cargo; base pay {before:N0} -> {__result:N0} (+{Bonus:P0}).");
+                    Log.Info($"Unit Train: job {__instance.ID} has {block} cars of one cargo{(supply ? " (Supply Priority)" : "")}; base pay {before:N0} -> {__result:N0} (+{Bonus:P0}).");
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>Keith (2026-12-31): a Supply Priority job's order reads "Supply Priority: Deliver ...".</summary>
+    [HarmonyPatch(typeof(DV.Booklets.C), nameof(DV.Booklets.C.GetJobDescription))]
+    internal static class SupplyPriorityDescriptionPatch
+    {
+        private static void Postfix(DV.Booklets.Job_data job, ref string __result)
+        {
+            try
+            {
+                if (job != null && ModJobs.IsSupplyPriority(ModJobs.TaskForId(job.ID)) && __result != null && !__result.StartsWith("Supply Priority"))
+                    __result = "Supply Priority: " + __result;
             }
             catch { }
         }

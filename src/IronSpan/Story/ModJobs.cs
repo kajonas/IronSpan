@@ -53,6 +53,10 @@ namespace IronSpan.Story
 
         public static string TaskForId(string jobId) => jobId == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain?.ID == jobId).Key;
 
+        /// <summary>Supply Priority task ids: sp_ (Chapter 2), sp3_ (Chapter 3), sp4_ (Chapter 4) and later spN_.</summary>
+        public static bool IsSupplyPriority(string taskId) =>
+            taskId != null && taskId.StartsWith("sp") && taskId.Length > 3 && (taskId[2] == '_' || (char.IsDigit(taskId[2]) && taskId[3] == '_'));
+
         public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);
 
         // ---------------- creating ----------------
