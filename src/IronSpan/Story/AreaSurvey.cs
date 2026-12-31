@@ -108,11 +108,41 @@ namespace IronSpan.Story
                 if (DevSites.TryGet("crane_end", out var end))
                     Section(sb, "Track geometry within 150 m of the girder spur end spot", () => TrackGeometry(end, 150f));
                 Section(sb, "Vegetation masks near the girder spur switch spot", () => VegetationMasks(sw + SiteMarkers.CurrentMove()));
+                // Keith (2026-12-31): the bumper stood against a house; list buildings near the spur's end (absolute x/z bounds).
+                Section(sb, "Objects taller than 2.5 m within 90 m of the girder spur bumper", () => ObjectsNear(new Vector3(2244.24f, 0f, 10489.01f), 90f));
+                if (DevSites.TryGet("crane_end", out var mark))
+                    Section(sb, "Objects taller than 2.5 m within 60 m of the girder spur end mark", () => ObjectsNear(mark, 60f));
                 File.WriteAllText(Path.Combine(Main.Mod.Path, "crane_geometry.txt"), sb.ToString());
                 Log.Info("Girder spur geometry written to crane_geometry.txt.");
                 return null;
             }
             catch (Exception e) { Log.Warn("Girder spur geometry failed: " + e.Message); return e.Message; }
+        }
+
+        /// <summary>Mesh renderers (not track, terrain or plants) whose bounds reach within the radius: name, height and x/z bounds, absolute.</summary>
+        private static string ObjectsNear(Vector3 absCentre, float radius)
+        {
+            var sb = new StringBuilder();
+            var move = SiteMarkers.CurrentMove();
+            var rows = new List<(float d, string line)>();
+            foreach (var r in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
+            {
+                if (r == null || !r.enabled) continue;
+                var b = r.bounds;
+                if (b.size.y < 2.5f || b.size.x > 150f || b.size.z > 150f) continue;
+                Vector3 min = b.min - move, max = b.max - move;
+                float dx = Mathf.Max(0f, Mathf.Max(min.x - absCentre.x, absCentre.x - max.x));
+                float dz = Mathf.Max(0f, Mathf.Max(min.z - absCentre.z, absCentre.z - max.z));
+                float d = Mathf.Sqrt(dx * dx + dz * dz);
+                if (d > radius) continue;
+                string path = (r.transform.parent != null ? r.transform.parent.name + "/" : "") + r.gameObject.name;
+                string low = path.ToLowerInvariant();
+                if (low.Contains("track") || low.Contains("rail") || low.Contains("tree") || low.Contains("bush") || low.Contains("veg")) continue;
+                rows.Add((d, $"  {path}  {d:0.0} m away  height {b.size.y:0.0}  x {min.x:0.0}..{max.x:0.0}  z {min.z:0.0}..{max.z:0.0}"));
+            }
+            foreach (var row in rows.OrderBy(x => x.d).Take(60)) sb.AppendLine(row.line);
+            if (rows.Count == 0) sb.AppendLine("  none");
+            return sb.ToString();
         }
 
         public static void WriteGeometryOnLoad()
