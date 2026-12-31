@@ -57,6 +57,12 @@ namespace IronSpan.Story
         public static bool IsSupplyPriority(string taskId) =>
             taskId != null && taskId.StartsWith("sp") && taskId.Length > 3 && (taskId[2] == '_' || (char.IsDigit(taskId[2]) && taskId[3] == '_'));
 
+        /// <summary>Car ids of Iron Span jobs that expired or were abandoned this session (for diagnostics).</summary>
+        private static readonly HashSet<string> GoneCarIds = new HashSet<string>();
+
+        public static bool IsModJobCar(Car car) =>
+            car != null && (GoneCarIds.Contains(car.ID) || Live.Values.Any(c => c?.carsForJobChain != null && c.carsForJobChain.Contains(car)));
+
         public static bool IsOurJob(Job job) => job != null && Live.Values.Any(c => c?.currentJobInChain == job);
 
         // ---------------- creating ----------------
@@ -300,6 +306,7 @@ namespace IronSpan.Story
             Unhook(chain);
             if (task == null) return;
             Live.Remove(task);
+            foreach (var c in chain.carsForJobChain ?? new List<Car>()) if (c != null) GoneCarIds.Add(c.ID);
             Log.Info($"Job for task '{task}' expired or was abandoned; a new one is offered next time you visit.");
         }
 
