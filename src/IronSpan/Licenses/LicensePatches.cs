@@ -7,6 +7,7 @@ using DV.Booklets.Rendered;
 using DV.RenderTextureSystem.BookletRender;
 using DV.ServicePenalty.UI;
 using DV.ThingTypes;
+using DV.ThingTypes.TransitionHelpers;
 using DV.Utils;
 using HarmonyLib;
 using IronSpan.Core;
@@ -50,7 +51,27 @@ namespace IronSpan.Licenses
             bool gate;
             try { gate = DevSettings.Skips(l) || l.Gate(); } catch { gate = false; }
             __result = !IronSpanLicenses.Owns(l) && gate;
+            // The Career Manager names the license in requiredJobLicense when it refuses. Name what is really
+            // missing: the vanilla license, else the story step (Keith, 2026-12-30: "Train Length 2" was shown
+            // although he owned it; the chapter wasn't complete).
+            try
+            {
+                if (__result || IronSpanLicenses.Owns(l) || l.Type == null) return;
+                if (!IronSpanLicenses.Owns(l.ShownRequirement)) { l.Type.requiredJobLicense = l.ShownRequirement.ToV2(); return; }
+                if (!Steps.TryGetValue(l.Id, out var step))
+                {
+                    step = ScriptableObject.CreateInstance<JobLicenseType_v2>();
+                    step.name = l.Id + "_Step";
+                    step.localizationKey = "ironspan/req_" + l.Id;
+                    Steps[l.Id] = step;
+                }
+                Text.Set(step.localizationKey, l.StoryStep ?? "the previous Iron Span chapter completed");
+                l.Type.requiredJobLicense = step;
+            }
+            catch (Exception e) { Log.Warn("Naming a license requirement: " + e.Message); }
         }
+
+        private static readonly System.Collections.Generic.Dictionary<string, JobLicenseType_v2> Steps = new System.Collections.Generic.Dictionary<string, JobLicenseType_v2>();
     }
 
     /// <summary>Keeps Iron Span ids out of the user's cross-career unlock list.</summary>

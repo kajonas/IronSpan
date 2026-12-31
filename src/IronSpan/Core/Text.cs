@@ -56,6 +56,9 @@ namespace IronSpan.Core
             ["ironspan/license_logistics_info"] = "Logistics Coordinator License Info",
         };
 
+        /// <summary>Adds or replaces one of our texts at runtime.</summary>
+        public static void Set(string key, string value) => English[key] = value;
+
         /// <summary>Supplies the Surveyor description once the chapter has started (set by the story code).</summary>
         public static System.Func<string> LicenseOwnedHook = () => IronSpan.Story.Chapter1.SurveyorBookletText();
 
