@@ -90,7 +90,7 @@ namespace IronSpan.Licenses
             StoryStep = "Finish Chapter 2 (Breaking Ground) first.",
             Flag = (JobLicenses)(1 << 23),
             TextKey = "ironspan/license_hotmetal",
-            Price = 450_000f,
+            Price = 300_000f,
             Color = new Color(0.9f, 0.45f, 0.15f),
             IconFrom = JobLicenses.Hazmat3,
             ShownRequirement = JobLicenses.Hazmat1,
