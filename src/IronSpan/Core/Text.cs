@@ -75,8 +75,18 @@ namespace IronSpan.Core
 
         public static string Get(string key) => TryGet(key, out var t) ? t : key;
 
-        private static bool Prefix(string translationKey, ref string __result)
+        /// <summary>Marks a text that is a whole sentence for the Career Manager's "must own ... first" line.</summary>
+        public const char Sentence = '\u200B';
+
+        private static bool Prefix(string translationKey, string[] paramValues, ref string __result)
         {
+            // The Career Manager's refusal ("You must own X first"): our story steps replace the whole line.
+            if (translationKey == "carman/need_to_own" && paramValues != null && paramValues.Length > 0
+                && paramValues[0] != null && paramValues[0].Length > 0 && paramValues[0][0] == Sentence)
+            {
+                __result = paramValues[0].Substring(1);
+                return false;
+            }
             if (!TryGet(translationKey, out var text)) return true;
             __result = text;
             return false;

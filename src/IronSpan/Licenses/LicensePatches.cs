@@ -65,7 +65,7 @@ namespace IronSpan.Licenses
                     step.localizationKey = "ironspan/req_" + l.Id;
                     Steps[l.Id] = step;
                 }
-                Text.Set(step.localizationKey, l.StoryStep ?? "the previous Iron Span chapter completed");
+                Text.Set(step.localizationKey, Text.Sentence + (l.StoryStep ?? "Finish the previous Iron Span chapter first."));
                 l.Type.requiredJobLicense = step;
             }
             catch (Exception e) { Log.Warn("Naming a license requirement: " + e.Message); }

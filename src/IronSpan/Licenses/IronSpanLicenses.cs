@@ -48,7 +48,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense Surveyor = new IronSpanLicense
         {
             Id = IdPrefix + "Surveyor",
-            StoryStep = "every vanilla license",
+            StoryStep = "Own every vanilla license first.",
             Flag = (JobLicenses)(1 << 20),
             TextKey = "ironspan/license_surveyor",
             Price = 50_000f,
@@ -61,7 +61,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense HeavyIndustry = new IronSpanLicense
         {
             Id = IdPrefix + "HeavyIndustry",
-            StoryStep = "Chapter 1 (The Survey) completed, and the Surveyor license",
+            StoryStep = "Finish Chapter 1 (The Survey) first.",
             Flag = (JobLicenses)(1 << 21),
             TextKey = "ironspan/license_heavy",
             Price = 200_000f,
@@ -74,7 +74,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense BlastingCertificate = new IronSpanLicense
         {
             Id = IdPrefix + "BlastingCertificate",
-            StoryStep = "Chapter 1 (The Survey) completed, and the Surveyor license",
+            StoryStep = "Finish Chapter 1 (The Survey) first.",
             Flag = (JobLicenses)(1 << 22),
             TextKey = "ironspan/license_blasting",
             Price = 150_000f,
@@ -87,7 +87,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense HotMetal = new IronSpanLicense
         {
             Id = IdPrefix + "HotMetal",
-            StoryStep = "Chapter 2 (Breaking Ground) completed, and the Heavy Industry license",
+            StoryStep = "Finish Chapter 2 (Breaking Ground) first.",
             Flag = (JobLicenses)(1 << 23),
             TextKey = "ironspan/license_hotmetal",
             Price = 200_000f,
@@ -100,7 +100,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense OversizeLoad = new IronSpanLicense
         {
             Id = IdPrefix + "OversizeLoad",
-            StoryStep = "Chapter 3 (Fire in the Furnace) completed, and the Hot Metal license",
+            StoryStep = "Finish Chapter 3 (Fire in the Furnace) first.",
             Flag = (JobLicenses)(1 << 24),
             TextKey = "ironspan/license_oversize",
             Price = 250_000f,
@@ -113,7 +113,7 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense LogisticsCoordinator = new IronSpanLicense
         {
             Id = IdPrefix + "LogisticsCoordinator",
-            StoryStep = "Chapter 3 (Fire in the Furnace) completed, and the Hot Metal license",
+            StoryStep = "Finish Chapter 3 (Fire in the Furnace) first.",
             Flag = (JobLicenses)(1 << 25),
             TextKey = "ironspan/license_logistics",
             Price = 250_000f,
