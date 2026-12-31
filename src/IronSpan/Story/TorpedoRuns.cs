@@ -41,7 +41,7 @@ namespace IronSpan.Story
         private static bool _busy;               // a pour or pour-off is running
         private static bool _warned5, _warned1;
         private static readonly Dictionary<string, float> SettledPay = new Dictionary<string, float>();
-        private static float _nextOffer, _nextSpawn;
+        private static float _nextOffer, _nextSpawn, _nextBlockedNote;
         private static int _shortChecks;
 
         public static bool IsOpen(Chapter3State st) => st != null && st.Started && !st.Complete && Chapter3.Charged(st) && st.RunsDone < RunsNeeded;
@@ -114,7 +114,18 @@ namespace IronSpan.Story
                 st.ShuttleCars.Clear();
                 return; // spawn a fresh set on the next try, once the old cars are gone
             }
-            if (CarsOn(track) > 0) { Log.Warn("The furnace spur has other cars on it; the shuttle set waits until it's clear."); return; }
+            if (CarsOn(track) > 0)
+            {
+                var names = SingletonBehaviour<CarSpawner>.Instance.AllCars.Where(c => c != null && c.logicCar != null &&
+                    (c.logicCar.CurrentTrack == track || c.logicCar.FrontBogieTrack == track || c.logicCar.RearBogieTrack == track)).Select(c => c.ID).ToList();
+                Log.Warn($"The furnace spur has other cars on it ({string.Join(", ", names)}); the shuttle set waits until it's clear.");
+                if (Time.time >= _nextBlockedNote)
+                {
+                    _nextBlockedNote = Time.time + 300f;
+                    Notify.Show($"The six torpedo hoppers can't be placed: the furnace spur (SM-Z1O) has other cars on it ({string.Join(", ", names)}). Move them off the spur and the hoppers appear within 30 seconds.");
+                }
+                return;
+            }
             var molten = IronSpanCargo.Find(IronSpanCargo.MoltenIron);
             if (molten == null || !Globals.G.Types.CargoToLoadableCarTypes.TryGetValue(molten, out var types)) { Log.Warn("Molten Iron isn't registered (is Custom Cargo on?)."); return; }
             var type = types.FirstOrDefault(t => t.liveries != null && t.liveries.Count > 0);
