@@ -16,9 +16,9 @@ One restart: start the game, load the Iron Span Test career. If the half-loaded 
 **BI Loading.** Couple a loco, stop. Pull the CRANE lever ONCE.
 - Crane fetches a girder from the stack for each car and loads all 6 with no second pull.
 - Girders stay visible on every car, also after a save and reload.
-- Girder job appears at the MF office: "OVERSIZE LOAD: bridge girders..." to CP.
+- Girder job appears at the MF office: "OVERSIZE LOAD: bridge girders..." to GF.
 
-**BJ Oversize run.** Take the job, run the train (caboose included) to CP.
+**BJ Oversize run.** Take the job, run the train (caboose included) to GF.
 - Over 45 km/h: warning; every 10 s over costs 10% (shortcut: Test: add 10 s overspeed).
 - Hand in: pay %, ends "Check your Work Order (Oversize Load) for progress."
 - A fresh set appears at the crane.
