@@ -172,7 +172,7 @@ namespace IronSpan.Story
         public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: train build job at the Machine Factory (MF): load 12 flatcars at the gantry crane (6 on the girder spur, 6 waiting on MF track D3 with the caboose), couple them to the caboose on the girder siding ({GirderLine.LoopTrackId}), the caboose first against the bumper; then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
+            return $"{mark}  The Girder Line: train build job at the Machine Factory (MF): 6 flatcars and the caboose on MF-D3P, 6 flatcars on MF-D5P; load each six at the gantry crane and push it into the girder siding ({GirderLine.LoopTrackId}), caboose first to the bumper; then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>

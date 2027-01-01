@@ -85,3 +85,10 @@ for a, b in zip(pS, pS[1:]):
 live["vegetationMasks"].append({"id": TAG + "bumper", "position": [round(P3[0], 3), round(yat(total), 3), round(P3[1], 3)], "radius": 14.0, "yaw": round(y2, 2)})
 json.dump(live, open('layout-with-spur.json', 'w'), indent=2)
 print(n + 1, "masks; tracks", len(live["tracks"]), "switches", len(live["switches"]), "buffers", len(live["buffers"]))
+
+# Keith (2027-01-01): D3 and D5 get real track ids (parking, no vanilla jobs): MF-D3P, MF-D5P.
+live = json.load(open('layout-with-spur.json'))
+live["vanillaTrackIds"] = [x for x in live["vanillaTrackIds"] if not (x.get("yardId") == "MF" and x.get("subYard") == "D")] + [
+    {"name": "[Y]_[MF]_[--]", "mid": [2302.5, 159.38, 10864.0], "yardId": "MF", "subYard": "D", "number": "3", "trackType": "P"},
+    {"name": "[Y]_[MF]-[--]", "mid": [2311.0, 159.38, 10833.0], "yardId": "MF", "subYard": "D", "number": "5", "trackType": "P"}]
+json.dump(live, open('layout-final.json', 'w'), indent=2)

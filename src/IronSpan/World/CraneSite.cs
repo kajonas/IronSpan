@@ -205,7 +205,7 @@ namespace IronSpan.World
             Log.Info($"Girder crane extras: workshop {shopName ?? "none loaded (left out)"}, sparks {(SparkPrefab() != null ? "from the DE2 traction motors" : "built-in")}, slabs {(GirderLook.FirstLoadPrefab(CargoType.SteelSlabs, out _) != null ? "game steel slab load" : "simple shapes")}.");
 
             // The CRANE panel by the loco end of the set, on the open side (a copy of the game's Cargo Transfer panel).
-            float trainLen = GirderLine.ExpectedSetLength();
+            float trainLen = GirderLine.ExpectedSetLength() + 14f; // the caboose stands against the bumper too (Keith, 2027-01-01)
             var pose = TrackPose(-trainLen - 6f); // the spur curves there: follow the track
             var holderPos = pose.pos + pose.rot * new Vector3(-4.2f, 0f, 0f);
             holderPos.y = Ground(r, holderPos, pose.pos.y);

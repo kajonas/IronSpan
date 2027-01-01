@@ -17,11 +17,11 @@ using UnityEngine;
 namespace IronSpan.Story
 {
     /// <summary>
-    /// Chapter 4, stage 3: the girder line (12-car plan with a train build job, Keith 2027-01-01). Six empty stake
-    /// flatcars stand under the gantry crane on the girder spur MF-Z1P; six more and the pilot caboose wait on MF track
-    /// D3 (the unnamed track between D2LP and D4SP). One paid train build job at the MF office covers: load the first six
-    /// (siding version, Keith 2027-01-01): push the caboose into the girder siding MF-Z2P against its bumper, load the first six
-    /// and couple them to it, then load the second six and couple them on. The hand-in is refused until all twelve carry girders (vanilla checks the coupling, the siding and a
+    /// Chapter 4, stage 3: the girder line (Keith 2027-01-01). Six empty stake flatcars coupled to the pilot caboose (at
+    /// their north end) wait on MF-D3P, six more on MF-D5P (both vanilla MF platform tracks given ids by the track scene).
+    /// One paid train build job at the MF office: take the D3 set into the crane spur MF-Z1P (caboose first), load, push it
+    /// into the girder siding MF-Z2P (caboose first, to the bumper); then the D5 six: crane, load, couple on in the siding.
+    /// The hand-in is refused until all twelve carry girders (vanilla checks the coupling, the siding and a
     /// handbrake). Handing it in issues the oversize haul MF-Z2P to GF-D5I: 40 km/h (counted above 45 km/h, 10% of the pay
     /// for every 10 s over) and the caboose must run with the train as the pilot car (otherwise half pay).
     /// </summary>
@@ -30,14 +30,17 @@ namespace IronSpan.Story
         public const string TaskPrefix = "c4_girder";
         public const string BuildTask = TaskPrefix + "build";
         public const string LoopTrackId = "MF-Z2P";
-        public const int Layout = 4; // 4: the girder siding replaced the loop (caboose now waits at D3's south end)
+        public const int Layout = 5; // 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
         public const int Flats = 6;
         public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
         /// <summary>MF track D3: no station id in the game. Found by its name and where its middle lies.</summary>
         public const string D3Name = "[Y]_[MF]_[--]";
         private static readonly Vector2 D3Mid = new Vector2(2302.5f, 10864f);
-        public const string D3Text = "track D3 (no number in the game: the track between D2LP and D4SP, marked by Iron Span \"D 3\" signs)";
+        public const string D3Text = "MF-D3P (the track between D2LP and D4SP)";
+        public const string D5Name = "[Y]_[MF]-[--]";
+        private static readonly Vector2 D5Mid = new Vector2(2311f, 10833f);
+        public const string D5Text = "MF-D5P (east of D4SP, by the wall)";
 
         private static Chapter4State State => Chapter4.State;
         private static bool _busy;
@@ -55,14 +58,14 @@ namespace IronSpan.Story
 
         public static void OnSessionStart()
         {
-            _busy = false; SettledPay.Clear(); _d3 = null;
+            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false;
             _nextSpawn = _nextOffer = _nextBuildOffer = 0f;
             CraneSite.Pulled = Press;
         }
 
         public static void OnSessionEnd()
         {
-            _busy = false; _d3 = null;
+            _busy = false; _d3 = null; _d5 = null;
             CraneSite.Clear();
         }
 
@@ -91,6 +94,34 @@ namespace IronSpan.Story
             catch (Exception e) { Log.Warn($"Looking for MF track D3 failed: {e.Message}"); }
             return _d3;
         }
+
+        private static bool _idsLogged;
+        /// <summary>Once per session: the ids and midpoints of D3/D5 (the track scene names them by midpoint, within 4 m).</summary>
+        private static void LogPlatformIds()
+        {
+            foreach (var (n, rt) in new[] { ("D3", D3Rail()), ("D5", D5Rail()) })
+            {
+                if (rt == null) { Log.Warn($"MF {n}: track not found."); continue; }
+                var pts = rt.GetKinkedPointSet().points; var m = (Vector3)pts[pts.Length / 2].position;
+                RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(rt, out var lt);
+                Log.Info($"MF {n}: id {lt?.ID?.FullDisplayID ?? "none"}, midpoint ({m.x:0.00}, {m.y:0.00}, {m.z:0.00}).");
+            }
+        }
+
+        /// <summary>MF track D5 (by the wall east of D4SP), found once per session by name and position.</summary>
+        public static RailTrack D5Rail()
+        {
+            if (_d5 != null) return _d5;
+            try
+            {
+                _d5 = RailTrackRegistry.LogicToRailTrack.Values.Where(rt => rt != null && rt.name == D5Name).Distinct()
+                    .Select(rt => { var pts = rt.GetKinkedPointSet().points; var m = (Vector3)pts[pts.Length / 2].position; return (rt, d: Vector2.Distance(new Vector2(m.x, m.z), D5Mid)); })
+                    .Where(x => x.d < 25f).OrderBy(x => x.d).Select(x => x.rt).FirstOrDefault();
+            }
+            catch (Exception e) { Log.Warn($"Looking for MF track D5 failed: {e.Message}"); }
+            return _d5;
+        }
+        private static RailTrack _d5;
 
         // ---------------- the cars ----------------
 
@@ -160,95 +191,71 @@ namespace IronSpan.Story
                 Log.Warn($"Train build: {flats.Count} flatcars found while placing the set; starting the set again.");
                 DeleteCars(flats); st.SetCars.Clear(); _nextSpawn = Time.time + 3f; return;
             }
-            if (flats.Count == 0 && !SpawnCraneSet(st)) return;
-            if (SetCars(st).Count == Flats && !SpawnD3(st, caboose: false)) return;
-            if (Caboose(st) == null && !SpawnD3(st, caboose: true)) return;
+            if (flats.Count == 0 && !SpawnOn(st, D3Rail(), "MF-D3P", withCaboose: true)) return;
+            if (SetCars(st).Count == Flats && Caboose(st) == null)
+            {
+                Log.Warn("Train build: the D3 set has no caboose; starting the set again.");
+                DeleteCars(SetCars(st)); st.SetCars.Clear(); _nextSpawn = Time.time + 3f; return;
+            }
+            if (SetCars(st).Count == Flats && !SpawnOn(st, D5Rail(), "MF-D5P", withCaboose: false)) return;
             if (SetCars(st).Count == TotalFlats && Caboose(st) != null)
             {
-                st.BuildSpawned = true; _nextBuildOffer = 0f;
+                st.BuildSpawned = true; _nextBuildOffer = 0f; _blocked = null;
                 CraneSite.SetDisplay(CraneSite.IdleText());
-                Log.Info($"Train build cars placed: {Flats} flatcars on {CraneSite.TrackId}, {Flats} flatcars and the caboose on MF D3.");
+                Log.Info($"Train build cars placed: {Flats} flatcars and the caboose on MF-D3P, {Flats} flatcars on MF-D5P.");
             }
         }
 
-        /// <summary>Six empty flatcars against the crane spur's bumper.</summary>
-        private static bool SpawnCraneSet(Chapter4State st)
-        {
-            var track = Spur;
-            if (track == null) return false;
-            var blockers = CarsOnSpur(null);
-            if (blockers.Count > 0)
-            {
-                Log.Warn($"The girder spur has other cars on it ({string.Join(", ", blockers)}); the girder set waits until it's clear.");
-                CraneSite.SetDisplay($"SPUR BLOCKED\n\n{string.Join(", ", blockers)}\non the spur. Move off\nfor the girder set.");
-                if (Time.time >= _nextBlockedNote)
-                {
-                    _nextBlockedNote = Time.time + 300f;
-                    Notify.Show($"The girder flatcars can't be placed: the girder spur ({CraneSite.TrackId}) has other cars on it ({string.Join(", ", blockers)}). Move them off the spur and the set appears within 30 seconds.");
-                }
-                return false;
-            }
-            var rail = track.RailTrack();
-            double span = rail.GetKinkedPointSet().span;
-            bool switchAtStart = rail.inBranch != null && rail.inBranch.track != null;
-            var liveries = SetLiveries();
-            float trainLen = liveries.Sum(Len) + 0.3f * liveries.Count;
-            double start = switchAtStart ? span - 2.5 - trainLen : 2.5;
-            if (start < 0) start = 0;
-            var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(
-                liveries, rail, preventAutoCoupleOnLastcars: false, applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: false);
-            if (spawned == null || spawned.Count != liveries.Count)
-            {
-                if (spawned != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(spawned, forceInstantDestroy: true);
-                Log.Warn($"Couldn't place the girder flatcars on {CraneSite.TrackId} (track {span:0.0} m, set {trainLen:0.0} m, start {start:0.0} m); trying again in 30 s.");
-                return false;
-            }
-            st.SetCars = spawned.Select(c => c.CarGUID).ToList();
-            foreach (var c in spawned) c.preventDelete = true;
-            Log.Info($"Spawned six girder flatcars on {CraneSite.TrackId}: {string.Join(", ", spawned.Select(c => c.ID))}.");
-            return true;
-        }
+        private static string _blocked;
 
-        /// <summary>The caboose at D3's south end (fetched first), or six empty flatcars at its north end (kept apart).</summary>
-        private static bool SpawnD3(Chapter4State st, bool caboose)
+        /// <summary>
+        /// Keith (2027-01-01): the girder flatcars wait at the MF platform tracks, nothing appears at the crane. D3 gets six
+        /// flatcars coupled to the caboose at their north end (so the caboose goes into the crane spur and the siding first and
+        /// ends as the tail toward GF); D5 gets six flatcars. Both near the south end, where the loco comes in.
+        /// </summary>
+        private static bool SpawnOn(Chapter4State st, RailTrack rail, string name, bool withCaboose)
         {
-            var rail = D3Rail();
-            if (rail == null) { Log.Warn("MF track D3 wasn't found; the second six flatcars and the caboose wait."); return false; }
+            if (rail == null) { _blocked = $"{name} wasn't found"; Log.Warn($"Train build: {name} wasn't found; the girder cars wait."); return false; }
             var pts = rail.GetKinkedPointSet();
             double span = pts.span;
             bool southAtStart = pts.points[0].position.z < pts.points[pts.points.Length - 1].position.z;
-            var liveries = caboose ? new List<TrainCarLivery> { TrainCarType.CabooseRed.ToV2() } : SetLiveries();
+            var liveries = SetLiveries();
+            if (withCaboose) liveries.Add(TrainCarType.CabooseRed.ToV2()); // north end
             float len = liveries.Sum(Len) + 0.3f * liveries.Count;
-            const double inset = 22.0; // clear of the switches at both ends (D3: 246 m long, 211 m clear)
-            bool atSouth = caboose; // Keith (2027-01-01, siding): the caboose goes in first, so it waits at D3's south end
-            double start = atSouth == southAtStart ? inset : span - inset - len;
+            const double inset = 22.0; // clear of the south switch (D3 loses 17 m there, D5 14 m)
+            if (!southAtStart) liveries.Reverse();
+            double start = southAtStart ? inset : span - inset - len;
+            if (start < 0) start = 0;
             var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(
                 liveries, rail, preventAutoCoupleOnLastcars: true, applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: false);
             if (spawned == null || spawned.Count != liveries.Count)
             {
                 if (spawned != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(spawned, forceInstantDestroy: true);
-                Log.Warn($"Couldn't place the {(caboose ? "pilot caboose" : "second six flatcars")} on MF D3 (track {span:0.0} m, start {start:0.0} m); trying again in 30 s.");
+                _blocked = $"something stands on {name}";
+                Log.Warn($"Couldn't place the girder cars on {name} ({rail.name}, track {span:0.0} m, set {len:0.0} m, start {start:0.0} m); trying again in 30 s.");
                 if (Time.time >= _nextBlockedNote)
                 {
                     _nextBlockedNote = Time.time + 300f;
-                    Notify.Show($"The girder train's {(caboose ? "pilot caboose" : "second six flatcars")} can't be placed at the Machine Factory on {D3Text}: something stands in the way. Move any cars off D3 and they appear within 30 seconds.");
+                    Notify.Show($"The girder train's cars can't be placed on {name} at the Machine Factory: something stands in the way. Move any cars off it and they appear within 30 seconds.");
                 }
                 return false;
             }
             foreach (var c in spawned) c.preventDelete = true;
-            if (caboose) st.CabooseGuid = spawned[0].CarGUID;
-            else st.SetCars.AddRange(spawned.Select(c => c.CarGUID));
-            Log.Info($"Placed the {(caboose ? "pilot caboose" : "second six flatcars")} on MF D3 ({rail.name}, {(atSouth ? "south" : "north")} end): {string.Join(", ", spawned.Select(c => c.ID))}.");
+            var cab = spawned.FirstOrDefault(c => c.carLivery?.v1 == TrainCarType.CabooseRed);
+            if (cab != null) st.CabooseGuid = cab.CarGUID;
+            var fl = spawned.Where(c => c != cab).ToList();
+            if (!southAtStart) fl.Reverse();
+            st.SetCars.AddRange(fl.Select(c => c.CarGUID));
+            Log.Info($"Placed {fl.Count} girder flatcars{(cab != null ? " and the caboose (north end)" : "")} on {name} ({rail.name}): {string.Join(", ", spawned.Select(c => c.ID))}.");
             return true;
         }
 
-        /// <summary>"Blocked by ..." naming the cars on the girder spur that keep the set from being placed, or null.</summary>
+        /// <summary>Why the girder cars aren't placed yet, or null.</summary>
         public static string BlockedText()
         {
             var st = State;
-            if (st == null || HaulReady(st) || st.BuildSpawned || SetCars(st).Count > 0) return null;
-            var names = CarsOnSpur(null);
-            return names.Count == 0 ? null : $"Blocked: {string.Join(", ", names)} on the girder spur ({CraneSite.TrackId}); move {(names.Count == 1 ? "it" : "them")} off and the set appears within 30 s.";
+            if (st == null || HaulReady(st) || st.BuildSpawned) return null;
+            return _blocked == null ? null : $"Girder cars not placed: {_blocked}; trying again every 30 s.";
         }
 
         // ---------------- tick (once a second, from Chapter 4) ----------------
@@ -260,6 +267,7 @@ namespace IronSpan.Story
                 : Chapter4.Stocked(st) || st.Complete ? CraneSite.Look.Working : CraneSite.Look.Repaired;
             CraneSite.Update(look);
             CraneSite.RefreshSlabs();
+            if (!_idsLogged) { _idsLogged = true; LogPlatformIds(); }
             if (!Chapter4.GirdersOpen(st)) return;
             if (st.GirderLayout < Layout && !Migrate(st)) return;
             KeepSet(st);
@@ -297,9 +305,10 @@ namespace IronSpan.Story
             if (flats.Count != TotalFlats || cab == null) return "cars missing";
             var mf = StationController.GetStationByYardID(Chapter4.FactoryYard);
             var cars = flats.Concat(new[] { cab }).ToList();
-            var why = ModJobs.CreateForCars(BuildTask, mf, Spur, Loop, cars, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 4f, emptyHaul: true);
+            var d3 = D3Rail(); var startTrack = d3 != null && RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(d3, out var d3t) ? d3t : Spur;
+            var why = ModJobs.CreateForCars(BuildTask, mf, startTrack, Loop, cars, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 4f, emptyHaul: true);
             if (why != null) { Log.Warn($"Could not offer the train build job: {why}. Trying again in 30 s."); return why; }
-            Log.Info($"Train build job offered at MF: {cars.Count} cars {CraneSite.TrackId} -> {LoopTrackId}, job {ModJobs.JobFor(BuildTask)?.ID}.");
+            Log.Info($"Train build job offered at MF: {cars.Count} cars {startTrack?.ID?.FullDisplayID} -> {LoopTrackId}, job {ModJobs.JobFor(BuildTask)?.ID}.");
             if (!st.BuildNoticeShown)
             {
                 st.BuildNoticeShown = true;
@@ -389,7 +398,7 @@ namespace IronSpan.Story
             {
                 Notify.Show(LoadedFlats(st) >= TotalFlats
                     ? $"All {TotalFlats} flatcars carry girders. Couple them to the caboose on the girder siding ({LoopTrackId}), set a handbrake, and hand in the train build job at the Machine Factory office."
-                    : $"No empty girder flatcars stand under the crane. Bring six of them onto the girder spur ({CraneSite.TrackId}): the second six wait on {D3Text}.", 10f);
+                    : $"No empty girder flatcars stand under the crane. Bring six of them onto the girder spur ({CraneSite.TrackId}): six wait with the caboose on {D3Text}, six on {D5Text}.", 10f);
                 return;
             }
             if (flats.Any(c => c.GetAbsSpeed() > 0.3f)) { Notify.Show("Stop the train first.", 5f); return; }
@@ -460,8 +469,8 @@ namespace IronSpan.Story
             {
                 CraneSite.SetDisplay($"{done} OF {TotalFlats} LOADED\n\nPark them on the\ngirder siding ({LoopTrackId}).");
                 Notify.Show($"{n} flatcars carry bridge girders ({done} of {TotalFlats}). Park them on the girder siding ({LoopTrackId}), east of the main line just south of the Machine Factory: " +
-                            "pull them south past the siding switch, then push them north into the siding until they couple to the caboose (or to the first six), and stop. " +
-                            $"Then fetch the other six from {D3Text}, load them here and couple them on. Keep it gentle: girders are oversize.", 20f);
+                            "pull them south past the siding switch, then push them north into the siding (caboose first, up to the bumper; or until they couple to the first six), and stop. " +
+                            $"Then fetch the six flatcars from {D5Text}, load them here and couple them on. Keep it gentle: girders are oversize.", 20f);
             }
             else
             {
@@ -580,7 +589,7 @@ namespace IronSpan.Story
             if (!Chapter4.GirdersOpen(st)) return "";
             if (HaulReady(st)) return $": train built, haul it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
             var cab = Caboose(st);
-            string cabText = cab == null ? "" : OnTrack(cab, Loop) ? ", caboose on the siding" : ", caboose on D3";
+            string cabText = cab == null ? "" : OnTrack(cab, Loop) ? ", caboose in the siding" : "";
             return $": {LoadedFlats(st)} of {TotalFlats} flatcars loaded{cabText}";
         }
 
@@ -617,7 +626,7 @@ namespace IronSpan.Story
             if (!Chapter4.GirdersOpen(st)) return "The girder line isn't open yet.";
             _nextSpawn = 0f; _shortChecks = 3;
             KeepSet(st);
-            return $"Train build cars: {SetCars(st).Count} of {TotalFlats} flatcars, caboose {(Caboose(st) != null ? Caboose(st).ID : "missing")}, D3 {(D3Rail() != null ? "found" : "NOT found")}." +
+            return $"Train build cars: {SetCars(st).Count} of {TotalFlats} flatcars, caboose {(Caboose(st) != null ? Caboose(st).ID : "missing")}, D3 {(D3Rail() != null ? "found" : "NOT found")}, D5 {(D5Rail() != null ? "found" : "NOT found")}." +
                    (SetCars(st).Count == 0 ? " " + (BlockedText() ?? "See the log.") : "");
         }
 
@@ -660,7 +669,7 @@ namespace IronSpan.Story
             return (HaulReady(st)
                        ? $"Train built · HAUL {StagedCars(st).Count} flatcars, {st.OverSeconds:0} s over, pilot {(PilotWithTrain(st) ? "with train" : "not with train")}"
                        : $"Train build: {LoadedFlats(st)} of {TotalFlats} loaded, {SetCars(st).Count} of {TotalFlats} flatcars, job {job}" + (st.BuildSpawned && BuildNotReady(st) is string w ? $" (not ready: {w})" : "")) +
-                   $" · caboose {(Caboose(st) != null ? Caboose(st).ID : "none")} · D3 {(D3Rail() != null ? "found" : "not found")} · crane {(CraneSite.Built ? "built" : "not built")}, panel {(CraneSite.Panel != null ? "ready" : "missing")}" +
+                   $" · caboose {(Caboose(st) != null ? Caboose(st).ID : "none")} · D3/D5 {(D3Rail() != null ? "found" : "missing")}/{(D5Rail() != null ? "found" : "missing")} · crane {(CraneSite.Built ? "built" : "not built")}, panel {(CraneSite.Panel != null ? "ready" : "missing")}" +
                    (BlockedText() is string b ? " · " + b : "");
         }
     }
@@ -707,8 +716,9 @@ namespace IronSpan.Story
                 if (job == null || string.IsNullOrEmpty(job.ID)) return;
                 var task = ModJobs.TaskForId(job.ID);
                 if (task == GirderLine.BuildTask)
-                    __result = "TRAIN BUILD (Oversize Load): 1) Push the caboose from MF track D3 (between D2LP and D4SP) into the girder siding (MF-Z2P), against the bumper. 2) Load the 6 flatcars under the crane (MF-Z1P) and couple them to the caboose. " +
-                               "3) Fetch the 6 flatcars from D3, load them and couple them on. Set a handbrake and hand in here. Refused until all 12 carry girders.";
+                    __result = "TRAIN BUILD (Oversize Load): 1) Take the 6 flatcars and caboose from MF-D3P, push them into the crane spur (MF-Z1P) and load them. " +
+                               "2) Push them into the girder siding (MF-Z2P), caboose first to the bumper. 3) Take the 6 flatcars from MF-D5P, load them at the crane and couple them on in the siding. " +
+                               "Set a handbrake and hand in here. Refused until all 12 carry girders.";
                 else if (task != null && task.StartsWith(GirderLine.TaskPrefix))
                     __result = $"OVERSIZE LOAD: bridge girders. Max {GirderLine.SpeedLimitKmh:0} km/h; keep the caboose in the train as the pilot car. " + __result;
             }

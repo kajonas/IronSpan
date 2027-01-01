@@ -140,8 +140,10 @@ namespace IronSpan.World
                 // D3 halfway between D2 and D4; D5 (Keith, 2027-01-01) the same spacing beyond D4, away from D2.
                 foreach (var (num, at) in new[] { ("3", mid), ("5", m4 + (m4 - mid)) })
                 {
+                    // Keith (2027-01-01): D3/D5 now get ids MF-D3P/MF-D5P from the track scene and sign as "3P"/"5P" like 2LP/4SP.
+                    if (entries.Any(e => e.id.StartsWith("MF-D" + num))) continue;
                     var t = Near(at);
-                    if (t != null && entries.All(e => e.rt != t)) { entries.Add((t, $"D{num} ({t.name}, no station id)", "D", num, num)); Log.Info($"MF unnamed track signed as D {num}: '{t.name}', {Along(Points(t), Points(t).Length - 1):0} m."); }
+                    if (t != null && entries.All(e => e.rt != t)) { entries.Add((t, $"D{num} ({t.name}, no station id)", "D", num + "P", num + "P")); Log.Info($"MF unnamed track signed as D {num}: '{t.name}', {Along(Points(t), Points(t).Length - 1):0} m."); }
                     else Log.Warn($"No unnamed track found for D {num} (looked at {at.x:0},{at.z:0}).");
                 }
             }
