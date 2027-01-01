@@ -159,18 +159,32 @@ namespace IronSpan.World
                     Vector3 p = pts[i];
                     Vector3 inward = Tangent(pts, i) * (end == 1 ? -1f : 1f);
                     Vector3 r = Vector3.Cross(Vector3.up, inward);
-                    float best = -1f, side = 1f;
-                    foreach (var s in new[] { tSide, -tSide })
-                    {
-                        Vector3 at = p + r * (s * lat);
-                        float clear = all.Where(a => a.rt != rt).Select(a => a.pts.Min(q => Flat(q - at))).DefaultIfEmpty(99f).Min();
-                        if (clear > best + 0.5f) { best = clear; side = s; }
-                    }
-                    if (best < 2.2f) { Log.Warn($"No room beside {en.id} ({(end == 0 ? "start" : "end")}) for a sign; skipped."); continue; }
-                    Vector3 posAbs = p + r * (side * lat) + Vector3.up * dy;
+                    // Keith (2027-01-01): posts stood inside the track. The copied sign's pivot isn't at its post, so
+                    // place by the POST: 2.0-2.6 m from our track centre, at least 2.0 m from any other track, and short
+                    // of any wall or fence (raycast) on that side.
+                    float best = -1f, side = 1f, lat2 = 2.3f;
+                    foreach (var sd in new[] { tSide, -tSide })
+                        for (float l = 2.6f; l >= 1.99f; l -= 0.1f)
+                        {
+                            Vector3 at = p + r * (sd * l);
+                            float dO = all.Where(a => a.rt != rt).Select(a => a.pts.Min(q => Flat(q - at))).DefaultIfEmpty(99f).Min();
+                            if (dO < 2.0f) continue;
+                            if (Physics.Raycast(p + move + Vector3.up * 1.2f, r * sd, out var hit, l + 0.4f) && hit.collider != null && hit.collider.GetComponentInParent<TrainCar>() == null) continue;
+                            float score = Mathf.Min(l, dO) + (sd == tSide ? 0.05f : 0f);
+                            if (score > best) { best = score; side = sd; lat2 = l; }
+                        }
+                    if (best < 0f) { Log.Warn($"No room beside {en.id} ({(end == 0 ? "start" : end == 1 ? "end" : "middle")}) for a sign; skipped."); continue; }
+                    Vector3 postAbs = p + r * (side * lat2);
                     float y = side == tSide ? yaw : -yaw;
                     var rot = Quaternion.LookRotation(Quaternion.AngleAxis(y, Vector3.up) * inward, Vector3.up);
-                    var go = UnityEngine.Object.Instantiate(root.gameObject, posAbs + move, rot, rt.transform);
+                    var go = UnityEngine.Object.Instantiate(root.gameObject, postAbs + Vector3.up * dy + move, rot, rt.transform);
+                    var poleR = go.GetComponentsInChildren<Renderer>(true).FirstOrDefault(x => x.name == "SignPole") ?? go.GetComponentsInChildren<Renderer>(true).FirstOrDefault(x => x.name == "Cylinder");
+                    if (poleR != null)
+                    {
+                        var c = poleR.bounds.center; var want = postAbs + move;
+                        go.transform.position += new Vector3(want.x - c.x, 0f, want.z - c.z);
+                    }
+                    Vector3 posAbs = go.transform.position - move;
                     if (extra.Count == 0 && rootMinY > anchorW.y - 1.0f)
                     {
                         // No vanilla post found: stand the plate on a copy of the game's "Pole" mesh, down to the ground.
@@ -208,7 +222,7 @@ namespace IronSpan.World
                     }
                     foreach (var st in go.GetComponentsInChildren<SignText>(true)) st.enabled = false; // keep our texts
                     _signs.Add(go);
-                    placed.Add($"{en.id} {(end == 0 ? "start" : end == 1 ? "end" : "middle")} at {posAbs.x:0},{posAbs.z:0} ({(side > 0 ? "right" : "left")} of the track looking in, clearance {best:0.0} m)");
+                    placed.Add($"{en.id} {(end == 0 ? "start" : end == 1 ? "end" : "middle")} post at {postAbs.x:0.0},{postAbs.z:0.0} ({(side > 0 ? "right" : "left")} of the track looking in, post {lat2:0.0} m from its centre, {best:0.0} m score)");
                 }
             }
             _done = true;
