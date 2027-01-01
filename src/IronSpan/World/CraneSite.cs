@@ -171,8 +171,9 @@ namespace IronSpan.World
             // a workshop to their left and the DE2's traction motor sparks by its door.
             _plates = new GameObject("SteelAndWorkshop");
             _plates.transform.SetParent(r, false);
-            const float SlabX = -35f, ShopX = -48f;
-            foreach (var z in new[] { -27f, -40f, -53f })
+            // Keith (2027-01-01): easy to see from the spur, so past the girder stack (toward the switch), close to the track.
+            const float SlabX = -11f, ShopX = -23f, ShopZ = -80f;
+            foreach (var z in new[] { -69f, -81f, -93f })
             {
                 float gy = Ground(r, new Vector3(SlabX, 0f, z));
                 Box(_plates.transform, "Skid", new Vector3(SlabX, gy + 0.1f, z - 3f), new Vector3(3f, 0.2f, 0.3f), Wood);
@@ -183,12 +184,15 @@ namespace IronSpan.World
                     for (int i = 0; i < 10; i++)
                         Box(_plates.transform, "Slab", new Vector3(SlabX, gy + 0.3f + i * 0.22f, z), new Vector3(1.9f, 0.2f, 8f), Steel);
             }
-            float shopZ = -40f;
-            var shop = CopyLoadedModel(WorkshopModels, _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, shopZ)), shopZ), 90f, out string shopName);
-            float doorX = shop != null ? ShopX + GirderLook.LocalBounds(shop.transform, r).max.x - ShopX + 1.2f : -40f;
+            // The workshop: the game's rusty storage shed (same materials as the buildings at the Machine Factory).
+            string shopName = null;
+            var shop = GameModels.Spawn("Storage_Shed", _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 0f, 1f, collider: false);
+            if (shop != null) shopName = "Storage_Shed";
+            else { shop = GameModels.Spawn("garage_02_LOD0", _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 90f, 1f, collider: false); if (shop != null) shopName = "garage_02_LOD0"; }
+            float doorX = shop != null ? GirderLook.LocalBounds(shop.transform, r).max.x + 0.8f : ShopX + 5f;
             _sparks = new GameObject("WeldingSparks");
             _sparks.transform.SetParent(r, false);
-            foreach (var z in new[] { shopZ - 3f, shopZ + 4f })
+            foreach (var z in new[] { ShopZ - 6f, ShopZ + 5f })
                 Sparks(_sparks.transform, new Vector3(doorX, Ground(r, new Vector3(doorX, 0f, z)) + 0.9f, z));
             Log.Info($"Girder crane extras: workshop {shopName ?? "none loaded (left out)"}, sparks {(SparkPrefab() != null ? "from the DE2 traction motors" : "built-in")}, slabs {(GirderLook.FirstLoadPrefab(CargoType.SteelSlabs, out _) != null ? "game steel slab load" : "simple shapes")}.");
 
@@ -617,7 +621,7 @@ namespace IronSpan.World
                 foreach (var p in systems) { var pm = p.main; pm.loop = true; pm.stopAction = ParticleSystemStopAction.None; }
                 var arc = new GameObject("ArcLight").AddComponent<Light>();
                 arc.transform.SetParent(fx.transform, false);
-                arc.type = LightType.Point; arc.range = 7f; arc.intensity = 2.5f; arc.color = new Color(0.75f, 0.85f, 1f);
+                arc.type = LightType.Point; arc.range = 5f; arc.intensity = 1f; arc.color = new Color(0.75f, 0.85f, 1f);
                 fx.AddComponent<ArcFlicker>().Init(systems, arc);
                 fx.SetActive(true);
                 return;
@@ -693,7 +697,7 @@ namespace IronSpan.World
         {
             if (Time.time >= _next) { _on = !_on; _next = Time.time + (_on ? UnityEngine.Random.Range(2f, 5f) : UnityEngine.Random.Range(0.6f, 2f)); }
             if (_ps != null) foreach (var p in _ps) { if (p == null) continue; if (_on && !p.isPlaying) p.Play(); else if (!_on && p.isPlaying) p.Stop(); }
-            if (_light != null) _light.intensity = _on ? UnityEngine.Random.Range(1.2f, 3.5f) : 0f;
+            if (_light != null) _light.intensity = _on ? UnityEngine.Random.Range(0.5f, 1.4f) : 0f;
         }
     }
 

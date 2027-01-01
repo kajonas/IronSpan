@@ -34,6 +34,18 @@ namespace IronSpan.Story
         private static bool _busy;
         private static float _nextSpawn, _nextBlockedNote, _nextOffer, _nextSpeedNote, _overRun;
         private static int _shortChecks;
+        private static int _flips;
+        private static bool _flip = true; // the game places the list from the far end: v0.6.55 put the caboose at the switch end
+
+        /// <summary>True when the caboose is farther from the bumper than the flatcars (the crane site must be built).</summary>
+        private static bool CabooseAtSwitchEnd(List<TrainCar> cars)
+        {
+            if (!CraneSite.Built) return false;
+            var cab = cars.FirstOrDefault(c => c.carLivery?.v1 == TrainCarType.CabooseRed);
+            if (cab == null) return false;
+            float zc = CraneSite.SiteZ(cab.transform.position);
+            return cars.Where(c => c != cab).Any(c => CraneSite.SiteZ(c.transform.position) > zc);
+        }
         private static readonly Dictionary<string, float> SettledPay = new Dictionary<string, float>();
 
         public static string Task(Chapter4State st) => TaskPrefix + Math.Min((st?.GirderLoadsDone ?? 0) + 1, Chapter4.GirderLoadsNeeded);
@@ -104,6 +116,17 @@ namespace IronSpan.Story
         {
             var cars = SetCars(st);
             foreach (var c in cars) c.preventDelete = true;
+            if (cars.Count == Flats + 1 && _flips < 2 && CabooseAtSwitchEnd(cars) && st.GirderPhase == PhaseEmpty && !ModJobs.Has(Task(st)) && cars.All(c => c.GetAbsSpeed() < 0.1f))
+            {
+                // Keith (2027-01-01): the caboose belongs against the bumper. An idle set the wrong way round is replaced once.
+                _flip = !_flip; _flips++;
+                Log.Info($"The girder set's caboose stands at the switch end; replacing the set (car order flipped: {_flip}).");
+                foreach (var c in cars) c.preventDelete = false;
+                SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
+                st.SetCars.Clear();
+                _nextSpawn = Time.time + 2f;
+                return;
+            }
             if (cars.Count == Flats + 1) { _shortChecks = 0; return; }
             if (Time.time < _nextSpawn) return;
             _nextSpawn = Time.time + 30f;
@@ -133,7 +156,7 @@ namespace IronSpan.Story
             var rail = track.RailTrack();
             double span = rail.GetKinkedPointSet().span;
             bool switchAtStart = rail.inBranch != null && rail.inBranch.track != null;
-            var liveries = SetLiveries(cabooseLast: switchAtStart); // the caboose goes against the bumper
+            var liveries = SetLiveries(cabooseLast: switchAtStart ^ _flip); // the caboose goes against the bumper
             float trainLen = liveries.Sum(l => l.prefab.GetComponent<TrainCar>().Bounds.size.z) + 0.3f * liveries.Count;
             double start = switchAtStart ? span - 2.5 - trainLen : 2.5;
             if (start < 0) start = 0;
