@@ -27,7 +27,7 @@ namespace IronSpan.Story
     {
         public const string TaskPrefix = "c4_girder";
         public const int Flats = 6;
-        public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 6f;
+        public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
 
         private static Chapter4State State => Chapter4.State;
@@ -245,7 +245,7 @@ namespace IronSpan.Story
             GirderLook.EnsureVisuals();
             var girders = Girders;
             CraneSite.SetDisplay("LOADING GIRDERS\n\nKeep the train still.");
-            Notify.Show($"The gantry crane is loading girders onto {Flats} flatcars, about {LoadSecondsPerCar:0} s each. Keep the train still.", 8f);
+            Notify.Show($"The gantry crane is loading girders onto {Flats} flatcars, about {LoadSecondsPerCar:0} s each, fetching each girder from the stack. Keep the train still.", 8f);
             var order = flats.OrderByDescending(c => CraneSite.SiteZ(c.transform.position)).ToList(); // bumper end first
             int i = 0;
             foreach (var c in order)

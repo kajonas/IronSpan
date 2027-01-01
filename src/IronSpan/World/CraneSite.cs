@@ -171,6 +171,8 @@ namespace IronSpan.World
                         GirderLook.Make(stack, new Vector3(StackX + (i - 1) * w, gy + t * (GirderLook.Depth + 0.25f), z), 0f, "StackGirder");
             }
 
+            StackNearZ = -22f + len / 2f - 2f; StackFarZ = -22f - 2f * (len + 2.5f) - len / 2f + 2f;
+
             // Working extras (Keith, 2026-12-31), only once the line is open: the game's steel slab loads on dunnage,
             // a workshop to their left and the DE2's traction motor sparks by its door.
             _plates = new GameObject("SteelAndWorkshop");
@@ -192,8 +194,8 @@ namespace IronSpan.World
             string shopName = null;
             var shopParent = new GameObject("Workshop").transform; // Keith (2027-01-01): the shop stands from the start
             shopParent.SetParent(r, false);
-            var shop = GameModels.Spawn("Storage_Shed", shopParent, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 0f, 1f, collider: false);
-            if (shop != null) shopName = "Storage_Shed";
+            var shop = BuildShop(shopParent, r, ShopX - 3f, ShopZ);
+            if (shop != null) shopName = "Storage_Shed x2 (gable)";
             else { shop = GameModels.Spawn("garage_02_LOD0", shopParent, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 90f, 1f, collider: false); if (shop != null) shopName = "garage_02_LOD0"; }
             float doorX = shop != null ? GirderLook.LocalBounds(shop.transform, r).max.x + 0.8f : ShopX + 5f;
             _sparks = new GameObject("WeldingSparks");
@@ -218,6 +220,28 @@ namespace IronSpan.World
             }
             catch (Exception e) { Log.Warn($"Copying the game's panel for the crane failed: {e.Message}"); }
             Log.Info($"Built the girder crane on {TrackId} (boom side {(_boomSide < 0 ? "model left" : "model right, turned")}, panel {(Panel != null ? "ready" : "missing; stand at the crane and use the test button")}).");
+        }
+
+
+        /// <summary>Keith (2027-01-01): a complete building. The game's storage shed is a lean-to, so two of them stand
+        /// back to back along their tall walls, which makes one shed with a full gable roof, centred on (x, z).</summary>
+        private static GameObject BuildShop(Transform parent, Transform r, float x, float z)
+        {
+            var mesh = GameModels.GetMesh("Storage_Shed");
+            if (mesh == null) return null;
+            // Which side is the tall wall? The highest vertices sit there.
+            var v = mesh.vertices;
+            float maxY = v.Max(p => p.y);
+            float tallX = v.Where(p => p.y > maxY - 0.3f).Average(p => p.x) - mesh.bounds.center.x;
+            float side = tallX >= 0f ? 1f : -1f, half = mesh.bounds.extents.x;
+            var shop = new GameObject("GableShed").transform;
+            shop.SetParent(parent, false);
+            float gy = Ground(r, new Vector3(x, 0f, z)) - 0.1f;
+            shop.localPosition = new Vector3(x, gy, z);
+            // Copy A's tall wall at the shop's centre line; copy B turned 180 degrees meets it there.
+            GameModels.Spawn("Storage_Shed", shop, new Vector3(-side * half, 0f, 0f), 0f, 1f, collider: false);
+            GameModels.Spawn("Storage_Shed", shop, new Vector3(side * half, 0f, 0f), 180f, 1f, collider: false);
+            return shop.gameObject;
         }
 
         private static GameObject SpawnCentred(string mesh, Transform parent)
@@ -315,40 +339,55 @@ namespace IronSpan.World
         /// <summary>Height of the ground under the crane (crane frame y) at its current place.</summary>
         public static float CraneGround() => Crane == null || Root == null ? 0f : Ground(Root.transform, Crane.localPosition) - Crane.localPosition.y;
 
-        /// <summary>One crane load: travel over the car, pick a girder off the stack, set it down on the car.</summary>
+        /// <summary>The stretch of spur beside the girder stack (PlaceCrane z): the crane picks girders there.</summary>
+        public static float StackNearZ = -19f, StackFarZ = -58f;
+
+        private static IEnumerator Travel(float toZ, float speed)
+        {
+            float from = CraneTrackZ;
+            float secs = Mathf.Clamp(Mathf.Abs(toZ - from) / speed, 0.3f, 6f);
+            for (float t = 0f; t < secs; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(from, toZ, Smooth(t / secs))); yield return null; }
+            PlaceCrane(toZ);
+        }
+
+        private static IEnumerator MoveGear(float x0, float d0, float x1, float d1, float secs)
+        {
+            for (float t = 0f; t < secs; t += Time.deltaTime) { float k = Smooth(t / secs); SetTrolley(Mathf.Lerp(x0, x1, k), Mathf.Lerp(d0, d1, k)); yield return null; }
+            SetTrolley(x1, d1);
+        }
+
+        /// <summary>One crane load (Keith, 2027-01-01): travel to the girder stack, lower the hook onto a girder, lift it,
+        /// travel over the car and set it down on the deck.</summary>
         public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds)
         {
             if (Crane == null) yield break;
-            float zFrom = CraneTrackZ, zTo = TrackZ(carWorld);
-            float travel = seconds * 0.25f, pick = seconds * 0.35f, set = seconds * 0.4f;
-            for (float t = 0f; t < travel; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(zFrom, zTo, Smooth(t / travel))); yield return null; }
-            PlaceCrane(zTo);
+            const float CraneSpeed = 12f, Up = 4f; // m/s along the spur; hook drop when carrying
+            float carZ = TrackZ(carWorld);
+            float pickZ = Mathf.Clamp(carZ, StackFarZ, StackNearZ);
+            // To the stack, trolley out over it while travelling.
+            float x0 = _trolley != null ? _trolley.transform.localPosition.x : 0f;
+            var gear = MoveGear(x0, Up, StackX, Up, 1.2f);
+            var trip = Travel(pickZ, CraneSpeed);
+            while (true) { bool a = gear.MoveNext(), b = trip.MoveNext(); if (!a && !b) break; yield return null; }
+            // Down onto the top girder, grab it, up.
             float g = CraneGround();
             float stackTop = g + GirderLook.Depth * 2f + 0.6f;
-            // Over the stack, down, up with a girder.
-            for (float t = 0f; t < pick; t += Time.deltaTime)
-            {
-                float k = t / pick;
-                float x = Mathf.Lerp(0f, StackX, Smooth(Mathf.Min(1f, k * 2f)));
-                float drop = TrolleyY - stackTop - HookHeight - 0.4f;
-                float d = k < 0.5f ? 4f : Mathf.Lerp(4f, drop, Mathf.Sin((k - 0.5f) * 2f * Mathf.PI));
-                SetTrolley(x, d);
-                if (k > 0.75f) ShowLoad(true);
-                yield return null;
-            }
+            float down = TrolleyY - stackTop - HookHeight - 0.2f;
+            yield return MoveGear(StackX, Up, StackX, down, 1.3f);
             ShowLoad(true);
-            // Over the car and down onto its deck.
+            Clank.Play(Crane.TransformPoint(new Vector3(StackX, stackTop, 0f)));
+            yield return MoveGear(StackX, down, StackX, Up, 1.1f);
+            // Over the car, trolley back in over the track while travelling.
+            gear = MoveGear(StackX, Up, 0f, Up, 1.4f);
+            trip = Travel(carZ, CraneSpeed);
+            while (true) { bool a = gear.MoveNext(), b = trip.MoveNext(); if (!a && !b) break; yield return null; }
+            // Down onto the deck.
             float deck = Crane.InverseTransformPoint(new Vector3(Crane.position.x, carDeckWorldY, Crane.position.z)).y;
             float setDrop = TrolleyY - (deck + GirderLook.Depth + HookHeight + 0.25f);
-            for (float t = 0f; t < set; t += Time.deltaTime)
-            {
-                float k = t / set;
-                SetTrolley(Mathf.Lerp(StackX, 0f, Smooth(Mathf.Min(1f, k * 1.6f))), Mathf.Lerp(4f, setDrop, Smooth(Mathf.Max(0f, k - 0.5f) * 2f)));
-                yield return null;
-            }
-            SetTrolley(0f, setDrop);
+            yield return MoveGear(0f, Up, 0f, setDrop, 1.3f);
             ShowLoad(false);
             Clank.Play(carWorld + Vector3.up * 2f);
+            yield return MoveGear(0f, setDrop, 0f, Up, 0.8f);
         }
 
         public static IEnumerator Park()
