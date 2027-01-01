@@ -307,6 +307,8 @@ namespace IronSpan.Story
             Chapter4.RefreshOrders();
         }
 
+        internal static List<TrainCar> SetCarsPublic() { var st = State; return st == null ? new List<TrainCar>() : SetCars(st).Where(c => c != null).ToList(); }
+
         // ---------------- the girders on the cars ----------------
 
 

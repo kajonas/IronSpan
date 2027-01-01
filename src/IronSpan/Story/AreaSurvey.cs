@@ -148,6 +148,7 @@ namespace IronSpan.Story
         public static void WriteGeometryOnLoad()
         {
             WriteCraneGeometry();
+            WriteRouteSurvey();
             try
             {
                 if (!DevSites.TryGet("shop_switch", out var sw)) return;
@@ -158,6 +159,107 @@ namespace IronSpan.Story
                 Log.Info("Steel shop spur geometry written to track_geometry.txt.");
             }
             catch (Exception e) { Log.Warn("Track geometry failed: " + e.Message); }
+        }
+
+        /// <summary>
+        /// Chapter 4 design help (Keith, 2027-01-01, test only): rail distance from the girder spur (MF-Z1P) to GF and CP,
+        /// and CP to GF, along the track network (switch legs only, no reversing), plus straight-line distance between the
+        /// station offices, and every CP and GF track with its length and free room. Writes route_survey.txt.
+        /// </summary>
+        public static void WriteRouteSurvey()
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine($"Iron Span route survey, {DateTime.Now:yyyy-MM-dd HH:mm}");
+                sb.AppendLine("Yards: " + string.Join(", ", RailTrackRegistry.LogicToRailTrack.Keys.Select(t => t?.ID?.yardId).Where(y => y != null).Distinct().OrderBy(y => y)));
+                var logicOf = RailTrackRegistry.RailTrackToLogicTrack;
+                var all = RailTrackRegistry.LogicToRailTrack.Values.Where(t => t != null).Distinct().ToList();
+                foreach (var t in UnityEngine.Object.FindObjectsOfType<RailTrack>()) if (!all.Contains(t)) all.Add(t);
+                // Graph nodes: (track, end) with end 0 = start, 1 = end.
+                var adj = new Dictionary<(RailTrack, int), List<((RailTrack, int), double)>>();
+                void Edge((RailTrack, int) a, (RailTrack, int) b, double w)
+                {
+                    if (a.Item1 == null || b.Item1 == null) return;
+                    if (!adj.TryGetValue(a, out var la)) adj[a] = la = new List<((RailTrack, int), double)>();
+                    if (!adj.TryGetValue(b, out var lb)) adj[b] = lb = new List<((RailTrack, int), double)>();
+                    la.Add((b, w)); lb.Add((a, w));
+                }
+                var len = new Dictionary<RailTrack, double>();
+                foreach (var t in all)
+                {
+                    double l = t.GetKinkedPointSet().span;
+                    len[t] = l;
+                    Edge((t, 0), (t, 1), l);
+                    if (t.inJunction == null && t.inBranch?.track != null) Edge((t, 0), (t.inBranch.track, t.inBranch.first ? 0 : 1), 0);
+                    if (t.outJunction == null && t.outBranch?.track != null) Edge((t, 1), (t.outBranch.track, t.outBranch.first ? 0 : 1), 0);
+                }
+                foreach (var j in UnityEngine.Object.FindObjectsOfType<Junction>())
+                {
+                    if (j.inBranch?.track == null || j.outBranches == null) continue;
+                    var trunk = (j.inBranch.track, j.inBranch.first ? 0 : 1);
+                    foreach (var b in j.outBranches) if (b?.track != null) Edge(trunk, (b.track, b.first ? 0 : 1), 0);
+                }
+                string Yard(RailTrack t) => logicOf.TryGetValue(t, out var lt) ? lt?.ID?.yardId : null;
+                Dictionary<(RailTrack, int), double> Dijkstra(IEnumerable<RailTrack> from)
+                {
+                    var dist = new Dictionary<(RailTrack, int), double>();
+                    var open = new SortedSet<(double, int, (RailTrack, int))>(Comparer<(double, int, (RailTrack, int))>.Create((x, y) => x.Item1 != y.Item1 ? x.Item1.CompareTo(y.Item1) : x.Item2.CompareTo(y.Item2)));
+                    int seq = 0;
+                    foreach (var t in from) foreach (var e in new[] { 0, 1 }) { dist[(t, e)] = 0; open.Add((0, seq++, (t, e))); }
+                    while (open.Count > 0)
+                    {
+                        var cur = open.Min; open.Remove(cur);
+                        if (cur.Item1 > dist[cur.Item3]) continue;
+                        if (!adj.TryGetValue(cur.Item3, out var nb)) continue;
+                        foreach (var (n, w) in nb)
+                        {
+                            double d = cur.Item1 + w;
+                            if (!dist.TryGetValue(n, out var old) || d < old - 1e-6) { dist[n] = d; open.Add((d, seq++, n)); }
+                        }
+                    }
+                    return dist;
+                }
+                string Route(string name, IEnumerable<RailTrack> from, string toYard)
+                {
+                    var d = Dijkstra(from);
+                    var best = d.Where(kv => Yard(kv.Key.Item1) == toYard).OrderBy(kv => kv.Value).FirstOrDefault();
+                    if (best.Key.Item1 == null) return $"  {name}: no route found\n";
+                    // farthest track of the destination yard too, for a feel of the yard size
+                    return $"  {name}: {best.Value / 1000.0:0.0} km by rail to the first {toYard} track ({logicOf[best.Key.Item1]?.ID?.FullDisplayID})\n";
+                }
+                var mfSpur = all.Where(t => logicOf.TryGetValue(t, out var lt) && lt?.ID?.FullDisplayID == "MF-Z1P").ToList();
+                var cp = all.Where(t => Yard(t) == "CP").ToList();
+                sb.AppendLine().AppendLine("== Rail distances ==");
+                sb.Append(Route("MF girder spur -> GF", mfSpur, "GF"));
+                sb.Append(Route("MF girder spur -> CP", mfSpur, "CP"));
+                sb.Append(Route("CP -> GF", cp, "GF"));
+                sb.AppendLine().AppendLine("== Straight line between station offices ==");
+                Vector3? Pos(string id) { var s2 = StationController.GetStationByYardID(id); return s2 != null ? s2.transform.position : (Vector3?)null; }
+                foreach (var (a, b) in new[] { ("MF", "GF"), ("MF", "CP"), ("CP", "GF") })
+                {
+                    var pa = Pos(a); var pb = Pos(b);
+                    sb.AppendLine(pa == null || pb == null ? $"  {a}-{b}: station missing" : $"  {a}-{b}: {Vector3.Distance(pa.Value, pb.Value) / 1000f:0.0} km");
+                }
+                var org = YardTracksOrganizer.Instance;
+                foreach (var yid in new[] { "CP", "GF" })
+                {
+                    sb.AppendLine().AppendLine($"== {yid} tracks (length / free room now) ==");
+                    var yard = StationController.GetStationByYardID(yid)?.logicStation?.yard;
+                    string Role(DV.Logic.Job.Track t) => yard == null ? "" : yard.TransferInTracks.Contains(t) ? "in" : yard.TransferOutTracks.Contains(t) ? "out" : yard.StorageTracks.Contains(t) ? "storage" : "other";
+                    foreach (var lt in RailTrackRegistry.LogicToRailTrack.Keys.Where(t => t?.ID?.yardId == yid).OrderBy(t => t.ID.FullDisplayID))
+                    {
+                        string free = "";
+                        try { free = org != null && org.IsTrackManagedByOrganizer(lt) ? $"{org.GetFreeSpaceOnTrack(lt),6:0} m free" : "not a job track"; } catch { }
+                        sb.AppendLine($"  {lt.ID.FullDisplayID,-9} {lt.length,6:0} m  {Role(lt),-7} {free}");
+                    }
+                }
+                var set = GirderLine.SetCarsPublic();
+                if (set.Count > 0) sb.AppendLine().AppendLine($"Girder set length (caboose + flatcars, coupler to coupler): {set.Sum(c => c.InterCouplerDistance):0.0} m ({set.Count} cars).");
+                File.WriteAllText(Path.Combine(Main.Mod.Path, "route_survey.txt"), sb.ToString());
+                Log.Info("Route survey written to route_survey.txt.");
+            }
+            catch (Exception e) { Log.Warn("Route survey failed: " + e); }
         }
 
         /// <summary>Every rail track with a point within the radius (absolute x/z): ends, junctions, and points every ~8 m.</summary>
