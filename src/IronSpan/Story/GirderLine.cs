@@ -199,7 +199,7 @@ namespace IronSpan.Story
             CraneSite.RefreshSlabs();
             if (!Chapter4.GirdersOpen(st)) return;
             KeepSet(st);
-            EnsureCarVisuals(st);
+            if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
             if (st.GirderPhase == PhaseLoaded)
             {
                 if (!ModJobs.Has(Task(st)) && Time.time >= _nextOffer) Offer(st);
@@ -290,31 +290,32 @@ namespace IronSpan.Story
 
         // ---------------- the girders on the cars ----------------
 
-        private static readonly System.Reflection.FieldInfo CurrentModel = typeof(CargoModelController).GetField("currentCargoModel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        private static readonly HashSet<string> Reported = new HashSet<string>();
+
+        private static readonly System.Reflection.MethodInfo OnCargoLoadedM = typeof(CargoModelController).GetMethod("OnCargoLoaded", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        private static Chapter4State _carsCheckedFor; // once per loaded save
 
         /// <summary>
-        /// Keith (2027-01-01): the loaded flatcars stayed empty. Each girder-loaded set car must show a girder: if the game's
-        /// own cargo model isn't showing, Iron Span puts its own truss girder on the deck (and takes it off when emptied).
+        /// Cause of the empty flatcars (2027-01-01): the game cached the girder cargo's (empty) model list before Iron Span
+        /// set its truss, so loaded cars drew nothing. The cache is now reset (IronSpanCargo.ResetPrefabCache). This one-off
+        /// check, once per session and after each crane load, redraws any girder car that still has no model, through the
+        /// game's own cargo-model code.
         /// </summary>
         private static void EnsureCarVisuals(Chapter4State st)
         {
             var girders = Girders;
+            if (girders == CargoType.None) return;
+            GirderLook.EnsureVisuals();
             foreach (var c in FlatCars(st))
             {
-                if (c == null || c.logicCar == null) continue;
-                var ours = c.transform.Find("IronSpan_GirderOnCar");
-                bool loaded = c.logicCar.CurrentCargoTypeInCar == girders && girders != CargoType.None;
-                if (!loaded) { if (ours != null) UnityEngine.Object.Destroy(ours.gameObject); continue; }
-                var model = c.CargoModelController != null && CurrentModel != null ? CurrentModel.GetValue(c.CargoModelController) as GameObject : null;
-                int shown = model != null ? model.GetComponentsInChildren<Renderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy) : 0;
-                if (Reported.Add(c.ID))
-                    Log.Info($"Girder on {c.ID}: game cargo model {(model == null ? "none" : $"{model.name}, active {model.activeInHierarchy}, {shown} visible renderer(s), at {model.transform.position - c.transform.position}")}.");
-                if (shown > 0) { if (ours != null) UnityEngine.Object.Destroy(ours.gameObject); continue; }
-                if (ours != null) continue;
-                var holder = new GameObject("IronSpan_GirderOnCar").transform;
-                holder.SetParent(c.transform, false);
-                GirderLook.Make(holder, new Vector3(0f, 1.2f, 0f), 0f, "Girder");
+                if (c == null || c.logicCar == null || c.CargoModelController == null) continue;
+                if (c.logicCar.CurrentCargoTypeInCar != girders) continue;
+                var old = c.transform.Find("IronSpan_GirderOnCar"); // v0.6.65 stand-in
+                if (old != null) UnityEngine.Object.Destroy(old.gameObject);
+                if (c.CargoModelController.GetCurrentCargoModel() != null) continue;
+                try { OnCargoLoadedM?.Invoke(c.CargoModelController, new object[] { girders }); }
+                catch (Exception e) { Log.Warn($"Couldn't redraw the girder on {c.ID}: {e.InnerException?.Message ?? e.Message}"); }
+                var m = c.CargoModelController.GetCurrentCargoModel();
+                Log.Info($"Girder on {c.ID} redrawn: {(m == null ? "still no model" : $"{m.GetComponentsInChildren<Renderer>().Length} renderer(s)")}.");
             }
         }
 

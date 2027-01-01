@@ -34,6 +34,19 @@ namespace IronSpan.Cargo
 
         public static CargoType_v2 Find(CargoType v1) => Globals.G.Types.cargos.FirstOrDefault(c => c.v1 == v1);
 
+        private static readonly System.Reflection.FieldInfo PrefabCache = typeof(CargoType_v2).GetField("_trainCargoToCargoPrefabs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        /// <summary>
+        /// Each cargo keeps its own car-type-to-load-model table, built the first time the game asks for a model and never
+        /// rebuilt (RecalculateCaches doesn't touch it). After changing cargoPrefabVariants, clear it so the game reads the new models.
+        /// </summary>
+        public static void ResetPrefabCache(CargoType_v2 cargo)
+        {
+            if (cargo == null) return;
+            if (PrefabCache == null) { Log.Warn("CargoType_v2 has no _trainCargoToCargoPrefabs field; new load models may not show."); return; }
+            PrefabCache.SetValue(cargo, null);
+        }
+
         /// <summary>
         /// Molten Iron shows the hopper's bulk-load shape (from the iron ore load) re-skinned as glowing marbled
         /// metal (MoltenLook). Runs once per game start.
@@ -56,6 +69,7 @@ namespace IronSpan.Cargo
 
             if (changed)
             {
+                ResetPrefabCache(molten);
                 Globals.G.Types.RecalculateCaches();
                 Log.Info("Molten iron uses a glowing marbled look on the hopper load.");
             }

@@ -75,6 +75,7 @@ namespace IronSpan.Save
         {
             if (records == null || records.Count == 0) return;
             IronSpanCargo.EnsurePlaceholderVisuals();
+            GirderLook.EnsureVisuals(); // before any girder car is loaded, or the game shows it empty
 
             var byGuid = SingletonBehaviour<CarSpawner>.Instance.AllCars
                 .Where(c => c != null && c.logicCar != null)

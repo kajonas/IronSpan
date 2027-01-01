@@ -261,7 +261,7 @@ namespace IronSpan.Cargo
                 info.cargoPrefabVariants = new[] { prefab };
                 changed = true;
             }
-            if (changed) { Globals.G.Types.RecalculateCaches(); Log.Info($"Girder cargo uses the {Length:0.0} m plate girder look."); }
+            if (changed) { IronSpanCargo.ResetPrefabCache(girders); Globals.G.Types.RecalculateCaches(); Log.Info($"Girder cargo uses the {Length:0.0} m plate girder look."); }
             _patched = true;
         }
 
