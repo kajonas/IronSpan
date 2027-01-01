@@ -30,7 +30,7 @@ namespace IronSpan.Story
         public const string TaskPrefix = "c4_girder";
         public const string BuildTask = TaskPrefix + "build";
         public const string LoopTrackId = "MF-Z2P";
-        public const int Layout = 5; // 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
+        public const int Layout = 6; // 6: same as 5 with the D3 caboose at the north end (v0.7.5); 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
         public const int Flats = 6;
         public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
@@ -58,7 +58,7 @@ namespace IronSpan.Story
 
         public static void OnSessionStart()
         {
-            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false;
+            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f;
             _nextSpawn = _nextOffer = _nextBuildOffer = 0f;
             CraneSite.Pulled = Press;
         }
@@ -223,7 +223,8 @@ namespace IronSpan.Story
             if (withCaboose) liveries.Add(TrainCarType.CabooseRed.ToV2()); // north end
             float len = liveries.Sum(Len) + 0.3f * liveries.Count;
             const double inset = 22.0; // clear of the south switch (D3 loses 17 m there, D5 14 m)
-            if (!southAtStart) liveries.Reverse();
+            // The game's strict spawner reverses the list: the first livery ends at the FAR (high span) end (fixed v0.7.5).
+            if (southAtStart) liveries.Reverse();
             double start = southAtStart ? inset : span - inset - len;
             if (start < 0) start = 0;
             var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(
@@ -244,7 +245,7 @@ namespace IronSpan.Story
             var cab = spawned.FirstOrDefault(c => c.carLivery?.v1 == TrainCarType.CabooseRed);
             if (cab != null) st.CabooseGuid = cab.CarGUID;
             var fl = spawned.Where(c => c != cab).ToList();
-            if (!southAtStart) fl.Reverse();
+            fl = fl.OrderBy(c => c.transform.position.z).ToList(); // south first
             st.SetCars.AddRange(fl.Select(c => c.CarGUID));
             Log.Info($"Placed {fl.Count} girder flatcars{(cab != null ? " and the caboose (north end)" : "")} on {name} ({rail.name}): {string.Join(", ", spawned.Select(c => c.ID))}.");
             return true;
@@ -269,16 +270,46 @@ namespace IronSpan.Story
             CraneSite.RefreshSlabs();
             if (!_idsLogged) { _idsLogged = true; LogPlatformIds(); }
             if (!Chapter4.GirdersOpen(st)) return;
-            if (st.GirderLayout < Layout && !Migrate(st)) return;
+            if (st.GirderLayout == 5) FixBackwardSet(st);
+            else if (st.GirderLayout < Layout && !Migrate(st)) return;
             KeepSet(st);
             if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
             if (!HaulReady(st))
             {
+                if (st.BuildSpawned) GuardBuildJobs(st);
                 if (st.BuildSpawned && !ModJobs.Has(BuildTask) && Time.time >= _nextBuildOffer) OfferBuild(st);
                 return;
             }
             if (!ModJobs.Has(Task(st)) && Time.time >= _nextOffer) Offer(st);
             if (ModJobs.IsTaken(Task(st))) WatchSpeed(st);
+        }
+
+        /// <summary>
+        /// Once, for v0.7.4 careers (Keith 1 Jan): the D3 set was placed with the caboose at the south end. If the set is
+        /// untouched (no job taken, nothing loaded, caboose still on D3), remove it and its jobs so it is placed again the right way round.
+        /// </summary>
+        private static void FixBackwardSet(Chapter4State st)
+        {
+            st.GirderLayout = Layout;
+            if (!st.BuildSpawned) return;
+            var flats = SetCars(st); var cab = Caboose(st);
+            var guids = new HashSet<string>(st.SetCars ?? new List<string>());
+            if (!string.IsNullOrEmpty(st.CabooseGuid)) guids.Add(st.CabooseGuid);
+            var chains = ModJobs.ChainsWithCars(guids);
+            var d3 = D3Rail(); Track d3t = null;
+            if (d3 != null) RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(d3, out d3t);
+            bool taken = chains.Any(c => c.currentJobInChain.State == JobState.InProgress);
+            if (taken || LoadedFlats(st) > 0 || cab == null || d3t == null || !OnTrack(cab, d3t))
+            {
+                Log.Info("Girder cars: the set has been used already, so it stays as placed (caboose end not changed).");
+                return;
+            }
+            if (ModJobs.Has(BuildTask)) ModJobs.Withdraw(BuildTask, keepCars: true);
+            foreach (var c in chains) ModJobs.WithdrawStray(c);
+            DeleteCars(flats.Concat(new[] { cab }));
+            st.SetCars.Clear(); st.CabooseGuid = null; st.BuildSpawned = false;
+            _nextSpawn = Time.time + 3f; _nextBuildOffer = 0f;
+            Log.Info($"Girder cars: removed the back-to-front set ({flats.Count} flatcars, caboose) and {chains.Count} job(s); placing them again with the caboose at the north end of MF-D3P.");
         }
 
         /// <summary>Once, for saves from earlier girder plans: clear the old cars and jobs, and start the train build.</summary>
@@ -295,6 +326,44 @@ namespace IronSpan.Story
             _nextSpawn = Time.time + 2f;
             Log.Info($"Girder line moved to the train build job: removed the old cars ({old.Count}); six flatcars go on the crane spur, six and the caboose on MF D3.");
             return true;
+        }
+
+        private static float _nextGuard;
+        private static JobChainController _heldBuild;
+
+        /// <summary>
+        /// Bug fix (v0.7.5, Keith 1 Jan): the train build job kept being offered again, piling copies on the MF table.
+        /// Every 3 s: if the mod lost track of its build job but a live job still holds the build cars, take that job back
+        /// instead of offering a new one; remove every other job holding those cars (cars are kept).
+        /// </summary>
+        private static void GuardBuildJobs(Chapter4State st)
+        {
+            if (Time.time < _nextGuard) return;
+            _nextGuard = Time.time + 3f;
+            var guids = new HashSet<string>(st.SetCars ?? new List<string>());
+            if (!string.IsNullOrEmpty(st.CabooseGuid)) guids.Add(st.CabooseGuid);
+            if (guids.Count == 0) return;
+            var chains = ModJobs.ChainsWithCars(guids);
+            if (!ModJobs.Has(BuildTask) && chains.Count > 0)
+            {
+                var held = ModJobs.ChainFor(BuildTask) ?? _heldBuild;
+                var pick = chains.FirstOrDefault(c => c.currentJobInChain.State == JobState.InProgress) ?? chains[0];
+                Log.Warn($"Train build job dropped out of the mod's list (held: {ModJobs.Describe(held)}); taking job {pick.currentJobInChain.ID} back instead of offering a new one.");
+                ModJobs.Adopt(BuildTask, pick);
+            }
+            var mine = ModJobs.ChainFor(BuildTask);
+            if (ModJobs.Has(BuildTask)) _heldBuild = mine;
+            int removed = 0;
+            foreach (var c in chains) if (c != mine) { ModJobs.WithdrawStray(c); removed++; }
+            if (removed > 0) { Log.Warn($"Removed {removed} extra train build job(s); kept {mine?.currentJobInChain?.ID}."); Chapter4.RefreshOrders(); }
+        }
+
+        /// <summary>True when a job holds any of the train build cars (used to stop a stray copy being handed in).</summary>
+        private static bool HoldsBuildCars(Chapter4State st, Job job)
+        {
+            var guids = new HashSet<string>(st.SetCars ?? new List<string>());
+            if (!string.IsNullOrEmpty(st.CabooseGuid)) guids.Add(st.CabooseGuid);
+            return ModJobs.ChainsWithCars(guids).Any(c => c.currentJobInChain == job);
         }
 
         /// <summary>The train build job: all twelve flatcars and the caboose, from the crane spur to the girder siding.</summary>
@@ -336,7 +405,14 @@ namespace IronSpan.Story
         public static bool BuildHandInAllowed(Job job, bool tell)
         {
             var st = State;
-            if (st == null || ModJobs.TaskFor(job) != BuildTask) return true;
+            if (st == null) return true;
+            var task = ModJobs.TaskFor(job);
+            if (task != BuildTask)
+            {
+                if (task != null || HaulReady(st) || !HoldsBuildCars(st, job)) return true;
+                if (tell) Notify.Show("This is a stray copy of the train build job and can't be handed in. It will be removed; use the train build job on the MF table.");
+                return false; // a stray copy holding the build cars never pays
+            }
             var why = BuildNotReady(st);
             if (why == null) return true;
             if (tell && Time.time >= _nextRefuseNote)

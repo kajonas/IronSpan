@@ -27,7 +27,7 @@ namespace IronSpan
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
             Mod = modEntry;
-            Log.Init(modEntry.Logger);
+            Log.Init(modEntry.Logger, modEntry.Path);
 
             try
             {

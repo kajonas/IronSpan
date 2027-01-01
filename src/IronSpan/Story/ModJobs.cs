@@ -288,6 +288,56 @@ namespace IronSpan.Story
             return list.OrderByDescending(t => yto.GetFreeSpaceOnTrack(t)).FirstOrDefault();
         }
 
+        /// <summary>The chain the mod holds for a task, alive or not (for diagnostics).</summary>
+        public static JobChainController ChainFor(string taskId) => Live.TryGetValue(taskId, out var c) ? c : null;
+
+        /// <summary>Why a held chain no longer counts as alive.</summary>
+        public static string Describe(JobChainController c) =>
+            c == null ? "none" : $"chain GO {(c.jobChainGO != null ? "ok" : "gone")}, job {c.currentJobInChain?.ID ?? "none"} state {c.currentJobInChain?.State.ToString() ?? "-"}";
+
+        /// <summary>Every live job chain in any station (on the board or taken) that holds any of these cars.</summary>
+        public static List<JobChainController> ChainsWithCars(HashSet<string> carGuids)
+        {
+            var list = new List<JobChainController>();
+            if (carGuids == null || carGuids.Count == 0) return list;
+            foreach (var s in StationController.allStations ?? new List<StationController>())
+            {
+                var chains = s?.ProceduralJobsController?.GetCurrentJobChains();
+                if (chains == null) continue;
+                foreach (var c in chains)
+                    if (IsAlive(c) && !list.Contains(c) && c.carsForJobChain != null && c.carsForJobChain.Any(car => car != null && carGuids.Contains(car.carGuid)))
+                        list.Add(c);
+            }
+            foreach (var c in Live.Values) // chains the mod holds even if no station lists them
+                if (IsAlive(c) && !list.Contains(c) && c.carsForJobChain != null && c.carsForJobChain.Any(car => car != null && carGuids.Contains(car.carGuid)))
+                    list.Add(c);
+            return list;
+        }
+
+        /// <summary>Takes a live chain back under a task (it had dropped out of the mod's list).</summary>
+        public static void Adopt(string taskId, JobChainController chain) => Track(taskId, chain);
+
+        /// <summary>Removes a stray chain that isn't the task's own: off the board if available, abandoned if taken. Cars are kept.</summary>
+        public static void WithdrawStray(JobChainController chain)
+        {
+            if (chain == null || Live.Values.Contains(chain) || !IsAlive(chain)) return;
+            var job = chain.currentJobInChain;
+            try
+            {
+                if (job != null && job.State == JobState.InProgress) SingletonBehaviour<JobsManager>.Instance.AbandonJob(job);
+                else if (job != null && job.State == JobState.Available)
+                {
+                    foreach (var overview in UnityEngine.Object.FindObjectsOfType<JobOverview>())
+                        if (overview != null && overview.job == job) overview.DestroyJobOverview();
+                    StationController.allStations.FirstOrDefault(s => s.logicStation?.availableJobs?.Contains(job) == true)
+                        ?.logicStation.availableJobs.Remove(job);
+                    job.ExpireJob();
+                }
+                Log.Info($"Removed stray job {job?.ID} that held Iron Span cars.");
+            }
+            catch (Exception e) { Log.Warn($"Removing stray job {job?.ID}: {e.Message}"); }
+        }
+
         private static void Track(string taskId, JobChainController chain)
         {
             if (Live.TryGetValue(taskId, out var old) && old != null && old != chain) Unhook(old);
