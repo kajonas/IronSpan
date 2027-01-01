@@ -130,16 +130,24 @@ namespace IronSpan.Story
             if (cars.Count == Flats + 1) { _shortChecks = 0; return; }
             if (Time.time < _nextSpawn) return;
             _nextSpawn = Time.time + 30f;
-            if (st.GirderPhase == PhaseLoaded || ModJobs.Has(Task(st))) return; // never swap cars during a run
+            if (ModJobs.IsTaken(Task(st))) return; // never swap cars during a run
             var track = Spur;
             if (track == null) return;
+            // Keith (2027-01-01): a save came back with only 4 of the 7 set cars, LOADED, and the line stuck there.
+            // A broken set that still stands on the spur with no job taken is now replaced by a fresh empty set.
+            if ((st.GirderPhase == PhaseLoaded || ModJobs.Has(Task(st))) && (cars.Count == 0 || cars.Any(c => !OnTrack(c, track)))) return;
             if (cars.Count > 0 && ++_shortChecks < 3) { Log.Warn($"Only {cars.Count} of the {Flats + 1} girder set cars found; checking again in 30 s."); return; }
             if (cars.Count > 0)
             {
                 _shortChecks = 0;
+                Log.Warn($"Only {cars.Count} of the {Flats + 1} girder set cars are left ({string.Join(", ", cars.Select(c => c.ID))}, {(st.GirderPhase == PhaseLoaded ? "loaded" : "empty")}); replacing the set with a fresh empty one.");
+                if (ModJobs.Has(Task(st))) ModJobs.Withdraw(Task(st));
+                cars = SetCars(st);
                 foreach (var c in cars) c.preventDelete = false;
-                SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
+                if (cars.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
                 st.SetCars.Clear();
+                st.GirderPhase = PhaseEmpty; st.OverSeconds = 0f;
+                _nextSpawn = Time.time + 3f;
                 return;
             }
             var blockers = CarsOnSpur(null);
