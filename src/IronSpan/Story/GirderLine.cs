@@ -17,15 +17,18 @@ using UnityEngine;
 namespace IronSpan.Story
 {
     /// <summary>
-    /// Chapter 4, stage 3: the girder line. A set of a caboose (against the bumper) and six empty stake flatcars stands on
-    /// the girder spur MF-Z1P. Stopped there, pulling the CRANE panel's lever has the gantry crane set a girder on each
-    /// flatcar; then a girder job (Machine Factory to Goods Factory, oversize) goes on the board at the MF office.
-    /// Oversize rules: 40 km/h with girders aboard (counted above 45 km/h, 10% of the pay for every 10 s over) and the
-    /// caboose must run with the train as the pilot car (otherwise half pay). Three loads finish Chapter 4.
+    /// Chapter 4, stage 3: the girder line (12-car plan, Keith 2027-01-01). Six empty stake flatcars stand on the girder
+    /// spur MF-Z1P; pulling the CRANE panel's lever has the gantry crane set a girder on each. The player parks the loaded
+    /// six on the girder loop MF-Z2P (east of the main line south of MF) against the caboose waiting there; a fresh six
+    /// appear at the crane. With two loads (12 flatcars) on the loop, ONE oversize girder job goes on the board at the MF
+    /// office: MF-Z2P to GF-D5I. Oversize rules: 40 km/h (counted above 45 km/h, 10% of the pay for every 10 s over) and
+    /// the caboose must run with the train as the pilot car (otherwise half pay).
     /// </summary>
     internal static class GirderLine
     {
         public const string TaskPrefix = "c4_girder";
+        public const string LoopTrackId = "MF-Z2P";
+        public const int Layout = 2;
         public const int Flats = 6;
         public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
@@ -48,7 +51,10 @@ namespace IronSpan.Story
         }
         private static readonly Dictionary<string, float> SettledPay = new Dictionary<string, float>();
 
-        public static string Task(Chapter4State st) => TaskPrefix + Math.Min((st?.GirderLoadsDone ?? 0) + 1, Chapter4.GirderLoadsNeeded);
+        public static string Task(Chapter4State st) => TaskPrefix + "1"; // one haul of all the loads
+        public static bool HaulReady(Chapter4State st) => st != null && st.GirderLoadsDone >= Chapter4.GirderLoadsNeeded;
+        public static int TotalFlats => Flats * Chapter4.GirderLoadsNeeded;
+        private static Track Loop => Chapter3.TrackById(LoopTrackId);
         private static CargoType Girders => IronSpanCargo.Find(IronSpanCargo.Girders)?.v1 ?? CargoType.None;
         private static Track Spur => Chapter3.TrackById(CraneSite.TrackId);
 
@@ -65,26 +71,17 @@ namespace IronSpan.Story
             CraneSite.Clear();
         }
 
-        /// <summary>Length of the caboose and six flatcars, for placing the panel by the loco end.</summary>
+        /// <summary>Length of the six flatcars, for placing the panel by the loco end.</summary>
         public static float ExpectedSetLength()
         {
             try
             {
-                return SetLiveries(false).Sum(l => l.prefab.GetComponent<TrainCar>().Bounds.size.z) + 0.6f * Flats;
+                return SetLiveries().Sum(l => l.prefab.GetComponent<TrainCar>().Bounds.size.z) + 0.6f * Flats;
             }
-            catch { return 6 * 14f + 9f; }
+            catch { return 6 * 18.1f + 4f; }
         }
 
-        private static List<TrainCarLivery> SetLiveries(bool cabooseLast)
-        {
-            var flats = Enumerable.Repeat(TrainCarType.FlatbedStakes.ToV2(), Flats).ToList();
-            var cab = TrainCarType.CabooseRed.ToV2();
-            var list = new List<TrainCarLivery>();
-            if (!cabooseLast) list.Add(cab);
-            list.AddRange(flats);
-            if (cabooseLast) list.Add(cab);
-            return list;
-        }
+        private static List<TrainCarLivery> SetLiveries() => Enumerable.Repeat(TrainCarType.FlatbedStakes.ToV2(), Flats).ToList();
 
         // ---------------- the set ----------------
 
@@ -99,8 +96,19 @@ namespace IronSpan.Story
             return st.SetCars.Where(byGuid.ContainsKey).Select(g => byGuid[g]).ToList();
         }
 
-        public static TrainCar Caboose(Chapter4State st) => SetCars(st).FirstOrDefault(c => c.carLivery?.v1 == TrainCarType.CabooseRed);
+        private static List<TrainCar> ByGuids(IEnumerable<string> guids)
+        {
+            var list = guids?.ToList() ?? new List<string>();
+            if (list.Count == 0) return new List<TrainCar>();
+            var all = SingletonBehaviour<CarSpawner>.Instance?.AllCars;
+            if (all == null) return new List<TrainCar>();
+            var byGuid = new Dictionary<string, TrainCar>();
+            foreach (var c in all) if (c != null && c.logicCar != null && list.Contains(c.CarGUID)) byGuid[c.CarGUID] = c;
+            return list.Where(byGuid.ContainsKey).Select(g => byGuid[g]).ToList();
+        }
+        public static TrainCar Caboose(Chapter4State st) => string.IsNullOrEmpty(st?.CabooseGuid) ? null : ByGuids(new[] { st.CabooseGuid }).FirstOrDefault();
         public static List<TrainCar> FlatCars(Chapter4State st) => SetCars(st).Where(c => c.carLivery?.v1 != TrainCarType.CabooseRed).ToList();
+        public static List<TrainCar> StagedCars(Chapter4State st) => ByGuids(st?.StagedCars);
 
         private static bool OnTrack(TrainCar c, Track t) => c?.logicCar != null && (c.logicCar.CurrentTrack == t || c.logicCar.FrontBogieTrack == t || c.logicCar.RearBogieTrack == t);
 
@@ -116,18 +124,11 @@ namespace IronSpan.Story
         {
             var cars = SetCars(st);
             foreach (var c in cars) c.preventDelete = true;
-            if (cars.Count == Flats + 1 && _flips < 2 && CabooseAtSwitchEnd(cars) && st.GirderPhase == PhaseEmpty && !ModJobs.Has(Task(st)) && cars.All(c => c.GetAbsSpeed() < 0.1f))
-            {
-                // Keith (2027-01-01): the caboose belongs against the bumper. An idle set the wrong way round is replaced once.
-                _flip = !_flip; _flips++;
-                Log.Info($"The girder set's caboose stands at the switch end; replacing the set (car order flipped: {_flip}).");
-                foreach (var c in cars) c.preventDelete = false;
-                SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
-                st.SetCars.Clear();
-                _nextSpawn = Time.time + 2f;
-                return;
-            }
-            if (cars.Count == Flats + 1) { _shortChecks = 0; return; }
+            foreach (var c in StagedCars(st)) c.preventDelete = true;
+            KeepCaboose(st);
+            if (cars.Count == Flats && st.GirderPhase == PhaseLoaded && TryStage(st, cars)) return;
+            if (HaulReady(st)) return; // all loads are on the loop: no more sets at the crane
+            if (cars.Count == Flats) { _shortChecks = 0; return; }
             if (Time.time < _nextSpawn) return;
             _nextSpawn = Time.time + 30f;
             if (ModJobs.IsTaken(Task(st))) return; // never swap cars during a run
@@ -136,12 +137,11 @@ namespace IronSpan.Story
             // Keith (2027-01-01): a save came back with only 4 of the 7 set cars, LOADED, and the line stuck there.
             // A broken set that still stands on the spur with no job taken is now replaced by a fresh empty set.
             if ((st.GirderPhase == PhaseLoaded || ModJobs.Has(Task(st))) && (cars.Count == 0 || cars.Any(c => !OnTrack(c, track)))) return;
-            if (cars.Count > 0 && ++_shortChecks < 3) { Log.Warn($"Only {cars.Count} of the {Flats + 1} girder set cars found; checking again in 30 s."); return; }
+            if (cars.Count > 0 && ++_shortChecks < 3) { Log.Warn($"Only {cars.Count} of the {Flats} girder set flatcars found; checking again in 30 s."); return; }
             if (cars.Count > 0)
             {
                 _shortChecks = 0;
-                Log.Warn($"Only {cars.Count} of the {Flats + 1} girder set cars are left ({string.Join(", ", cars.Select(c => c.ID))}, {(st.GirderPhase == PhaseLoaded ? "loaded" : "empty")}); replacing the set with a fresh empty one.");
-                if (ModJobs.Has(Task(st))) ModJobs.Withdraw(Task(st));
+                Log.Warn($"Only {cars.Count} of the {Flats} girder set flatcars are left ({string.Join(", ", cars.Select(c => c.ID))}, {(st.GirderPhase == PhaseLoaded ? "loaded" : "empty")}); replacing the set with a fresh empty one.");
                 cars = SetCars(st);
                 foreach (var c in cars) c.preventDelete = false;
                 if (cars.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
@@ -158,14 +158,14 @@ namespace IronSpan.Story
                 if (Time.time >= _nextBlockedNote)
                 {
                     _nextBlockedNote = Time.time + 300f;
-                    Notify.Show($"The girder set (a caboose and six flatcars) can't be placed: the girder spur ({CraneSite.TrackId}) has other cars on it ({string.Join(", ", blockers)}). Move them off the spur and the set appears within 30 seconds.");
+                    Notify.Show($"The girder set (six flatcars) can't be placed: the girder spur ({CraneSite.TrackId}) has other cars on it ({string.Join(", ", blockers)}). Move them off the spur and the set appears within 30 seconds.");
                 }
                 return;
             }
             var rail = track.RailTrack();
             double span = rail.GetKinkedPointSet().span;
             bool switchAtStart = rail.inBranch != null && rail.inBranch.track != null;
-            var liveries = SetLiveries(cabooseLast: switchAtStart ^ _flip); // the caboose goes against the bumper
+            var liveries = SetLiveries(); // against the bumper
             float trainLen = liveries.Sum(l => l.prefab.GetComponent<TrainCar>().Bounds.size.z) + 0.3f * liveries.Count;
             double start = switchAtStart ? span - 2.5 - trainLen : 2.5;
             if (start < 0) start = 0;
@@ -177,13 +177,12 @@ namespace IronSpan.Story
                 Log.Warn($"Couldn't place the girder set on {CraneSite.TrackId} (track {span:0.0} m, set {trainLen:0.0} m, start {start:0.0} m); trying again in 30 s.");
                 return;
             }
-            var cab = spawned.First(c => c.carLivery?.v1 == TrainCarType.CabooseRed);
-            st.SetCars = new[] { cab }.Concat(spawned.Where(c => c != cab)).Select(c => c.CarGUID).ToList();
+            st.SetCars = spawned.Select(c => c.CarGUID).ToList();
             st.GirderPhase = PhaseEmpty; st.OverSeconds = 0f;
             foreach (var c in spawned) c.preventDelete = true;
             CraneSite.SetDisplay(CraneSite.IdleText());
-            Log.Info($"Spawned the girder set on {CraneSite.TrackId}: caboose {cab.ID}, flatcars {string.Join(", ", spawned.Where(c => c != cab).Select(c => c.ID))}.");
-            Notify.Show($"A caboose and six empty stake flatcars, the girder set, stand under the gantry crane on the girder spur ({CraneSite.TrackId}). " +
+            Log.Info($"Spawned the girder set on {CraneSite.TrackId}: flatcars {string.Join(", ", spawned.Select(c => c.ID))}.");
+            Notify.Show($"Six empty stake flatcars (girder load {st.GirderLoadsDone + 1} of {Chapter4.GirderLoadsNeeded}) stand under the gantry crane on the girder spur ({CraneSite.TrackId}). " +
                         "Couple up, keep the train still, and pull the CRANE panel's lever to load the girders.", 15f);
         }
 
@@ -191,7 +190,7 @@ namespace IronSpan.Story
         public static string BlockedText()
         {
             var st = State;
-            if (st == null || SetCars(st).Count == Flats + 1) return null;
+            if (st == null || HaulReady(st) || SetCars(st).Count == Flats) return null;
             var names = CarsOnSpur(SetCars(st));
             return names.Count == 0 ? null : $"Blocked: {string.Join(", ", names)} on the girder spur ({CraneSite.TrackId}); move {(names.Count == 1 ? "it" : "them")} off and the set appears within 30 s.";
         }
@@ -206,25 +205,100 @@ namespace IronSpan.Story
             CraneSite.Update(look);
             CraneSite.RefreshSlabs();
             if (!Chapter4.GirdersOpen(st)) return;
+            if (st.GirderLayout < Layout && !Migrate(st)) return;
             KeepSet(st);
             if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
-            if (st.GirderPhase == PhaseLoaded)
+            if (HaulReady(st))
             {
                 if (!ModJobs.Has(Task(st)) && Time.time >= _nextOffer) Offer(st);
-                WatchSpeed(st);
+                if (ModJobs.IsTaken(Task(st))) WatchSpeed(st);
             }
         }
+
+        /// <summary>Once, for saves from the three-load plan: clear the old set and job, and start the 12-car plan.</summary>
+        private static bool Migrate(Chapter4State st)
+        {
+            if (ModJobs.IsTaken(Task(st))) return false; // an old girder job is running: wait until it's done or abandoned
+            if (ModJobs.Has(Task(st))) ModJobs.Withdraw(Task(st));
+            var old = SetCars(st).Concat(StagedCars(st)).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).Where(c => c != null).Distinct().ToList();
+            foreach (var c in old) c.preventDelete = false;
+            if (old.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(old, forceInstantDestroy: true);
+            st.SetCars.Clear(); st.StagedCars = new List<string>(); st.CabooseGuid = null;
+            st.GirderLoadsDone = 0; st.GirderPhase = PhaseEmpty; st.OverSeconds = 0f;
+            st.GirderLayout = Layout;
+            _nextSpawn = Time.time + 2f;
+            Log.Info($"Girder line moved to the 12-car plan: removed the old set ({old.Count} car(s)); a fresh set goes on the spur and the caboose on the girder loop ({LoopTrackId}).");
+            return true;
+        }
+
+        /// <summary>The pilot caboose waits at the north end of the girder loop, where the first load is pushed against it.</summary>
+        private static void KeepCaboose(Chapter4State st)
+        {
+            var cab = Caboose(st);
+            if (cab != null) { cab.preventDelete = true; return; }
+            if (Time.time < _nextCaboose) return;
+            _nextCaboose = Time.time + 30f;
+            var loop = Loop;
+            if (loop == null) { Log.Warn($"The girder loop {LoopTrackId} isn't in the game (is the Iron Span track scene installed?); the caboose waits."); return; }
+            var rail = loop.RailTrack();
+            var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(new List<TrainCarLivery> { TrainCarType.CabooseRed.ToV2() }, rail,
+                preventAutoCoupleOnLastcars: true, applyHandbrakeOnLastCars: true, startSpan: CabooseSpan, randomCarOrientation: false);
+            if (spawned == null || spawned.Count != 1)
+            {
+                if (spawned != null) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(spawned, forceInstantDestroy: true);
+                Log.Warn($"Couldn't place the pilot caboose on the girder loop {LoopTrackId}; trying again in 30 s.");
+                return;
+            }
+            st.CabooseGuid = spawned[0].CarGUID; spawned[0].preventDelete = true;
+            Log.Info($"Pilot caboose {spawned[0].ID} placed at the north end of the girder loop {LoopTrackId}.");
+        }
+        /// <summary>Metres from the loop track's north end: just clear of the main line (measured 15.5 m).</summary>
+        private const double CabooseSpan = 17.0;
+        private static float _nextCaboose;
+
+        /// <summary>A loaded six standing still on the girder loop is parked: it joins the staged cars.</summary>
+        private static bool TryStage(Chapter4State st, List<TrainCar> cars)
+        {
+            var loop = Loop;
+            if (loop == null || !cars.All(c => c.logicCar.CurrentCargoTypeInCar == Girders && OnTrack(c, loop) && c.GetAbsSpeed() < 0.1f)) return false;
+            if (st.StagedCars == null) st.StagedCars = new List<string>();
+            st.StagedCars.AddRange(cars.Select(c => c.CarGUID));
+            st.SetCars.Clear();
+            st.GirderPhase = PhaseEmpty;
+            st.GirderLoadsDone++;
+            _nextSpawn = Time.time + 5f; _nextOffer = 0f;
+            Log.Info($"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} parked on the girder loop {LoopTrackId} ({string.Join(", ", cars.Select(c => c.ID))}).");
+            CraneSite.SetDisplay(CraneSite.IdleText());
+            if (!HaulReady(st))
+                Notify.Progress(Chapter4.LicenseName, $"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} is parked on the girder loop ({LoopTrackId}). " +
+                    $"Six fresh flatcars are waiting under the gantry crane on the girder spur ({CraneSite.TrackId}) for load {st.GirderLoadsDone + 1}.", 15f);
+            else
+            {
+                var why = Offer(st);
+                Notify.Progress(Chapter4.LicenseName, $"All {TotalFlats} girder flatcars are on the girder loop ({LoopTrackId}). Couple them up with the caboose at the rear, take the girder job at the Machine Factory office " +
+                    $"and run them to the Goods Factory (GF). Oversize rules: no faster than {SpeedLimitKmh:0} km/h (10% of the pay for every 10 s over), and the caboose runs with the train as the pilot car, or the job pays half." +
+                    (why != null ? " (The job appears on the board shortly.)" : ""), 20f);
+            }
+            Chapter4.RefreshOrders();
+            return true;
+        }
+
+        /// <summary>The girder haul's destination: GF's arrival track D5I (324 m free for the 240 m train).</summary>
+        public const string GirderDestTrack = "GF-D5I";
 
         private static string Offer(Chapter4State st)
         {
             _nextOffer = Time.time + 30f;
-            var flats = FlatCars(st);
-            if (flats.Count != Flats) return "the set isn't complete";
+            var flats = StagedCars(st);
+            if (flats.Count != TotalFlats) return $"only {flats.Count} of the {TotalFlats} girder flatcars are around";
             var mf = StationController.GetStationByYardID(Chapter4.FactoryYard);
             var gf = StationController.GetStationByYardID(Chapter4.GirderDestYard);
-            var start = flats[0].logicCar.CurrentTrack ?? Spur;
-            var why = ModJobs.CreateForCarsTo(Task(st), mf, gf, start, null, flats, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 1.5f);
-            if (why != null) Log.Warn($"Could not offer girder load {st.GirderLoadsDone + 1}: {why}. Trying again in 30 s.");
+            var start = flats[0].logicCar.CurrentTrack ?? Loop ?? Spur;
+            var dest = Chapter3.TrackById(GirderDestTrack);
+            st.OverSeconds = 0f;
+            var why = ModJobs.CreateForCarsTo(Task(st), mf, gf, start, dest, flats, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 1.5f);
+            if (why != null) Log.Warn($"Could not offer the girder haul: {why}. Trying again in 30 s.");
+            else Log.Info($"Girder haul offered: {flats.Count} flatcars {start?.ID?.FullDisplayID} -> {dest?.ID?.FullDisplayID ?? "GF"}, job {ModJobs.JobFor(Task(st))?.ID}.");
             return why;
         }
 
@@ -237,9 +311,10 @@ namespace IronSpan.Story
             if (!Chapter4.CraneRepaired(st)) { Notify.Show("The girder crane is out of service: its hoist gearbox failed. Crane parts are on order (see your Work Order, Oversize Load).", 8f); return; }
             if (!Chapter4.GirdersOpen(st)) { Notify.Show(st.Complete ? "All the girders for the viaduct are delivered." : "The crane works, but the welding shop needs its argon, acetylene and tools before the first girders are ready.", 8f); return; }
             if (_busy) return;
-            if (st.GirderPhase == PhaseLoaded) { Notify.Show("These flatcars are already loaded. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF).", 8f); return; }
+            if (HaulReady(st)) { Notify.Show($"All {TotalFlats} girder flatcars are loaded. Take the girder job at the Machine Factory office and run the train from the girder loop ({LoopTrackId}) to the Goods Factory.", 8f); return; }
+            if (st.GirderPhase == PhaseLoaded) { Notify.Show($"These flatcars are already loaded. Park them on the girder loop ({LoopTrackId}), pushed up against the caboose, and six fresh flatcars appear here.", 8f); return; }
             var cars = SetCars(st);
-            if (cars.Count != Flats + 1) { Notify.Show("The girder set isn't on the spur yet. " + (BlockedText() ?? "It's being placed; try again in 30 seconds."), 8f); return; }
+            if (cars.Count != Flats) { Notify.Show("The girder set isn't on the spur yet. " + (BlockedText() ?? "It's being placed; try again in 30 seconds."), 8f); return; }
             var track = Spur;
             var flats = FlatCars(st);
             int on = flats.Count(c => OnTrack(c, track));
@@ -306,12 +381,10 @@ namespace IronSpan.Story
             st.GirderPhase = PhaseLoaded; st.OverSeconds = 0f;
             _overRun = 0f;
             _busy = false;
-            _nextOffer = 0f;
-            var why = Offer(st);
-            Log.Info($"Girder load {st.GirderLoadsDone + 1}: loaded{(why == null ? $", job {ModJobs.JobFor(Task(st))?.ID} offered" : $"; job not offered yet ({why})")}.");
-            CraneSite.SetDisplay($"ALL {Flats} CARS LOADED\n\nOVERSIZE: 40 km/h max.\nCaboose runs with the train.\nTake the job at the MF office.");
-            Notify.Show($"All {Flats} flatcars carry bridge girders. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF). " +
-                        $"Oversize rules: no faster than {SpeedLimitKmh:0} km/h (10% of the pay for every 10 s over), and keep the caboose in the train as the pilot car, or the job pays half.", 20f);
+            Log.Info($"Girder load {st.GirderLoadsDone + 1} of {Chapter4.GirderLoadsNeeded}: loaded.");
+            CraneSite.SetDisplay($"ALL {Flats} CARS LOADED\n\nPark them on the\ngirder loop ({LoopTrackId})\nagainst the caboose.");
+            Notify.Show($"All {Flats} flatcars carry bridge girders (load {st.GirderLoadsDone + 1} of {Chapter4.GirderLoadsNeeded}). Park them on the girder loop ({LoopTrackId}), east of the main line just south of the Machine Factory: " +
+                        "pull them south past the loop's far switch, then push them north into the loop " + (st.GirderLoadsDone == 0 ? "until they couple to the caboose" : "until they couple to the first load") + ", and stop. Keep it gentle: girders are oversize.", 20f);
             Chapter4.RefreshOrders();
         }
 
@@ -350,7 +423,7 @@ namespace IronSpan.Story
 
         private static void WatchSpeed(Chapter4State st)
         {
-            var flats = FlatCars(st).Where(c => c != null && c.logicCar.CurrentCargoTypeInCar == Girders).ToList();
+            var flats = StagedCars(st).Where(c => c != null && c.logicCar.CurrentCargoTypeInCar == Girders).ToList();
             if (flats.Count == 0) return;
             float kmh = flats.Max(c => c.GetAbsSpeed()) * 3.6f;
             if (kmh <= CountAboveKmh) { _overRun = 0f; return; }
@@ -372,7 +445,7 @@ namespace IronSpan.Story
         public static bool PilotWithTrain(Chapter4State st)
         {
             var cab = Caboose(st);
-            var flat = FlatCars(st).FirstOrDefault();
+            var flat = StagedCars(st).FirstOrDefault() ?? FlatCars(st).FirstOrDefault();
             return cab != null && flat != null && cab.trainset != null && cab.trainset == flat.trainset;
         }
 
@@ -396,29 +469,23 @@ namespace IronSpan.Story
             float speed = SpeedFactor(st);
             float factor = speed * (pilot ? 1f : 0.5f);
             if (job != null) SettledPay[job.ID] = factor;
-            var cars = SetCars(st);
-            // The girders stay at the Goods Factory: empty the flatcars and let the set go (a fresh set waits at the crane).
+            // The girders stay at the Goods Factory: empty the flatcars and let them and the caboose go.
+            var cars = StagedCars(st).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).ToList();
             foreach (var c in cars)
             {
                 if (c == null) continue;
                 if (c.logicCar.CurrentCargoTypeInCar != CargoType.None) TorpedoRuns.EmptyCarPublic(c);
                 c.preventDelete = false;
             }
-            st.SetCars.Clear();
+            st.StagedCars = new List<string>(); st.CabooseGuid = null;
             st.GirderPhase = PhaseEmpty;
             float over = st.OverSeconds;
             st.OverSeconds = 0f;
-            st.GirderLoadsDone++;
-            _nextSpawn = Time.time + 5f;
-            Log.Info($"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} delivered (pay {factor:P0}: speed {speed:P0}, over {over:0} s, pilot caboose {(pilot ? "with the train" : "missing")}).");
+            Log.Info($"Girder haul delivered (pay {factor:P0}: speed {speed:P0}, over {over:0} s, pilot caboose {(pilot ? "with the train" : "missing")}).");
             string pay = factor >= 0.999f ? "full pay" : $"{Mathf.RoundToInt(factor * 100f)}% pay" +
                 (speed < 0.999f ? $" ({over:0} s over the limit)" : "") + (!pilot ? " (no pilot caboose with the train: half pay)" : "");
             CraneSite.SetDisplay(CraneSite.IdleText());
-            if (st.GirderLoadsDone < Chapter4.GirderLoadsNeeded)
-                Notify.Progress(Chapter4.LicenseName, $"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} is at the Goods Factory, {pay}. " +
-                    $"A fresh caboose and six flatcars are waiting under the gantry crane on the girder spur ({CraneSite.TrackId}) for load {st.GirderLoadsDone + 1}.", 15f);
-            else
-                Chapter4.OnGirdersDone(pay);
+            Chapter4.OnGirdersDone(pay);
         }
 
         // ---------------- order text ----------------
@@ -426,8 +493,9 @@ namespace IronSpan.Story
         public static string Now(Chapter4State st)
         {
             if (!Chapter4.GirdersOpen(st)) return "";
-            if (st.GirderPhase != PhaseLoaded) return $", load {st.GirderLoadsDone + 1}: load the set at the crane ({CraneSite.TrackId})";
-            return $", load {st.GirderLoadsDone + 1} is LOADED: run it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
+            if (HaulReady(st)) return $", all {TotalFlats} flatcars on the loop ({LoopTrackId}): run them to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
+            if (st.GirderPhase != PhaseLoaded) return $", load {st.GirderLoadsDone + 1} of {Chapter4.GirderLoadsNeeded}: load the flatcars at the crane ({CraneSite.TrackId})";
+            return $", load {st.GirderLoadsDone + 1} of {Chapter4.GirderLoadsNeeded} is LOADED: park it on the loop ({LoopTrackId})";
         }
 
         // ---------------- removal ----------------
@@ -435,16 +503,17 @@ namespace IronSpan.Story
         public static int DeleteSet()
         {
             var st = State;
-            var cars = SetCars(st);
+            if (st == null) return 0;
+            var cars = SetCars(st).Concat(StagedCars(st)).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).Where(c => c != null).Distinct().ToList();
+            st.SetCars.Clear(); st.StagedCars = new List<string>(); st.CabooseGuid = null;
+            st.GirderPhase = PhaseEmpty;
             if (cars.Count == 0) return 0;
             foreach (var c in cars) c.preventDelete = false;
             SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(cars, forceInstantDestroy: true);
-            st.SetCars.Clear();
-            st.GirderPhase = PhaseEmpty;
             return cars.Count;
         }
 
-        public static void ForgetSet(Chapter4State st) { foreach (var c in SetCars(st)) c.preventDelete = false; }
+        public static void ForgetSet(Chapter4State st) { foreach (var c in SetCars(st).Concat(StagedCars(st))) c.preventDelete = false; if (Caboose(st) != null) Caboose(st).preventDelete = false; }
 
         // ---------------- test buttons ----------------
 
@@ -452,7 +521,7 @@ namespace IronSpan.Story
         {
             var st = State;
             if (!Chapter4.GirdersOpen(st)) return "The girder line isn't open (stock the welding shop first: add-100-t buttons).";
-            if (st.GirderPhase == PhaseLoaded) return "The set is already loaded.";
+            if (st.GirderPhase == PhaseLoaded || HaulReady(st)) return "The set is already loaded.";
             if (CraneSite.PlayerDistanceToPanel() > 60f) return "Stand within 60 m of the CRANE panel (girder spur MF-Z1P).";
             Press();
             return "Pressed the CRANE panel.";
@@ -465,13 +534,13 @@ namespace IronSpan.Story
             _nextSpawn = 0f; _shortChecks = 3;
             KeepSet(st);
             int n = SetCars(st).Count;
-            return $"Girder set: {n} of {Flats + 1} cars on {CraneSite.TrackId}." + (n < Flats + 1 ? " " + (BlockedText() ?? "The game refused the spot; see the log.") : "");
+            return $"Girder set: {n} of {Flats} flatcars on {CraneSite.TrackId}." + (n < Flats ? " " + (BlockedText() ?? "The game refused the spot; see the log.") : "");
         }
 
         public static string DevOverspeed()
         {
             var st = State;
-            if (st == null || st.GirderPhase != PhaseLoaded) return "No girder load is on its way (load the set first).";
+            if (st == null || !HaulReady(st)) return "The girder haul hasn't started (park both loads on the loop first).";
             st.OverSeconds += 10f;
             return $"Added 10 s over the limit: the girder job now pays {Mathf.RoundToInt(SpeedFactor(st) * 100f)}% (before the pilot caboose check).";
         }
@@ -481,20 +550,31 @@ namespace IronSpan.Story
             var st = State;
             if (!Chapter4.GirdersOpen(st)) return "The girder line isn't open.";
             var task = Task(st);
+            if (!HaulReady(st))
+            {
+                // Test: count the set at the crane as parked on the loop (it stays where it is).
+                if (st.GirderPhase != PhaseLoaded) return "Load the set at the crane first.";
+                var set = SetCars(st);
+                if (st.StagedCars == null) st.StagedCars = new List<string>();
+                st.StagedCars.AddRange(set.Select(c => c.CarGUID)); st.SetCars.Clear(); st.GirderPhase = PhaseEmpty; st.GirderLoadsDone++;
+                _nextSpawn = Time.time + 5f; _nextOffer = 0f;
+                Chapter4.RefreshOrders();
+                return $"Counted girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} as parked on the loop (cars left where they are).";
+            }
             var job = ModJobs.JobFor(task);
             ModJobs.Withdraw(task, keepCars: true);
             OnDelivered(task, job);
-            return $"Counted girder load {st.GirderLoadsDone} as delivered.";
+            return "Counted the girder haul as delivered.";
         }
 
         public static string Status()
         {
             var st = State;
             if (st == null) return "-";
-            return $"Girder loads {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} · set {SetCars(st).Count} of {Flats + 1} cars · " +
-                   $"{(st.GirderPhase == PhaseLoaded ? $"LOADED, {st.OverSeconds:0} s over, pilot {(PilotWithTrain(st) ? "with train" : "not with train")}" : "empty")} · " +
+            return $"Girder loads parked {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} ({StagedCars(st).Count} on the loop) · set {SetCars(st).Count} of {Flats} flatcars · caboose {(Caboose(st) != null ? Caboose(st).ID : "none")} · " +
+                   $"{(HaulReady(st) ? $"HAUL, {st.OverSeconds:0} s over, pilot {(PilotWithTrain(st) ? "with train" : "not with train")}" : st.GirderPhase == PhaseLoaded ? "set LOADED" : "set empty")} · " +
                    $"crane {(CraneSite.Built ? "built" : "not built")}, panel {(CraneSite.Panel != null ? "ready" : "missing")}" +
-                   (Chapter4.GirdersOpen(st) && SetCars(st).Count < Flats + 1 && BlockedText() is string b ? " · " + b : "");
+                   (Chapter4.GirdersOpen(st) && SetCars(st).Count < Flats && BlockedText() is string b ? " · " + b : "");
         }
     }
 

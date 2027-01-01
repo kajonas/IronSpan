@@ -97,6 +97,11 @@ namespace IronSpan.Save
         public int GirderPhase;
         /// <summary>Seconds the loaded set has run over the oversize limit on this load.</summary>
         public float OverSeconds;
+        /// <summary>2 = the 12-car plan (Keith, 2027-01-01): SetCars holds only the six crane flatcars, the caboose waits on the
+        /// girder loop, and loaded flatcars parked there are in StagedCars. Older saves are reset to this once.</summary>
+        public int GirderLayout;
+        public string CabooseGuid;
+        public List<string> StagedCars = new List<string>();
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>

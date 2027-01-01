@@ -24,7 +24,7 @@ namespace IronSpan.Story
         public const string FactoryYard = "MF";
         public const string GirderDestYard = "GF";
         public const string LicenseName = "Oversize Load";
-        public const int GirderLoadsNeeded = 3;
+        public const int GirderLoadsNeeded = 2; // Keith (2027-01-01): two crane loads of 6, parked on the girder loop, then one 12-car haul
 
         /// <summary>One stockpile line: a group of cargo types counted together toward one target.</summary>
         public sealed class Stock
@@ -172,7 +172,7 @@ namespace IronSpan.Story
         public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF), oversize rules: {Math.Min(st?.GirderLoadsDone ?? 0, GirderLoadsNeeded)} of {GirderLoadsNeeded} done{GirderLine.Now(st)}";
+            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of 6 girders parked on the girder loop at the Machine Factory (MF), then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory (GF): {Math.Min(st?.GirderLoadsDone ?? 0, GirderLoadsNeeded)} of {GirderLoadsNeeded} loads parked{GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -332,7 +332,7 @@ namespace IronSpan.Story
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
                 Notify.Progress(LicenseName, "The Machine Factory has its welding gases and tools, and the repaired crane is ready. " +
-                    $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF) under the oversize rules.");
+                    $"Next: the girder line. Load {GirderLoadsNeeded} sets of six flatcars at the crane, park them on the girder loop with the caboose, then haul all {GirderLine.TotalFlats} to the Goods Factory (GF) under the oversize rules.");
                 WorkOrder4.RefreshAll();
                 return;
             }
@@ -467,14 +467,14 @@ namespace IronSpan.Story
     
         public static void RefreshOrders() => WorkOrder4.RefreshAll();
 
-        /// <summary>The third girder load is at the Goods Factory: Chapter 4 is complete.</summary>
+        /// <summary>The girder haul is at the Goods Factory: Chapter 4 is complete.</summary>
         public static void OnGirdersDone(string pay)
         {
             var st = State;
             if (st == null || st.Complete) return;
             st.Complete = true;
             Log.Info("Chapter 4 (The Girder Line) complete.");
-            Notify.Progress(LicenseName, $"The last girder load is at the Goods Factory ({pay}). All {GirderLoadsNeeded} crane loads of bridge girders are delivered: " +
+            Notify.Progress(LicenseName, $"The girder train is at the Goods Factory ({pay}). All {GirderLine.TotalFlats} flatcars of bridge girders are delivered: " +
                 "Chapter 4, The Girder Line, is complete. The girders wait at the Goods Factory for their protective coating.", 30f);
             WorkOrder4.RefreshAll();
         }
