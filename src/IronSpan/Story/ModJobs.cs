@@ -276,6 +276,7 @@ namespace IronSpan.Story
                 // take it off again, or every retry leaves another copy on the table.
                 var made = def.job ?? chain.currentJobInChain;
                 if (made != null) RemoveJob(made);
+                DropFromStations(chain);
                 try { chain.DestroyChain(); } catch { }
                 return "the game refused the job: " + e.Message;
             }
@@ -291,6 +292,38 @@ namespace IronSpan.Story
             var list = onlyEmpty ? yto.FilterOutOccupiedTracks(tracks) : tracks;
             list = yto.FilterOutTracksWithoutRequiredFreeSpace(list, length);
             return list.OrderByDescending(t => yto.GetFreeSpaceOnTrack(t)).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Takes a chain out of every station's chain list. A destroyed chain left in that list makes the game's job save
+        /// throw ("Uninitialized chain controller!"), and then the WHOLE save fails, Iron Span's data included (v0.7.4-0.7.6).
+        /// </summary>
+        public static void DropFromStations(JobChainController chain)
+        {
+            if (chain == null) return;
+            foreach (var s in StationController.allStations ?? new List<StationController>())
+            {
+                try { if (s?.ProceduralJobsController?.GetCurrentJobChains()?.Contains(chain) == true) s.ProceduralJobsController.RemoveJobChainController(chain); }
+                catch (Exception e) { Log.Warn($"Dropping a job chain from {s?.stationInfo?.YardID}: {e.Message}"); }
+            }
+        }
+
+        /// <summary>Removes destroyed chains from every station's list, so the game can save. Returns how many.</summary>
+        public static int PurgeDeadChains()
+        {
+            int n = 0;
+            foreach (var s in StationController.allStations ?? new List<StationController>())
+            {
+                var list = s?.ProceduralJobsController?.GetCurrentJobChains();
+                if (list == null) continue;
+                foreach (var c in list.Where(c => c == null || c.jobChainGO == null).ToList())
+                {
+                    try { if (c != null) s.ProceduralJobsController.RemoveJobChainController(c); else list.Remove(c); n++; }
+                    catch (Exception e) { Log.Warn($"Purging a dead job chain at {s.stationInfo?.YardID}: {e.Message}"); }
+                }
+            }
+            if (n > 0) Log.Warn($"Removed {n} destroyed job chain(s) from station lists (they would make every save fail).");
+            return n;
         }
 
         /// <summary>Takes one job off the board: its booklet, the station list, then expires it. Never throws.</summary>

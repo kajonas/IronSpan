@@ -58,7 +58,7 @@ namespace IronSpan.Story
 
         public static void OnSessionStart()
         {
-            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f; _nextParkNote = 0f;
+            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f; _nextParkNote = 0f; _nextPurge = 0f;
             _nextSpawn = _nextOffer = _nextBuildOffer = 0f;
             CraneSite.Pulled = Press;
         }
@@ -269,6 +269,7 @@ namespace IronSpan.Story
             CraneSite.Update(look);
             CraneSite.RefreshSlabs();
             if (!_idsLogged) { _idsLogged = true; LogPlatformIds(); }
+            if (Time.time >= _nextPurge) { _nextPurge = Time.time + 5f; ModJobs.PurgeDeadChains(); } // keeps saving possible
             if (!Chapter4.GirdersOpen(st)) return;
             if (st.GirderLayout == 5) FixBackwardSet(st);
             else if (st.GirderLayout < Layout && !Migrate(st)) return;
@@ -329,7 +330,7 @@ namespace IronSpan.Story
             return true;
         }
 
-        private static float _nextParkNote;
+        private static float _nextParkNote, _nextPurge;
 
         /// <summary>
         /// Keith (1 Jan): the first loaded six only count as parked on the girder siding with a handbrake set. Once they stand
