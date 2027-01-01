@@ -89,7 +89,7 @@ namespace IronSpan.Save
         public float ArgonTonnes;
         public float AcetyleneTonnes;
         public float ToolsTonnes;
-        /// <summary>Girder loads delivered to the Coal Power Plant (round 2).</summary>
+        /// <summary>Girder loads delivered to the Goods Factory (round 2).</summary>
         public int GirderLoadsDone;
         /// <summary>The girder set's car GUIDs: the caboose first, then the six flatcars.</summary>
         public List<string> SetCars = new List<string>();
