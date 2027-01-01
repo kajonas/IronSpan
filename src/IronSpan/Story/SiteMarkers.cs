@@ -310,5 +310,33 @@ namespace IronSpan.Story
             SiteMarkers.Rebuild(id);
             return $"{label} set here: {abs.x:0.0}, {abs.y:0.0}, {abs.z:0.0}. Tell Claude when you're happy with it.";
         }
+
+        /// <summary>
+        /// Keith (2027-01-01): marks one end of a planned spur or loop at the player's position, shows it on screen with
+        /// the nearest station and, once both ends are marked, the straight-line distance between them. Lays no track.
+        /// </summary>
+        public static string MarkPair(string id, string otherId, string label, string otherLabel)
+        {
+            var player = PlayerManager.PlayerTransform;
+            if (player == null) return "Load a career first.";
+            Vector3 abs = player.position - SiteMarkers.CurrentMove();
+            Sites[id] = new[] { abs.x, abs.y, abs.z };
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(Sites, Formatting.Indented));
+            string near = "";
+            try
+            {
+                var st = UnityEngine.Object.FindObjectsOfType<StationController>().Where(s => s?.stationInfo != null)
+                    .OrderBy(s => Vector3.Distance(s.transform.position, player.position)).FirstOrDefault();
+                if (st != null) near = $" near {st.stationInfo.YardID} ({Vector3.Distance(st.transform.position, player.position):0} m from its office)";
+            }
+            catch { }
+            string dist = TryGet(otherId, out var other)
+                ? $" Straight line to the {otherLabel}: {Vector2.Distance(new Vector2(abs.x, abs.z), new Vector2(other.x, other.z)):0} m (track will be a little longer if it bends; the 18-flatcar girder train with caboose is 344 m)."
+                : $" Now mark the {otherLabel}.";
+            string msg = $"{label} marked{near}.{dist} Press again to re-mark.";
+            Log.Info($"Track spot '{id}' marked at absolute {abs.x:0.00}, {abs.y:0.00}, {abs.z:0.00}{near}.{dist}");
+            IronSpan.Core.Notify.Show(msg, 15f);
+            return msg;
+        }
     }
 }

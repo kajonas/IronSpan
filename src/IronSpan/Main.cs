@@ -108,6 +108,20 @@ namespace IronSpan
             if (GUILayout.Button("Test: set viaduct site here", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.DevSites.SetHere("viaduct");
             GUILayout.EndHorizontal();
+            // Keith (2027-01-01): spot picker for new track (test only; lays nothing).
+            GUILayout.Label("<b>Track spot picker</b> (stand on the spot, press; press again to re-mark)");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Mark spur start switch", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.MarkPair("spur_switch", "spur_end", "Spur start switch", "spur end");
+            if (GUILayout.Button("Mark spur end", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.MarkPair("spur_end", "spur_switch", "Spur end", "spur start switch");
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Mark loop start switch", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.MarkPair("loop_switch", "loop_end", "Loop start switch", "loop end switch");
+            if (GUILayout.Button("Mark loop end switch", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.DevSites.MarkPair("loop_end", "loop_switch", "Loop end switch", "loop start switch");
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawChapter2()
