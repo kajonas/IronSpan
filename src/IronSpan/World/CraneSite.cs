@@ -782,7 +782,7 @@ namespace IronSpan.World
             {
                 buzz = spot.AddComponent<AudioSource>();
                 buzz.clip = clip; buzz.loop = true; buzz.playOnAwake = false;
-                buzz.outputAudioMixerGroup = WorldMixer();
+                buzz.outputAudioMixerGroup = _solderMixer ?? WorldMixer();
                 buzz.volume = 1f; buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
                 buzz.minDistance = 30f; buzz.maxDistance = 160f; buzz.dopplerLevel = 0f; buzz.priority = 16;
                 // A hand tool's sound is quiet: a second copy in step doubles it (Keith, 2027-01-01: couldn't hear it from the track).
@@ -841,15 +841,40 @@ namespace IronSpan.World
                 foreach (var m in Resources.FindObjectsOfTypeAll<MonoBehaviour>().Where(x => x != null && x.GetType().Name == "GadgetSolderingTool"))
                 {
                     var src = m.GetType().GetField("soundSoldering")?.GetValue(m) as AudioSource;
-                    if (src != null && src.clip != null) { _solder = src.clip; break; }
+                    if (src != null && src.clip != null) { _solder = src.clip; _solderMixer = src.outputAudioMixerGroup; break; }
                 }
                 if (_solder == null)
                     _solder = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name != null &&
                         (c.name.IndexOf("solder", StringComparison.OrdinalIgnoreCase) >= 0 || c.name.IndexOf("weld", StringComparison.OrdinalIgnoreCase) >= 0));
                 Log.Info(_solder != null ? $"Welding sound: {_solder.name} ({_solder.length:F1} s)." : "No soldering sound is loaded; the welding is silent.");
+                if (_solder != null) _solder = Amplified(_solder);
             }
             catch (Exception e) { Log.Warn("Looking for the soldering sound: " + e.Message); }
             return _solder;
+        }
+
+        private static UnityEngine.Audio.AudioMixerGroup _solderMixer;
+
+        /// <summary>Keith (2027-01-01): the soldering gun is far too quiet for a welding shop. A louder copy of the clip:
+        /// normalised, then driven about 4x harder through a soft limiter (tanh), so it's loud without harsh clipping.</summary>
+        private static AudioClip Amplified(AudioClip clip)
+        {
+            try
+            {
+                if (clip.loadState != AudioDataLoadState.Loaded) clip.LoadAudioData();
+                var data = new float[clip.samples * clip.channels];
+                if (!clip.GetData(data, 0)) { Log.Warn("The soldering sound's samples can't be read; it plays at its own volume, layered."); return clip; }
+                float peak = 0f;
+                foreach (var x in data) peak = Mathf.Max(peak, Mathf.Abs(x));
+                if (peak < 1e-4f) return clip;
+                float drive = Mathf.Min(4f / peak, 16f), norm = 0.97f / (float)Math.Tanh(drive * peak);
+                for (int i = 0; i < data.Length; i++) data[i] = norm * (float)Math.Tanh(data[i] * drive);
+                var loud = AudioClip.Create(clip.name + "_IronSpanLoud", clip.samples, clip.channels, clip.frequency, false);
+                loud.SetData(data, 0);
+                Log.Info($"Welding sound amplified: peak was {peak:0.000}, drive {drive:0.0}x, soft-limited.");
+                return loud;
+            }
+            catch (Exception e) { Log.Warn("Amplifying the soldering sound failed: " + e.Message); return clip; }
         }
 
         private static UnityEngine.Audio.AudioMixerGroup _mixer; private static bool _mixerLooked;
