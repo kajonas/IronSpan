@@ -112,11 +112,33 @@ namespace IronSpan.Story
                 Section(sb, "Objects taller than 2.5 m within 90 m of the girder spur bumper", () => ObjectsNear(new Vector3(2244.24f, 0f, 10489.01f), 90f));
                 if (DevSites.TryGet("crane_end", out var mark))
                     Section(sb, "Objects taller than 2.5 m within 60 m of the girder spur end mark", () => ObjectsNear(mark, 60f));
+                // Keith (2027-01-01): the girder siding MF-Z2P replaces the loop; list anything standing close to it.
+                Section(sb, "Objects taller than 2.5 m within 8 m of the girder siding MF-Z2P (every 15 m)", SidingObjects);
                 File.WriteAllText(Path.Combine(Main.Mod.Path, "crane_geometry.txt"), sb.ToString());
                 Log.Info("Girder spur geometry written to crane_geometry.txt.");
                 return null;
             }
             catch (Exception e) { Log.Warn("Girder spur geometry failed: " + e.Message); return e.Message; }
+        }
+
+        private static string SidingObjects()
+        {
+            var t = Chapter3.TrackById(GirderLine.LoopTrackId);
+            if (t == null) return "  MF-Z2P not found\n";
+            var pts = t.RailTrack().GetKinkedPointSet().points;
+            var sb = new StringBuilder(); var seen = new HashSet<string>(); float acc = 15f;
+            for (int i = 0; i < pts.Length; i++)
+            {
+                if (i > 0) acc += (float)(pts[i].position - pts[i - 1].position).magnitude;
+                if (acc < 15f && i < pts.Length - 1) continue;
+                acc = 0f;
+                var p = (Vector3)pts[i].position;
+                foreach (var line in ObjectsNear(p, 8f).Split('\n'))
+                    if (line.Trim().Length > 0 && line.Trim() != "none" && seen.Add(line.Split(new[] { "  " }, StringSplitOptions.RemoveEmptyEntries)[0] + line.Substring(line.IndexOf(" x ") < 0 ? 0 : line.IndexOf(" x "))))
+                        sb.AppendLine($"  near ({p.x:0},{p.z:0}): {line.Trim()}");
+            }
+            if (sb.Length == 0) sb.AppendLine("  none");
+            return sb.ToString();
         }
 
         /// <summary>Mesh renderers (not track, terrain or plants) whose bounds reach within the radius: name, height and x/z bounds, absolute.</summary>

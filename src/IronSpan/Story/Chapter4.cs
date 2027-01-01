@@ -24,7 +24,7 @@ namespace IronSpan.Story
         public const string FactoryYard = "MF";
         public const string GirderDestYard = "GF";
         public const string LicenseName = "Oversize Load";
-        public const int GirderLoadsNeeded = 2; // Keith (2027-01-01): two crane loads of 6, parked on the girder loop, then one 12-car haul
+        public const int GirderLoadsNeeded = 2; // Keith (2027-01-01): two crane loads of 6, made up behind the caboose on the girder siding, then one 12-car haul
 
         /// <summary>One stockpile line: a group of cargo types counted together toward one target.</summary>
         public sealed class Stock
@@ -172,7 +172,7 @@ namespace IronSpan.Story
         public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: train build job at the Machine Factory (MF): load 12 flatcars at the gantry crane (6 on the girder spur, 6 waiting on MF track D3 with the caboose), couple them on the girder loop ({GirderLine.LoopTrackId}) with the caboose last; then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
+            return $"{mark}  The Girder Line: train build job at the Machine Factory (MF): load 12 flatcars at the gantry crane (6 on the girder spur, 6 waiting on MF track D3 with the caboose), couple them to the caboose on the girder siding ({GirderLine.LoopTrackId}), the caboose first against the bumper; then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -332,7 +332,7 @@ namespace IronSpan.Story
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
                 Notify.Progress(LicenseName, "The Machine Factory has its welding gases and tools, and the repaired crane is ready. " +
-                    $"Next: the girder line. A train build job is waiting at the Machine Factory office: load twelve flatcars of girders at the crane and make up the girder train on the girder loop ({GirderLine.LoopTrackId}) with the caboose last, then haul all {GirderLine.TotalFlats} to the Goods Factory (GF) under the oversize rules.");
+                    $"Next: the girder line. A train build job is waiting at the Machine Factory office: load twelve flatcars of girders at the crane and make up the girder train on the girder siding ({GirderLine.LoopTrackId}) behind the caboose, then haul all {GirderLine.TotalFlats} to the Goods Factory (GF) under the oversize rules.");
                 st.BuildNoticeShown = true;
                 WorkOrder4.RefreshAll();
                 return;

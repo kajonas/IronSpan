@@ -20,8 +20,8 @@ namespace IronSpan.Story
     /// Chapter 4, stage 3: the girder line (12-car plan with a train build job, Keith 2027-01-01). Six empty stake
     /// flatcars stand under the gantry crane on the girder spur MF-Z1P; six more and the pilot caboose wait on MF track
     /// D3 (the unnamed track between D2LP and D4SP). One paid train build job at the MF office covers: load the first six
-    /// and park them on the girder loop MF-Z2P, load the second six and couple them on, then couple the caboose last at the
-    /// loop's north end. The hand-in is refused until all twelve carry girders (vanilla checks the coupling, the loop and a
+    /// (siding version, Keith 2027-01-01): push the caboose into the girder siding MF-Z2P against its bumper, load the first six
+    /// and couple them to it, then load the second six and couple them on. The hand-in is refused until all twelve carry girders (vanilla checks the coupling, the siding and a
     /// handbrake). Handing it in issues the oversize haul MF-Z2P to GF-D5I: 40 km/h (counted above 45 km/h, 10% of the pay
     /// for every 10 s over) and the caboose must run with the train as the pilot car (otherwise half pay).
     /// </summary>
@@ -30,7 +30,7 @@ namespace IronSpan.Story
         public const string TaskPrefix = "c4_girder";
         public const string BuildTask = TaskPrefix + "build";
         public const string LoopTrackId = "MF-Z2P";
-        public const int Layout = 3;
+        public const int Layout = 4; // 4: the girder siding replaced the loop (caboose now waits at D3's south end)
         public const int Flats = 6;
         public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
@@ -209,7 +209,7 @@ namespace IronSpan.Story
             return true;
         }
 
-        /// <summary>Six empty flatcars at D3's south end, or the caboose at its north end (kept apart).</summary>
+        /// <summary>The caboose at D3's south end (fetched first), or six empty flatcars at its north end (kept apart).</summary>
         private static bool SpawnD3(Chapter4State st, bool caboose)
         {
             var rail = D3Rail();
@@ -220,7 +220,7 @@ namespace IronSpan.Story
             var liveries = caboose ? new List<TrainCarLivery> { TrainCarType.CabooseRed.ToV2() } : SetLiveries();
             float len = liveries.Sum(Len) + 0.3f * liveries.Count;
             const double inset = 22.0; // clear of the switches at both ends (D3: 246 m long, 211 m clear)
-            bool atSouth = !caboose;
+            bool atSouth = caboose; // Keith (2027-01-01, siding): the caboose goes in first, so it waits at D3's south end
             double start = atSouth == southAtStart ? inset : span - inset - len;
             var spawned = SingletonBehaviour<CarSpawner>.Instance.SpawnCarTypesOnTrackStrict(
                 liveries, rail, preventAutoCoupleOnLastcars: true, applyHandbrakeOnLastCars: true, startSpan: start, randomCarOrientation: false);
@@ -276,8 +276,6 @@ namespace IronSpan.Story
         /// <summary>Once, for saves from earlier girder plans: clear the old cars and jobs, and start the train build.</summary>
         private static bool Migrate(Chapter4State st)
         {
-            // A v0.7.0 save that already has all twelve loaded flatcars parked on the loop keeps its haul.
-            if (st.GirderLayout == 2 && HaulReady(st) && StagedCars(st).Count == TotalFlats) { st.GirderLayout = Layout; return true; }
             if (ModJobs.IsTaken(Task(st)) || ModJobs.IsTaken(BuildTask)) return false; // a girder job is running: wait until it's done or abandoned
             if (ModJobs.Has(Task(st))) ModJobs.Withdraw(Task(st));
             if (ModJobs.Has(BuildTask)) ModJobs.Withdraw(BuildTask);
@@ -291,7 +289,7 @@ namespace IronSpan.Story
             return true;
         }
 
-        /// <summary>The train build job: all twelve flatcars and the caboose, from the crane spur to the girder loop.</summary>
+        /// <summary>The train build job: all twelve flatcars and the caboose, from the crane spur to the girder siding.</summary>
         private static string OfferBuild(Chapter4State st)
         {
             _nextBuildOffer = Time.time + 30f;
@@ -305,7 +303,7 @@ namespace IronSpan.Story
             if (!st.BuildNoticeShown)
             {
                 st.BuildNoticeShown = true;
-                Notify.Show($"A train build job is waiting at the Machine Factory office: load twelve flatcars of girders at the gantry crane and make up the girder train on the girder loop ({LoopTrackId}), with the caboose coupled last. " +
+                Notify.Show($"A train build job is waiting at the Machine Factory office: load twelve flatcars of girders at the gantry crane and make up the girder train on the girder siding ({LoopTrackId}), with the caboose against the bumper. " +
                             $"Check your Work Order ({Chapter4.LicenseName}) for the steps.");
             }
             Chapter4.RefreshOrders();
@@ -320,7 +318,7 @@ namespace IronSpan.Story
             int loaded = LoadedFlats(st);
             if (loaded < TotalFlats) return $"only {loaded} of the {TotalFlats} flatcars carry girders";
             int on = flats.Count(c => OnTrack(c, loop)) + (OnTrack(cab, loop) ? 1 : 0);
-            if (on < TotalFlats + 1) return $"only {on} of the {TotalFlats + 1} cars stand on the girder loop ({LoopTrackId})";
+            if (on < TotalFlats + 1) return $"only {on} of the {TotalFlats + 1} cars stand on the girder siding ({LoopTrackId})";
             if (cab.trainset == null || flats.Any(c => c.trainset != cab.trainset)) return "the caboose and all twelve flatcars must be coupled together";
             return null;
         }
@@ -335,7 +333,7 @@ namespace IronSpan.Story
             if (tell && Time.time >= _nextRefuseNote)
             {
                 _nextRefuseNote = Time.time + 3f;
-                Notify.Show($"The train build isn't finished: {why}. All {TotalFlats} flatcars need girders, coupled on the girder loop ({LoopTrackId}) with the caboose last at the north end and a handbrake set.");
+                Notify.Show($"The train build isn't finished: {why}. All {TotalFlats} flatcars need girders, coupled to the caboose on the girder siding ({LoopTrackId}), with a handbrake set.");
             }
             return false;
         }
@@ -347,9 +345,9 @@ namespace IronSpan.Story
             st.SetCars.Clear();
             st.GirderLoadsDone = Chapter4.GirderLoadsNeeded; st.GirderPhase = PhaseEmpty; st.OverSeconds = 0f;
             _nextOffer = Time.time + 3f;
-            Log.Info($"Train build handed in: {st.StagedCars.Count} flatcars and the caboose stand on the girder loop {LoopTrackId}.");
+            Log.Info($"Train build handed in: {st.StagedCars.Count} flatcars and the caboose stand on the girder siding {LoopTrackId}.");
             CraneSite.SetDisplay(CraneSite.IdleText());
-            Notify.Progress(Chapter4.LicenseName, $"The girder train is built. A new job is on the board at the Machine Factory office: haul all {TotalFlats} girder flatcars from the girder loop ({LoopTrackId}) to the Goods Factory ({GirderDestTrack}). " +
+            Notify.Progress(Chapter4.LicenseName, $"The girder train is built. A new job is on the board at the Machine Factory office: haul all {TotalFlats} girder flatcars from the girder siding ({LoopTrackId}) to the Goods Factory ({GirderDestTrack}). " +
                 $"Oversize rules: no faster than {SpeedLimitKmh:0} km/h (10% of the pay for every 10 s over), and the caboose runs with the train as the pilot car, or the job pays half.", 20f);
             Chapter4.RefreshOrders();
         }
@@ -382,7 +380,7 @@ namespace IronSpan.Story
             if (!Chapter4.CraneRepaired(st)) { Notify.Show("The girder crane is out of service: its hoist gearbox failed. Crane parts are on order (see your Work Order, Oversize Load).", 8f); return; }
             if (!Chapter4.GirdersOpen(st)) { Notify.Show(st.Complete ? "All the girders for the viaduct are delivered." : "The crane works, but the welding shop needs its argon, acetylene and tools before the first girders are ready.", 8f); return; }
             if (_busy) return;
-            if (HaulReady(st)) { Notify.Show($"The girder train is built. Take the girder haul at the Machine Factory office and run it from the girder loop ({LoopTrackId}) to the Goods Factory.", 8f); return; }
+            if (HaulReady(st)) { Notify.Show($"The girder train is built. Take the girder haul at the Machine Factory office and run it from the girder siding ({LoopTrackId}) to the Goods Factory.", 8f); return; }
             if (!st.BuildSpawned) { Notify.Show("The girder flatcars aren't placed yet. " + (BlockedText() ?? "They're being placed; try again in 30 seconds."), 8f); return; }
             var girders = Girders;
             var track = Spur;
@@ -390,7 +388,7 @@ namespace IronSpan.Story
             if (flats.Count == 0)
             {
                 Notify.Show(LoadedFlats(st) >= TotalFlats
-                    ? $"All {TotalFlats} flatcars carry girders. Couple them up on the girder loop ({LoopTrackId}), add the caboose last at the north end, and hand in the train build job at the Machine Factory office."
+                    ? $"All {TotalFlats} flatcars carry girders. Couple them to the caboose on the girder siding ({LoopTrackId}), set a handbrake, and hand in the train build job at the Machine Factory office."
                     : $"No empty girder flatcars stand under the crane. Bring six of them onto the girder spur ({CraneSite.TrackId}): the second six wait on {D3Text}.", 10f);
                 return;
             }
@@ -460,15 +458,15 @@ namespace IronSpan.Story
             Log.Info($"Girders loaded: {done} of {TotalFlats} build flatcars now carry girders.");
             if (done < TotalFlats)
             {
-                CraneSite.SetDisplay($"{done} OF {TotalFlats} LOADED\n\nPark them on the\ngirder loop ({LoopTrackId}).");
-                Notify.Show($"{n} flatcars carry bridge girders ({done} of {TotalFlats}). Park them on the girder loop ({LoopTrackId}), east of the main line just south of the Machine Factory: " +
-                            "pull them south past the loop's far switch, then push them north into the loop, and stop about 20 m short of the north switch to leave room for the caboose. " +
+                CraneSite.SetDisplay($"{done} OF {TotalFlats} LOADED\n\nPark them on the\ngirder siding ({LoopTrackId}).");
+                Notify.Show($"{n} flatcars carry bridge girders ({done} of {TotalFlats}). Park them on the girder siding ({LoopTrackId}), east of the main line just south of the Machine Factory: " +
+                            "pull them south past the siding switch, then push them north into the siding until they couple to the caboose (or to the first six), and stop. " +
                             $"Then fetch the other six from {D3Text}, load them here and couple them on. Keep it gentle: girders are oversize.", 20f);
             }
             else
             {
-                CraneSite.SetDisplay($"ALL {TotalFlats} CARS LOADED\n\nCouple them on the\ngirder loop ({LoopTrackId}).");
-                Notify.Show($"All {TotalFlats} flatcars carry bridge girders. Couple them together on the girder loop ({LoopTrackId}), bring the caboose from D3 and couple it last at the loop's north end, " +
+                CraneSite.SetDisplay($"ALL {TotalFlats} CARS LOADED\n\nCouple them on the\ngirder siding ({LoopTrackId}).");
+                Notify.Show($"All {TotalFlats} flatcars carry bridge girders. Couple them to the caboose on the girder siding ({LoopTrackId}), " +
                             "set a handbrake, and hand in the train build job at the Machine Factory office.", 20f);
             }
             Chapter4.RefreshOrders();
@@ -582,7 +580,7 @@ namespace IronSpan.Story
             if (!Chapter4.GirdersOpen(st)) return "";
             if (HaulReady(st)) return $": train built, haul it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
             var cab = Caboose(st);
-            string cabText = cab == null ? "" : OnTrack(cab, Loop) ? ", caboose on the loop" : ", caboose on D3";
+            string cabText = cab == null ? "" : OnTrack(cab, Loop) ? ", caboose on the siding" : ", caboose on D3";
             return $": {LoadedFlats(st)} of {TotalFlats} flatcars loaded{cabText}";
         }
 
@@ -709,9 +707,8 @@ namespace IronSpan.Story
                 if (job == null || string.IsNullOrEmpty(job.ID)) return;
                 var task = ModJobs.TaskForId(job.ID);
                 if (task == GirderLine.BuildTask)
-                    __result = "TRAIN BUILD (Oversize Load): 1) Load the 6 flatcars under the crane (MF-Z1P) and park them on the girder loop (MF-Z2P). " +
-                               "2) Fetch the 6 flatcars from MF track D3 (between D2LP and D4SP), load them and couple them on. " +
-                               "3) Couple the caboose from D3 last, at the loop's north end. Set a handbrake and hand in here. Refused until all 12 carry girders.";
+                    __result = "TRAIN BUILD (Oversize Load): 1) Push the caboose from MF track D3 (between D2LP and D4SP) into the girder siding (MF-Z2P), against the bumper. 2) Load the 6 flatcars under the crane (MF-Z1P) and couple them to the caboose. " +
+                               "3) Fetch the 6 flatcars from D3, load them and couple them on. Set a handbrake and hand in here. Refused until all 12 carry girders.";
                 else if (task != null && task.StartsWith(GirderLine.TaskPrefix))
                     __result = $"OVERSIZE LOAD: bridge girders. Max {GirderLine.SpeedLimitKmh:0} km/h; keep the caboose in the train as the pilot car. " + __result;
             }
