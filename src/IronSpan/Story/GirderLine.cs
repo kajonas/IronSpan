@@ -199,6 +199,7 @@ namespace IronSpan.Story
             CraneSite.RefreshSlabs();
             if (!Chapter4.GirdersOpen(st)) return;
             KeepSet(st);
+            EnsureCarVisuals(st);
             if (st.GirderPhase == PhaseLoaded)
             {
                 if (!ModJobs.Has(Task(st)) && Time.time >= _nextOffer) Offer(st);
@@ -254,8 +255,16 @@ namespace IronSpan.Story
                 if (c == null) continue;
                 if (c.logicCar.CurrentCargoTypeInCar == girders) continue;
                 if (c.logicCar.CurrentCargoTypeInCar != CargoType.None) TorpedoRuns.EmptyCarPublic(c);
-                yield return CraneSite.LoadOne(c.transform.position, c.transform.position.y + 1.25f, LoadSecondsPerCar);
-                if (c == null || SetCars(st).Any(x => x != null && x.GetAbsSpeed() > 0.3f))
+                bool loaded = false;
+                var car = c;
+                yield return CraneSite.LoadOne(c.transform.position, c.transform.position.y + 1.25f, LoadSecondsPerCar, () =>
+                {
+                    if (car == null || SetCars(st).Any(x => x != null && x.GetAbsSpeed() > 0.3f)) return;
+                    car.logicCar.LoadCargo(car.cargoCapacity, girders);
+                    loaded = true;
+                    EnsureCarVisuals(st);
+                });
+                if (!loaded || c == null)
                 {
                     _busy = false;
                     Runner.Instance.StartCoroutine(CraneSite.Park());
@@ -263,7 +272,7 @@ namespace IronSpan.Story
                     Notify.Show("The train moved: the crane stopped loading. Stop the set under the crane and pull the lever to load again.", 8f);
                     yield break;
                 }
-                try { c.logicCar.LoadCargo(c.cargoCapacity, girders); } catch (Exception e) { Log.Warn($"Loading girders onto {c.ID}: {e.Message}"); }
+                Log.Info($"Girder set on {c.ID} ({i} of {Flats}).");
                 CraneSite.SetDisplay($"LOADING GIRDERS\n\nCar {i} of {Flats} loaded");
             }
             yield return CraneSite.Park();
@@ -277,6 +286,36 @@ namespace IronSpan.Story
             Notify.Show($"All {Flats} flatcars carry bridge girders. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF). " +
                         $"Oversize rules: no faster than {SpeedLimitKmh:0} km/h (10% of the pay for every 10 s over), and keep the caboose in the train as the pilot car, or the job pays half.", 20f);
             Chapter4.RefreshOrders();
+        }
+
+        // ---------------- the girders on the cars ----------------
+
+        private static readonly System.Reflection.FieldInfo CurrentModel = typeof(CargoModelController).GetField("currentCargoModel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        private static readonly HashSet<string> Reported = new HashSet<string>();
+
+        /// <summary>
+        /// Keith (2027-01-01): the loaded flatcars stayed empty. Each girder-loaded set car must show a girder: if the game's
+        /// own cargo model isn't showing, Iron Span puts its own truss girder on the deck (and takes it off when emptied).
+        /// </summary>
+        private static void EnsureCarVisuals(Chapter4State st)
+        {
+            var girders = Girders;
+            foreach (var c in FlatCars(st))
+            {
+                if (c == null || c.logicCar == null) continue;
+                var ours = c.transform.Find("IronSpan_GirderOnCar");
+                bool loaded = c.logicCar.CurrentCargoTypeInCar == girders && girders != CargoType.None;
+                if (!loaded) { if (ours != null) UnityEngine.Object.Destroy(ours.gameObject); continue; }
+                var model = c.CargoModelController != null && CurrentModel != null ? CurrentModel.GetValue(c.CargoModelController) as GameObject : null;
+                int shown = model != null ? model.GetComponentsInChildren<Renderer>().Count(r => r.enabled && r.gameObject.activeInHierarchy) : 0;
+                if (Reported.Add(c.ID))
+                    Log.Info($"Girder on {c.ID}: game cargo model {(model == null ? "none" : $"{model.name}, active {model.activeInHierarchy}, {shown} visible renderer(s), at {model.transform.position - c.transform.position}")}.");
+                if (shown > 0) { if (ours != null) UnityEngine.Object.Destroy(ours.gameObject); continue; }
+                if (ours != null) continue;
+                var holder = new GameObject("IronSpan_GirderOnCar").transform;
+                holder.SetParent(c.transform, false);
+                GirderLook.Make(holder, new Vector3(0f, 1.2f, 0f), 0f, "Girder");
+            }
         }
 
         // ---------------- oversize rules ----------------

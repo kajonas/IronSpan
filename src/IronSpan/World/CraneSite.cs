@@ -358,7 +358,7 @@ namespace IronSpan.World
 
         /// <summary>One crane load (Keith, 2027-01-01): travel to the girder stack, lower the hook onto a girder, lift it,
         /// travel over the car and set it down on the deck.</summary>
-        public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds)
+        public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds, Action touchDown = null)
         {
             if (Crane == null) yield break;
             const float CraneSpeed = 12f, Up = 4f; // m/s along the spur; hook drop when carrying
@@ -385,6 +385,9 @@ namespace IronSpan.World
             float deck = Crane.InverseTransformPoint(new Vector3(Crane.position.x, carDeckWorldY, Crane.position.z)).y;
             float setDrop = TrolleyY - (deck + GirderLook.Depth + HookHeight + 0.25f);
             yield return MoveGear(0f, Up, 0f, setDrop, 1.3f);
+            // Keith (2027-01-01): no gap. The car's own girder appears first, then the one on the hook goes.
+            try { touchDown?.Invoke(); } catch (Exception e) { Log.Warn("Setting the girder on the car: " + e.Message); }
+            yield return null; yield return null;
             ShowLoad(false);
             Clank.Play(carWorld + Vector3.up * 2f);
             yield return MoveGear(0f, setDrop, 0f, Up, 0.8f);
