@@ -146,6 +146,7 @@ namespace IronSpan.Save
             catch (Exception e) { Log.Error("Starting Chapter 3 failed.", e); }
             try { Chapter4.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting Chapter 4 failed.", e); }
+            try { IronSpan.World.TrackSigns.OnSessionStart(); } catch (Exception e) { Log.Warn("Track signs: " + e.Message); }
             try { IronSpan.World.SwitchStand.OnSessionStart(); }
             catch (Exception e) { Log.Error("Starting the switch stand mover failed.", e); }
             _restoreRoutine = null;
@@ -218,6 +219,7 @@ namespace IronSpan.Save
             Chapter4.OnSessionEnd();
             Chapter3.OnSessionEnd();
             IronSpan.World.SwitchStand.OnSessionEnd();
+            IronSpan.World.TrackSigns.OnSessionEnd();
             Chapter2.OnSessionEnd();
             Chapter1.OnSessionEnd();
             ModJobs.Clear();
@@ -245,6 +247,7 @@ namespace IronSpan.Save
                 Chapter4.OnSessionEnd();
                 Chapter3.OnSessionEnd(); // also removes the furnace and steel shop props and undoes the ground levelling
                 IronSpan.World.SwitchStand.OnSessionEnd();
+            IronSpan.World.TrackSigns.OnSessionEnd();
                 Chapter2.OnSessionEnd(); // removes the rockslide
             }
             catch (Exception e) { Log.Error("Withdrawing Iron Span jobs failed.", e); }
