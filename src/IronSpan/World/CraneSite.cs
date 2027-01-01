@@ -186,14 +186,16 @@ namespace IronSpan.World
             }
             // The workshop: the game's rusty storage shed (same materials as the buildings at the Machine Factory).
             string shopName = null;
-            var shop = GameModels.Spawn("Storage_Shed", _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 0f, 1f, collider: false);
+            var shopParent = new GameObject("Workshop").transform; // Keith (2027-01-01): the shop stands from the start
+            shopParent.SetParent(r, false);
+            var shop = GameModels.Spawn("Storage_Shed", shopParent, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 0f, 1f, collider: false);
             if (shop != null) shopName = "Storage_Shed";
-            else { shop = GameModels.Spawn("garage_02_LOD0", _plates.transform, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 90f, 1f, collider: false); if (shop != null) shopName = "garage_02_LOD0"; }
+            else { shop = GameModels.Spawn("garage_02_LOD0", shopParent, new Vector3(ShopX, Ground(r, new Vector3(ShopX, 0f, ShopZ)) - 0.1f, ShopZ), 90f, 1f, collider: false); if (shop != null) shopName = "garage_02_LOD0"; }
             float doorX = shop != null ? GirderLook.LocalBounds(shop.transform, r).max.x + 0.8f : ShopX + 5f;
             _sparks = new GameObject("WeldingSparks");
             _sparks.transform.SetParent(r, false);
-            foreach (var z in new[] { ShopZ - 6f, ShopZ + 5f })
-                Sparks(_sparks.transform, new Vector3(doorX, Ground(r, new Vector3(doorX, 0f, z)) + 0.9f, z));
+            foreach (var (z, h) in new[] { (ShopZ - 8f, 0.9f), (ShopZ - 2f, 1.6f), (ShopZ + 4f, 0.8f), (ShopZ + 9f, 1.3f) })
+                Sparks(_sparks.transform, new Vector3(doorX, Ground(r, new Vector3(doorX, 0f, z)) + h, z));
             Log.Info($"Girder crane extras: workshop {shopName ?? "none loaded (left out)"}, sparks {(SparkPrefab() != null ? "from the DE2 traction motors" : "built-in")}, slabs {(GirderLook.FirstLoadPrefab(CargoType.SteelSlabs, out _) != null ? "game steel slab load" : "simple shapes")}.");
 
             // The CRANE panel by the loco end of the set, on the open side (a copy of the game's Cargo Transfer panel).
@@ -373,26 +375,44 @@ namespace IronSpan.World
                 cut.name = src.name + "_NoHook";
                 for (int s = 0; s < keep.Length; s++) cut.SetTriangles(keep[s], s);
                 mf.sharedMesh = cut;
-                var hm = UnityEngine.Object.Instantiate(src);
-                hm.name = src.name + "_Hook";
-                hm.subMeshCount = 1;
-                hm.SetTriangles(hook, 0);
+                // The hook as its own small mesh (only its own vertices, so its bounds are the hook's).
+                var map = new Dictionary<int, int>();
+                var hv = new List<Vector3>(); var hn = new List<Vector3>(); var huv = new List<Vector2>();
+                var srcN = src.normals; var srcUv = src.uv;
+                var htri = new List<int>();
+                foreach (var idx in hook)
+                {
+                    if (!map.TryGetValue(idx, out var ni))
+                    {
+                        ni = hv.Count; map[idx] = ni; hv.Add(v[idx]);
+                        if (srcN != null && srcN.Length == v.Length) hn.Add(srcN[idx]);
+                        if (srcUv != null && srcUv.Length == v.Length) huv.Add(srcUv[idx]);
+                    }
+                    htri.Add(ni);
+                }
+                var hm = new Mesh { name = src.name + "_Hook" };
+                hm.SetVertices(hv);
+                if (hn.Count == hv.Count) hm.SetNormals(hn);
+                if (huv.Count == hv.Count) hm.SetUVs(0, huv);
+                hm.SetTriangles(htri, 0);
                 hm.RecalculateBounds();
-                var hb = hm.bounds;
+                if (hn.Count != hv.Count) hm.RecalculateNormals();
+                var hb = hm.bounds; // in the model's own frame: about x -2..1, y 11.5..16
                 var g = new GameObject("HookOnGround");
                 g.transform.SetParent(mf.transform, false);
                 var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
                 g.AddComponent<MeshFilter>().sharedMesh = hm;
                 g.AddComponent<MeshRenderer>().sharedMaterial = mats.Length > Yellow ? mats[Yellow] : mats[0];
-                // Ground under the hook, in the model's own frame.
-                var spot = mf.transform.TransformPoint(new Vector3(-3.7f, 0f, hb.center.z));
-                float groundY = mf.transform.InverseTransformPoint(new Vector3(spot.x, GroundWorld(spot, mf.transform.position.y), spot.z)).y;
-                var shift = new Vector3(-3.7f - hb.center.x, groundY + 0.05f - hb.min.y, 0f);
+                // Set it down on the ground just left of the track (the model's feet are at y 0 of its frame).
+                const float HookX = -3.9f;
+                var spot = mf.transform.TransformPoint(new Vector3(HookX, 0f, hb.center.z));
+                float groundY = mf.transform.InverseTransformPoint(new Vector3(spot.x, GroundWorld(spot, spot.y), spot.z)).y;
+                var shift = new Vector3(HookX - hb.center.x, groundY + 0.05f - hb.min.y, 0f);
                 g.transform.localPosition = shift;
-                // Slack cables from the trolley down to the hook.
-                foreach (var dz in new[] { -1.2f, 1.2f })
+                // Slack cables from under the trolley (y ~22) down to the top of the hook.
+                foreach (var dz in new[] { -1.0f, 1.0f })
                 {
-                    var top = new Vector3(hb.center.x, 21.5f, hb.center.z + dz);
+                    var top = new Vector3(hb.center.x, 21.8f, hb.center.z + dz);
                     var bottom = new Vector3(hb.center.x, hb.max.y, hb.center.z + dz) + shift;
                     var cable = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     UnityEngine.Object.Destroy(cable.GetComponent<Collider>());
@@ -403,6 +423,7 @@ namespace IronSpan.World
                     cable.transform.localScale = new Vector3(0.06f, (top - bottom).magnitude, 0.06f);
                     cable.GetComponent<Renderer>().sharedMaterial = Steel;
                 }
+                Log.Info($"Crane hook: bounds {hb.min} to {hb.max} in the model frame, ground {groundY:0.00}, moved by {shift}.");
                 Log.Info($"Crane hook set down on the ground ({hook.Count / 3} triangles).");
             }
             catch (Exception e) { Log.Warn("Lowering the crane hook failed: " + e.Message); }
@@ -607,49 +628,131 @@ namespace IronSpan.World
             t.color = color ?? Color.black;
         }
 
+        /// <summary>
+        /// One welding spot (Keith, 2027-01-01): the DE2's dead traction motor sparks (the bolts), the game's wheelslip
+        /// sparks turned up to pop and fly, a burst of hot sparks that fall, a flickering arc light and the soldering
+        /// gun's sound, louder than in the game. All switch on and off together, like a welder working.
+        /// </summary>
         private static void Sparks(Transform parent, Vector3 at)
         {
-            var prefab = SparkPrefab();
-            if (prefab != null)
+            var spot = new GameObject("WeldSpot");
+            spot.transform.SetParent(parent, false);
+            spot.transform.localPosition = at;
+            var systems = new List<ParticleSystem>();
+            var bolts = SparkPrefab();
+            if (bolts != null)
             {
-                var fx = UnityEngine.Object.Instantiate(prefab, parent, false);
+                var fx = UnityEngine.Object.Instantiate(bolts, spot.transform, false);
                 fx.name = "DE2Sparks";
-                fx.transform.localPosition = at;
+                fx.transform.localPosition = Vector3.zero;
                 foreach (var comp in fx.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.Destroy(comp); // effect only: no fire starting
                 foreach (var c in fx.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
-                var systems = fx.GetComponentsInChildren<ParticleSystem>(true);
-                foreach (var p in systems) { var pm = p.main; pm.loop = true; pm.stopAction = ParticleSystemStopAction.None; }
-                var arc = new GameObject("ArcLight").AddComponent<Light>();
-                arc.transform.SetParent(fx.transform, false);
-                arc.type = LightType.Point; arc.range = 5f; arc.intensity = 1f; arc.color = new Color(0.75f, 0.85f, 1f);
-                fx.AddComponent<ArcFlicker>().Init(systems, arc);
                 fx.SetActive(true);
-                return;
+                systems.AddRange(fx.GetComponentsInChildren<ParticleSystem>(true));
             }
-            var go = new GameObject("Sparks");
+            var slip = WheelslipPrefab();
+            if (slip != null)
+            {
+                foreach (var yaw in new[] { 60f, 180f, 300f })
+                {
+                    var fx = UnityEngine.Object.Instantiate(slip, spot.transform, false);
+                    fx.name = "FlyingSparks";
+                    fx.transform.localPosition = Vector3.zero;
+                    fx.transform.localRotation = Quaternion.Euler(-35f, yaw, 0f); // up and outward
+                    foreach (var comp in fx.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.Destroy(comp);
+                    fx.SetActive(true);
+                    foreach (var p in fx.GetComponentsInChildren<ParticleSystem>(true))
+                    {
+                        var em = p.emission; em.rateOverTimeMultiplier = Mathf.Max(em.rateOverTimeMultiplier, 60f) * 1.5f;
+                        systems.Add(p);
+                    }
+                }
+            }
+            systems.Add(HotSparks(spot.transform));
+            foreach (var p in systems) { var pm = p.main; pm.loop = true; pm.stopAction = ParticleSystemStopAction.None; }
+            var arc = new GameObject("ArcLight").AddComponent<Light>();
+            arc.transform.SetParent(spot.transform, false);
+            arc.type = LightType.Point; arc.range = 5f; arc.intensity = 1f; arc.color = new Color(0.75f, 0.85f, 1f);
+            AudioSource buzz = null;
+            var clip = SolderClip();
+            if (clip != null)
+            {
+                buzz = spot.AddComponent<AudioSource>();
+                buzz.clip = clip; buzz.loop = true; buzz.playOnAwake = false;
+                buzz.outputAudioMixerGroup = WorldMixer();
+                buzz.volume = 1f; buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
+                buzz.minDistance = 8f; buzz.maxDistance = 80f; buzz.dopplerLevel = 0f;
+            }
+            spot.AddComponent<ArcFlicker>().Init(systems.ToArray(), arc, buzz);
+        }
+
+        /// <summary>Hot sparks that burst out and fall (built here).</summary>
+        private static ParticleSystem HotSparks(Transform parent)
+        {
+            var go = new GameObject("HotSparks");
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = at;
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 4.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.55f, 0.15f));
-            main.gravityModifier = 1.2f;
-            main.maxParticles = 300;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 7f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.1f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.9f, 0.5f), new Color(1f, 0.55f, 0.15f));
+            main.gravityModifier = 1.4f;
+            main.maxParticles = 600;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission;
-            em.rateOverTime = 0f;
-            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 25, 45, 50, 0.07f) });
+            em.rateOverTime = 40f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 40, 80, 50, 0.12f) });
             var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = 0.05f;
+            shape.shapeType = ParticleSystemShapeType.Hemisphere; shape.radius = 0.08f;
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1.5f;
             var sh = Shader.Find("Legacy Shaders/Particles/Additive") ?? Shader.Find("Particles/Additive") ?? Shader.Find("Sprites/Default");
             r.sharedMaterial = new Material(sh) { name = "IronSpan_Spark", color = new Color(1f, 0.75f, 0.35f) };
-            var light = new GameObject("ArcLight").AddComponent<Light>();
-            light.transform.SetParent(go.transform, false);
-            light.type = LightType.Point; light.range = 7f; light.intensity = 2.5f; light.color = new Color(0.75f, 0.85f, 1f);
-            go.AddComponent<ArcFlicker>().Init(new[] { ps }, light);
+            return ps;
+        }
+
+        private static GameObject _slip; private static bool _slipLooked;
+        private static GameObject WheelslipPrefab()
+        {
+            if (_slipLooked) return _slip;
+            _slipLooked = true;
+            try { _slip = Resources.Load("WheelslipSparks", typeof(GameObject)) as GameObject; } catch { }
+            Log.Info(_slip != null ? "Welding sparks: adding the game's wheelslip sparks." : "The game's wheelslip sparks weren't found.");
+            return _slip;
+        }
+
+        private static AudioClip _solder; private static bool _solderLooked;
+        /// <summary>The soldering gun's working sound (GadgetSolderingTool.soundSoldering), else any loaded clip named like it.</summary>
+        private static AudioClip SolderClip()
+        {
+            if (_solderLooked) return _solder;
+            _solderLooked = true;
+            try
+            {
+                foreach (var m in Resources.FindObjectsOfTypeAll<MonoBehaviour>().Where(x => x != null && x.GetType().Name == "GadgetSolderingTool"))
+                {
+                    var src = m.GetType().GetField("soundSoldering")?.GetValue(m) as AudioSource;
+                    if (src != null && src.clip != null) { _solder = src.clip; break; }
+                }
+                if (_solder == null)
+                    _solder = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c != null && c.name != null &&
+                        (c.name.IndexOf("solder", StringComparison.OrdinalIgnoreCase) >= 0 || c.name.IndexOf("weld", StringComparison.OrdinalIgnoreCase) >= 0));
+                Log.Info(_solder != null ? $"Welding sound: {_solder.name} ({_solder.length:F1} s)." : "No soldering sound is loaded; the welding is silent.");
+            }
+            catch (Exception e) { Log.Warn("Looking for the soldering sound: " + e.Message); }
+            return _solder;
+        }
+
+        private static UnityEngine.Audio.AudioMixerGroup _mixer; private static bool _mixerLooked;
+        private static UnityEngine.Audio.AudioMixerGroup WorldMixer()
+        {
+            if (_mixerLooked) return _mixer;
+            _mixerLooked = true;
+            var groups = Resources.FindObjectsOfTypeAll<AudioSource>().Where(x => x != null && x.outputAudioMixerGroup != null).Select(x => x.outputAudioMixerGroup).Distinct().ToList();
+            _mixer = groups.FirstOrDefault(g => g.name == "Outdoors") ?? groups.FirstOrDefault(g => g.name.IndexOf("Outdoor", StringComparison.OrdinalIgnoreCase) >= 0);
+            return _mixer;
         }
 
         private static Material Emissive(string name, Color c, float glow)
@@ -691,13 +794,15 @@ namespace IronSpan.World
     /// <summary>A welding arc: bursts of sparks with a flickering blue-white light, with short pauses.</summary>
     internal sealed class ArcFlicker : MonoBehaviour
     {
-        private ParticleSystem[] _ps; private Light _light; private float _next; private bool _on;
-        public void Init(ParticleSystem[] ps, Light l) { _ps = ps; _light = l; }
+        private ParticleSystem[] _ps; private Light _light; private AudioSource _audio; private float _next; private bool _on;
+        public void Init(ParticleSystem[] ps, Light l, AudioSource a = null) { _ps = ps; _light = l; _audio = a; _next = Time.time + UnityEngine.Random.Range(0f, 2f); }
+        private void OnDisable() { if (_audio != null) _audio.Stop(); }
         private void Update()
         {
-            if (Time.time >= _next) { _on = !_on; _next = Time.time + (_on ? UnityEngine.Random.Range(2f, 5f) : UnityEngine.Random.Range(0.6f, 2f)); }
+            if (Time.time >= _next) { _on = !_on; _next = Time.time + (_on ? UnityEngine.Random.Range(3f, 7f) : UnityEngine.Random.Range(0.5f, 1.5f)); }
             if (_ps != null) foreach (var p in _ps) { if (p == null) continue; if (_on && !p.isPlaying) p.Play(); else if (!_on && p.isPlaying) p.Stop(); }
             if (_light != null) _light.intensity = _on ? UnityEngine.Random.Range(0.5f, 1.4f) : 0f;
+            if (_audio != null) { if (_on && !_audio.isPlaying) { _audio.time = UnityEngine.Random.Range(0f, Mathf.Max(0f, _audio.clip.length - 0.5f)); _audio.Play(); } else if (!_on && _audio.isPlaying) _audio.Stop(); }
         }
     }
 

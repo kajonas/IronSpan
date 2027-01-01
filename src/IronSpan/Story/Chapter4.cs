@@ -331,8 +331,7 @@ namespace IronSpan.Story
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
                 Notify.Progress(LicenseName, "The Machine Factory has its welding gases and tools, and the repaired crane is ready. " +
-                    $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF) under the oversize rules. " +
-                    $"A caboose and six flatcars wait under the gantry crane on the girder spur ({World.CraneSite.TrackId}): stop them there and pull the CRANE panel's lever.");
+                    $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF) under the oversize rules.");
                 WorkOrder4.RefreshAll();
                 return;
             }
