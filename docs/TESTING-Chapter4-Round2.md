@@ -5,26 +5,27 @@ One restart: start the game, load the Iron Span Test career. The old 7-car set i
 
 BF, BG, BH, BI PASSED on earlier versions.
 
-**BL Loop track (v0.7.1, wider).** Drive the main line south from MF past the loop (a DE2 is fine).
-- Loop now about 10 m east of the main line, trees cleared along it. Both switches and the main line run smoothly,
-  on past the far end and the bridge.
+**BL Girder siding (v0.7.3, replaces the loop).** Drive south from MF past the new switch (a DE2 is fine).
+- Loop gone; main line smooth. New switch on the main line, siding curves off to the east (left looking south)
+  and runs north to a bumper at your end mark. Trees cleared along it; nothing in the way. Drive to the bumper.
 
 **BM Signs and sound.**
 - MF D signs: posts outside the rails (D1 to D5, ends and middles). D 5 on the track side of the wall.
 - Welding is full volume at the workshop and silent at the loop's far end.
 
-**BN Cars and job.** After loading the save (old girder cars are replaced once).
-- 6 empty flatcars under the crane; 6 flatcars at the south end of D3 and the caboose at its north end.
-- Message: train build job waiting at the MF office, check your Work Order (Oversize Load).
+**BN Cars and job.** After loading (the girder cars are placed fresh once).
+- 6 empty flatcars under the crane; on D3 the caboose at the south end, 6 flatcars at the north end.
 - MF board: train build job, 13 cars, MF-Z1P to MF-Z2P; its sheet lists the 3 steps.
 
 **BO Build the train.** Take the job.
-- Load the crane six (one lever pull), park them on the loop about 20 m short of the north switch.
-- Fetch the D3 six, load them at the crane, couple them to the first six on the loop.
-- Try the hand-in early once: refused, with a message saying what's missing.
-- Couple the caboose from D3 at the loop's north end, set a handbrake, hand in: paid, message that the haul job is on
-  the board (shortcut for all of BO: Test: complete girder job).
+- Push the caboose into the siding up to the bumper; set its handbrake (the siding rises to the bumper).
+- Load the crane six (one lever pull), push them in and couple to the caboose.
+- Fetch the D3 six, load them, couple them on. Try the hand-in once before they're loaded: refused, with a message.
+- Handbrake on, hand in: paid, message that the haul job is on the board (shortcut: Test: complete girder job).
 
-**BJ Oversize haul.** Take the new job, run the train (caboose at the tail) south to GF D5I.
+**BP Test buttons (v0.7.2).** Take back Oversize Load (panel, next to the licenses), buy it again at the Career
+  Manager. Skip buttons: only on FLAPPER's throwaway career.
+
+**BJ Oversize haul.** Take the new job, pull the train out of the siding (caboose at the tail) south to GF D5I.
 - Over 45 km/h: warning; every 10 s over costs 10% (shortcut: Test: add 10 s overspeed).
 - Hand in: pay %, Chapter 4 complete message, Work Order shows DONE (shortcut: Test: complete girder job).
