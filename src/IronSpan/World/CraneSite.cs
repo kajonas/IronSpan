@@ -237,9 +237,17 @@ namespace IronSpan.World
             SetGear(!broken); // the working crane's own trolley and hook (cut out of the model) are the moving parts
             foreach (var g in new[] { _crate, _sign }) if (g != null) g.SetActive(broken);
                                     foreach (var l in Floods) if (l != null) l.enabled = !broken;
-            if (_plates != null) _plates.SetActive(working);
+            if (_plates != null) _plates.SetActive(working || Chapter3.IsComplete || Chapter4.IsStarted); // the slabs came from the Chapter 3 steel deliveries
             if (_sparks != null) _sparks.SetActive(working);
             SetDisplay(IdleText());
+        }
+
+        /// <summary>The steel slabs show once Chapter 3's steel reached MF (Chapter 3 complete or Chapter 4 running).</summary>
+        public static void RefreshSlabs()
+        {
+            if (_plates == null) return;
+            bool on = _look == Look.Working || Chapter3.IsComplete || Chapter4.IsStarted;
+            if (_plates.activeSelf != on) _plates.SetActive(on);
         }
 
         public static string IdleText() => _look == Look.Broken

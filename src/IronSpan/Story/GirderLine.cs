@@ -196,6 +196,7 @@ namespace IronSpan.Story
             var look = st == null || !st.Started || !Chapter4.CraneRepaired(st) ? CraneSite.Look.Broken
                 : Chapter4.Stocked(st) || st.Complete ? CraneSite.Look.Working : CraneSite.Look.Repaired;
             CraneSite.Update(look);
+            CraneSite.RefreshSlabs();
             if (!Chapter4.GirdersOpen(st)) return;
             KeepSet(st);
             if (st.GirderPhase == PhaseLoaded)
