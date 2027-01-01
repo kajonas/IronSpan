@@ -124,10 +124,26 @@ namespace IronSpan.World
             float tSide = Mathf.Sign(Vector3.Dot(tAbs - own.pts[k], right));
             Log.Info($"MF track sign template '{template.name}' ({template.subYardID?.text}|{template.trackID?.text}) by {own.rt.name}: {lat:0.0} m to the side, {inFrom:0.0} m in from the end, {dy:0.0} m up, facing {yaw:0} deg.");
 
-            var placed = new List<string>();
-            foreach (var kv in dTracks)
+            // Keith (2027-01-01): the track between D2 and D4 has no station name in the game; it gets a "D 3" sign so
+            // players can find it (it's the planned second staging track).
+            var entries = dTracks.Select(kv => (rt: kv.Value, id: kv.Key.ID.FullDisplayID, sub: kv.Key.ID.SignIDSubYardPart, part: kv.Key.ID.SignIDTrackPart, key: kv.Key.ID.TrackPartOnly)).ToList();
+            var d2 = dTracks.FirstOrDefault(kv => kv.Key.ID.FullDisplayID.StartsWith("MF-D2")).Value;
+            var d4 = dTracks.FirstOrDefault(kv => kv.Key.ID.FullDisplayID.StartsWith("MF-D4")).Value;
+            if (d2 != null && d4 != null)
             {
-                var lt = kv.Key; var rt = kv.Value; var pts = Points(rt);
+                var p2 = Points(d2); var p4 = Points(d4);
+                var m2 = p2[p2.Length / 2]; var mid = (m2 + p4.OrderBy(q => Flat(q - m2)).First()) / 2f;
+                var dTrackSet = new HashSet<RailTrack>(dTracks.Select(kv => kv.Value));
+                var d3 = all.Where(a => !dTrackSet.Contains(a.rt) && !a.rt.isJunctionTrack && a.rt.name != "[track through]" && a.rt.name != "[track diverging]" && Along(a.pts, a.pts.Length - 1) > 80f)
+                            .Select(a => (a.rt, d: a.pts.Min(q => Flat(q - mid)))).Where(a => a.d < 3f).OrderBy(a => a.d).Select(a => a.rt).FirstOrDefault();
+                if (d3 != null) { entries.Add((d3, "D3 (" + d3.name + ", no station id)", "D", "3", "3")); Log.Info($"MF track between D2 and D4: '{d3.name}', {Along(Points(d3), Points(d3).Length - 1):0} m; signed as D 3."); }
+                else Log.Warn($"No track found between MF-D2 and MF-D4 (looked at {mid.x:0},{mid.z:0}).");
+            }
+
+            var placed = new List<string>();
+            foreach (var en in entries)
+            {
+                var rt = en.rt; var pts = Points(rt);
                 float len = Along(pts, pts.Length - 1);
                 int spots = len > 300f ? 3 : 2;
                 for (int end = 0; end < spots; end++)
@@ -144,7 +160,7 @@ namespace IronSpan.World
                         float clear = all.Where(a => a.rt != rt).Select(a => a.pts.Min(q => Flat(q - at))).DefaultIfEmpty(99f).Min();
                         if (clear > best + 0.5f) { best = clear; side = s; }
                     }
-                    if (best < 2.2f) { Log.Warn($"No room beside {lt.ID.FullDisplayID} ({(end == 0 ? "start" : "end")}) for a sign; skipped."); continue; }
+                    if (best < 2.2f) { Log.Warn($"No room beside {en.id} ({(end == 0 ? "start" : "end")}) for a sign; skipped."); continue; }
                     Vector3 posAbs = p + r * (side * lat) + Vector3.up * dy;
                     float y = side == tSide ? yaw : -yaw;
                     var rot = Quaternion.LookRotation(Quaternion.AngleAxis(y, Vector3.up) * inward, Vector3.up);
@@ -177,16 +193,16 @@ namespace IronSpan.World
                         post.AddComponent<MeshFilter>().sharedMesh = e.mesh;
                         post.AddComponent<MeshRenderer>().sharedMaterials = e.mats;
                     }
-                    go.name = $"IronSpan_TrackSign_{lt.ID.TrackPartOnly}_{(end == 0 ? "a" : end == 1 ? "b" : "mid")}";
+                    go.name = $"IronSpan_TrackSign_{en.key}_{(end == 0 ? "a" : end == 1 ? "b" : "mid")}";
                     var h = go.GetComponentInChildren<TrackSignHover>(true);
                     if (h != null)
                     {
-                        if (h.subYardID != null) h.subYardID.text = lt.ID.SignIDSubYardPart;
-                        if (h.trackID != null) h.trackID.text = lt.ID.SignIDTrackPart;
+                        if (h.subYardID != null) h.subYardID.text = en.sub;
+                        if (h.trackID != null) h.trackID.text = en.part;
                     }
                     foreach (var st in go.GetComponentsInChildren<SignText>(true)) st.enabled = false; // keep our texts
                     _signs.Add(go);
-                    placed.Add($"{lt.ID.FullDisplayID} {(end == 0 ? "start" : end == 1 ? "end" : "middle")} at {posAbs.x:0},{posAbs.z:0} ({(side > 0 ? "right" : "left")} of the track looking in, clearance {best:0.0} m)");
+                    placed.Add($"{en.id} {(end == 0 ? "start" : end == 1 ? "end" : "middle")} at {posAbs.x:0},{posAbs.z:0} ({(side > 0 ? "right" : "left")} of the track looking in, clearance {best:0.0} m)");
                 }
             }
             _done = true;
