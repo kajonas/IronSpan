@@ -271,7 +271,12 @@ namespace IronSpan.Story
             }
             catch (Exception e)
             {
-                chain.DestroyChain();
+                Log.Warn($"The game threw while creating the job for '{taskId}': {e}");
+                // The job may already be on the station board when the game throws (it did for the caboose, v0.7.4-0.7.6):
+                // take it off again, or every retry leaves another copy on the table.
+                var made = def.job ?? chain.currentJobInChain;
+                if (made != null) RemoveJob(made);
+                try { chain.DestroyChain(); } catch { }
                 return "the game refused the job: " + e.Message;
             }
             Track(taskId, chain);
@@ -286,6 +291,38 @@ namespace IronSpan.Story
             var list = onlyEmpty ? yto.FilterOutOccupiedTracks(tracks) : tracks;
             list = yto.FilterOutTracksWithoutRequiredFreeSpace(list, length);
             return list.OrderByDescending(t => yto.GetFreeSpaceOnTrack(t)).FirstOrDefault();
+        }
+
+        /// <summary>Takes one job off the board: its booklet, the station list, then expires it. Never throws.</summary>
+        public static void RemoveJob(Job job)
+        {
+            if (job == null) return;
+            try
+            {
+                foreach (var overview in UnityEngine.Object.FindObjectsOfType<JobOverview>())
+                    if (overview != null && overview.job == job) overview.DestroyJobOverview();
+                foreach (var s in StationController.allStations ?? new List<StationController>())
+                    s?.logicStation?.availableJobs?.Remove(job);
+            }
+            catch (Exception e) { Log.Warn($"Removing job {job.ID} from the board: {e.Message}"); }
+            try { if (job.State == JobState.Available) job.ExpireJob(); }
+            catch (Exception e) { Log.Warn($"Expiring job {job.ID}: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// Jobs on a station's board that hold any of these cars but that no live mod chain owns (left behind by a failed
+        /// offer, or loaded from such a save). Removes them and returns how many.
+        /// </summary>
+        public static int RemoveOrphanJobs(string yardId, HashSet<string> carGuids)
+        {
+            var st = StationController.GetStationByYardID(yardId);
+            var jobs = st?.logicStation?.availableJobs;
+            if (jobs == null || carGuids == null || carGuids.Count == 0) return 0;
+            var owned = new HashSet<Job>(Live.Values.Where(IsAlive).Select(c => c.currentJobInChain));
+            var orphans = jobs.Where(j => j != null && !owned.Contains(j) && j.tasks != null &&
+                                          j.tasks.Any(t => t?.GetTaskData()?.cars?.Any(c => c != null && carGuids.Contains(c.carGuid)) == true)).ToList();
+            foreach (var j in orphans) { Log.Info($"Removing orphan job {j.ID} (holds Iron Span cars, no mod chain)."); RemoveJob(j); }
+            return orphans.Count;
         }
 
         /// <summary>The chain the mod holds for a task, alive or not (for diagnostics).</summary>

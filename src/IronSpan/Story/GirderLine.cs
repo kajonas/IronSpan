@@ -343,6 +343,8 @@ namespace IronSpan.Story
             var guids = new HashSet<string>(st.SetCars ?? new List<string>());
             if (!string.IsNullOrEmpty(st.CabooseGuid)) guids.Add(st.CabooseGuid);
             if (guids.Count == 0) return;
+            int orphans = ModJobs.RemoveOrphanJobs(Chapter4.FactoryYard, guids);
+            if (orphans > 0) { Log.Warn($"Removed {orphans} leftover train build job(s) from the MF board."); Chapter4.RefreshOrders(); }
             var chains = ModJobs.ChainsWithCars(guids);
             if (!ModJobs.Has(BuildTask) && chains.Count > 0)
             {
@@ -373,7 +375,10 @@ namespace IronSpan.Story
             var flats = SetCars(st); var cab = Caboose(st);
             if (flats.Count != TotalFlats || cab == null) return "cars missing";
             var mf = StationController.GetStationByYardID(Chapter4.FactoryYard);
-            var cars = flats.Concat(new[] { cab }).ToList();
+            // The caboose is not a job car: the game counts cabooses as service cars with no debt tracker and its debt
+            // controller throws on them after the job is already on the board (the cause of the repeated offers, v0.7.7).
+            // The hand-in check still needs the caboose coupled on the siding.
+            var cars = flats.ToList();
             var d3 = D3Rail(); var startTrack = d3 != null && RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(d3, out var d3t) ? d3t : Spur;
             var why = ModJobs.CreateForCars(BuildTask, mf, startTrack, Loop, cars, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 4f, emptyHaul: true);
             if (why != null) { Log.Warn($"Could not offer the train build job: {why}. Trying again in 30 s."); return why; }
