@@ -276,11 +276,11 @@ namespace IronSpan
             {
                 if (GUILayout.Button("Test: load girders now", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevLoadNow();
-                if (GUILayout.Button("Test: place girder set now", GUILayout.Width(220)))
+                if (GUILayout.Button("Test: place girder cars now", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevSpawnSet();
                 if (GUILayout.Button("Test: add 10 s overspeed", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevOverspeed();
-                if (GUILayout.Button("Test: complete girder load", GUILayout.Width(220)))
+                if (GUILayout.Button("Test: complete girder job", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevCompleteLoad();
             }
             if (GUILayout.Button("Test: write track survey", GUILayout.Width(220)))

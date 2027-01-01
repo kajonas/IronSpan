@@ -278,7 +278,7 @@ namespace IronSpan.World
             ? "GIRDER CRANE\nOUT OF SERVICE\n\nHoist gearbox failed. Crane\nparts are on order: see your\nWork Order (Oversize Load)."
             : _look == Look.Repaired
             ? "GIRDER CRANE REPAIRED\n\nThe welding shop needs argon,\nacetylene and tools before\nthe first girders are ready."
-            : "THIS MACHINE LOADS:\nBRIDGE GIRDERS\n\nThe caboose and six flatcars\non this spur, stopped, then\npull the lever to LOAD.";
+            : "THIS MACHINE LOADS:\nBRIDGE GIRDERS\n\nSix girder flatcars on\nthis spur, stopped, then\npull the lever to LOAD.";
 
         // ---------------- moving the crane (loading) ----------------
 

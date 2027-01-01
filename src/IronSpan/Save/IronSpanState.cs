@@ -102,6 +102,10 @@ namespace IronSpan.Save
         public int GirderLayout;
         public string CabooseGuid;
         public List<string> StagedCars = new List<string>();
+        /// <summary>3 = the train build job (Keith, 2027-01-01): SetCars holds all twelve flatcars (six at the crane, six
+        /// on MF D3 with the caboose) until the build job is handed in; then they move to StagedCars for the haul.</summary>
+        public bool BuildSpawned;
+        public bool BuildNoticeShown;
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>
