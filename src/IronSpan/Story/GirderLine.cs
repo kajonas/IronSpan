@@ -19,7 +19,7 @@ namespace IronSpan.Story
     /// <summary>
     /// Chapter 4, stage 3: the girder line. A set of a caboose (against the bumper) and six empty stake flatcars stands on
     /// the girder spur MF-Z1P. Stopped there, pulling the CRANE panel's lever has the gantry crane set a girder on each
-    /// flatcar; then a girder job (Machine Factory to Goods Factory, oversize) goes on the board at the MF office.
+    /// flatcar; then a girder job (Machine Factory to Coal Power Plant, oversize) goes on the board at the MF office.
     /// Oversize rules: 40 km/h with girders aboard (counted above 45 km/h, 10% of the pay for every 10 s over) and the
     /// caboose must run with the train as the pilot car (otherwise half pay). Three loads finish Chapter 4.
     /// </summary>
@@ -214,6 +214,7 @@ namespace IronSpan.Story
             if (flats.Count != Flats) return "the set isn't complete";
             var mf = StationController.GetStationByYardID(Chapter4.FactoryYard);
             var gf = StationController.GetStationByYardID(Chapter4.GirderDestYard);
+            if (gf == null) return $"no station with yard id {Chapter4.GirderDestYard}";
             var start = flats[0].logicCar.CurrentTrack ?? Spur;
             var why = ModJobs.CreateForCarsTo(Task(st), mf, gf, start, null, flats, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 1.5f);
             if (why != null) Log.Warn($"Could not offer girder load {st.GirderLoadsDone + 1}: {why}. Trying again in 30 s.");
@@ -229,7 +230,7 @@ namespace IronSpan.Story
             if (!Chapter4.CraneRepaired(st)) { Notify.Show("The girder crane is out of service: its hoist gearbox failed. Crane parts are on order (see your Work Order, Oversize Load).", 8f); return; }
             if (!Chapter4.GirdersOpen(st)) { Notify.Show(st.Complete ? "All the girders for the viaduct are delivered." : "The crane works, but the welding shop needs its argon, acetylene and tools before the first girders are ready.", 8f); return; }
             if (_busy) return;
-            if (st.GirderPhase == PhaseLoaded) { Notify.Show("These flatcars are already loaded. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF).", 8f); return; }
+            if (st.GirderPhase == PhaseLoaded) { Notify.Show("These flatcars are already loaded. Take the girder job at the Machine Factory office and run them to the Coal Power Plant (CP).", 8f); return; }
             var cars = SetCars(st);
             if (cars.Count != Flats + 1) { Notify.Show("The girder set isn't on the spur yet. " + (BlockedText() ?? "It's being placed; try again in 30 seconds."), 8f); return; }
             var track = Spur;
@@ -302,7 +303,7 @@ namespace IronSpan.Story
             var why = Offer(st);
             Log.Info($"Girder load {st.GirderLoadsDone + 1}: loaded{(why == null ? $", job {ModJobs.JobFor(Task(st))?.ID} offered" : $"; job not offered yet ({why})")}.");
             CraneSite.SetDisplay($"ALL {Flats} CARS LOADED\n\nOVERSIZE: 40 km/h max.\nCaboose runs with the train.\nTake the job at the MF office.");
-            Notify.Show($"All {Flats} flatcars carry bridge girders. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF). " +
+            Notify.Show($"All {Flats} flatcars carry bridge girders. Take the girder job at the Machine Factory office and run them to the Coal Power Plant (CP). " +
                         $"Oversize rules: no faster than {SpeedLimitKmh:0} km/h (10% of the pay for every 10 s over), and keep the caboose in the train as the pilot car, or the job pays half.", 20f);
             Chapter4.RefreshOrders();
         }
@@ -391,7 +392,7 @@ namespace IronSpan.Story
             float factor = speed * (pilot ? 1f : 0.5f);
             if (job != null) SettledPay[job.ID] = factor;
             var cars = SetCars(st);
-            // The girders stay at the Goods Factory: empty the flatcars and let the set go (a fresh set waits at the crane).
+            // The girders stay at the Coal Power Plant: empty the flatcars and let the set go (a fresh set waits at the crane).
             foreach (var c in cars)
             {
                 if (c == null) continue;
@@ -409,7 +410,7 @@ namespace IronSpan.Story
                 (speed < 0.999f ? $" ({over:0} s over the limit)" : "") + (!pilot ? " (no pilot caboose with the train: half pay)" : "");
             CraneSite.SetDisplay(CraneSite.IdleText());
             if (st.GirderLoadsDone < Chapter4.GirderLoadsNeeded)
-                Notify.Progress(Chapter4.LicenseName, $"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} is at the Goods Factory, {pay}. " +
+                Notify.Progress(Chapter4.LicenseName, $"Girder load {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} is at the Coal Power Plant, {pay}. " +
                     $"A fresh caboose and six flatcars are waiting under the gantry crane on the girder spur ({CraneSite.TrackId}) for load {st.GirderLoadsDone + 1}.", 15f);
             else
                 Chapter4.OnGirdersDone(pay);
@@ -421,7 +422,7 @@ namespace IronSpan.Story
         {
             if (!Chapter4.GirdersOpen(st)) return "";
             if (st.GirderPhase != PhaseLoaded) return $", load {st.GirderLoadsDone + 1}: load the set at the crane ({CraneSite.TrackId})";
-            return $", load {st.GirderLoadsDone + 1} is LOADED: run it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
+            return $", load {st.GirderLoadsDone + 1} is LOADED: run it to CP" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
         }
 
         // ---------------- removal ----------------

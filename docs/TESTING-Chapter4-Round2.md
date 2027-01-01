@@ -16,9 +16,9 @@ One restart: start the game now (the new girder cargo needs it), load the Iron S
 
 **BI Loading.** Couple a loco to the set, stop. Pull the CRANE lever (or Test: load girders now).
 - Crane travels to each flatcar, picks a girder off the stack, sets it down. Girders show on the cars.
-- Girder job appears at the MF office: "OVERSIZE LOAD: bridge girders..." to GF.
+- Girder job appears at the MF office: "OVERSIZE LOAD: bridge girders..." to CP.
 
-**BJ Oversize run.** Take the job, run the train (caboose included) to GF.
+**BJ Oversize run.** Take the job, run the train (caboose included) to CP.
 - Over 45 km/h: warning; every 10 s over costs 10% (shortcut: Test: add 10 s overspeed).
 - Hand in: message gives the pay %, ends "Check your Work Order (Oversize Load) for progress."
 - A fresh set appears at the crane.

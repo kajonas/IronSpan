@@ -17,12 +17,12 @@ namespace IronSpan.Story
     /// Chapter 4, The Girder Line. Starts once Chapter 3 is complete and Oversize Load is owned.
     /// Round 1: Work Order 4, crane parts from the Harbor to the Machine Factory (repairs the gantry crane), then
     /// stockpiling argon, acetylene and tools at the Machine Factory. Round 2 adds the girder crane spur, girder
-    /// loading, girder hauls to the Goods Factory under the oversize rules, and completion.
+    /// loading, girder hauls to the Coal Power Plant under the oversize rules, and completion.
     /// </summary>
     internal static class Chapter4
     {
         public const string FactoryYard = "MF";
-        public const string GirderDestYard = "GF";
+        public const string GirderDestYard = "CP"; // Keith (2027-01-01): girders go to the Coal Power Plant (much closer than GF)
         public const string LicenseName = "Oversize Load";
         public const int GirderLoadsNeeded = 3;
 
@@ -171,7 +171,7 @@ namespace IronSpan.Story
         public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF), oversize rules: {Math.Min(st?.GirderLoadsDone ?? 0, GirderLoadsNeeded)} of {GirderLoadsNeeded} done{GirderLine.Now(st)}";
+            return $"{mark}  The Girder Line: {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Coal Power Plant (CP), oversize rules: {Math.Min(st?.GirderLoadsDone ?? 0, GirderLoadsNeeded)} of {GirderLoadsNeeded} done{GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -331,7 +331,7 @@ namespace IronSpan.Story
             {
                 foreach (var id in SupplyJobIds()) if (!ModJobs.IsTaken(id)) ModJobs.Withdraw(id);
                 Notify.Progress(LicenseName, "The Machine Factory has its welding gases and tools, and the repaired crane is ready. " +
-                    $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Goods Factory (GF) under the oversize rules.");
+                    $"Next: the girder line, {GirderLoadsNeeded} crane loads of girders from the Machine Factory (MF) to the Coal Power Plant (CP) under the oversize rules. The Goods Factory's coating shed is flooded, so the power plant lends its dry yard to store them.");
                 WorkOrder4.RefreshAll();
                 return;
             }
@@ -466,15 +466,15 @@ namespace IronSpan.Story
     
         public static void RefreshOrders() => WorkOrder4.RefreshAll();
 
-        /// <summary>The third girder load is at the Goods Factory: Chapter 4 is complete.</summary>
+        /// <summary>The third girder load is at the Coal Power Plant: Chapter 4 is complete.</summary>
         public static void OnGirdersDone(string pay)
         {
             var st = State;
             if (st == null || st.Complete) return;
             st.Complete = true;
             Log.Info("Chapter 4 (The Girder Line) complete.");
-            Notify.Progress(LicenseName, $"The last girder load is at the Goods Factory ({pay}). All {GirderLoadsNeeded} crane loads of bridge girders are delivered: " +
-                "Chapter 4, The Girder Line, is complete. The girders wait at the Goods Factory for their protective coating.", 30f);
+            Notify.Progress(LicenseName, $"The last girder load is at the Coal Power Plant ({pay}). All {GirderLoadsNeeded} crane loads of bridge girders are delivered: " +
+                "Chapter 4, The Girder Line, is complete. The girders wait in the power plant's dry yard until the Goods Factory's coating shed works again.", 30f);
             WorkOrder4.RefreshAll();
         }
     }
