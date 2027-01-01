@@ -784,7 +784,11 @@ namespace IronSpan.World
                 buzz.clip = clip; buzz.loop = true; buzz.playOnAwake = false;
                 buzz.outputAudioMixerGroup = WorldMixer();
                 buzz.volume = 1f; buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
-                buzz.minDistance = 8f; buzz.maxDistance = 80f; buzz.dopplerLevel = 0f;
+                buzz.minDistance = 30f; buzz.maxDistance = 160f; buzz.dopplerLevel = 0f; buzz.priority = 16;
+                // A hand tool's sound is quiet: a second copy in step doubles it (Keith, 2027-01-01: couldn't hear it from the track).
+                var twin = spot.AddComponent<AudioSource>();
+                twin.clip = clip; twin.loop = true; twin.playOnAwake = false; twin.outputAudioMixerGroup = buzz.outputAudioMixerGroup;
+                twin.volume = 1f; twin.spatialBlend = 1f; twin.rolloffMode = AudioRolloffMode.Logarithmic; twin.minDistance = 30f; twin.maxDistance = 160f; twin.dopplerLevel = 0f; twin.priority = 16;
             }
             spot.AddComponent<ArcFlicker>().Init(systems.ToArray(), arc, buzz);
         }
@@ -899,13 +903,17 @@ namespace IronSpan.World
     {
         private ParticleSystem[] _ps; private Light _light; private AudioSource _audio; private float _next; private bool _on;
         public void Init(ParticleSystem[] ps, Light l, AudioSource a = null) { _ps = ps; _light = l; _audio = a; _next = Time.time + UnityEngine.Random.Range(0f, 2f); }
-        private void OnDisable() { if (_audio != null) _audio.Stop(); }
+        private void OnDisable() { foreach (var a in GetComponents<AudioSource>()) a.Stop(); }
         private void Update()
         {
             if (Time.time >= _next) { _on = !_on; _next = Time.time + (_on ? UnityEngine.Random.Range(3f, 7f) : UnityEngine.Random.Range(0.5f, 1.5f)); }
             if (_ps != null) foreach (var p in _ps) { if (p == null) continue; if (_on && !p.isPlaying) p.Play(); else if (!_on && p.isPlaying) p.Stop(); }
             if (_light != null) _light.intensity = _on ? UnityEngine.Random.Range(0.5f, 1.4f) : 0f;
-            if (_audio != null) { if (_on && !_audio.isPlaying) { _audio.time = UnityEngine.Random.Range(0f, Mathf.Max(0f, _audio.clip.length - 0.5f)); _audio.Play(); } else if (!_on && _audio.isPlaying) _audio.Stop(); }
+            if (_audio != null)
+            {
+                if (_on && !_audio.isPlaying) { float t0 = UnityEngine.Random.Range(0f, Mathf.Max(0f, _audio.clip.length - 0.5f)); foreach (var a in GetComponents<AudioSource>()) { a.time = t0; a.Play(); } }
+                else if (!_on && _audio.isPlaying) foreach (var a in GetComponents<AudioSource>()) a.Stop();
+            }
         }
     }
 
