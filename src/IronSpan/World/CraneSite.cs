@@ -111,6 +111,7 @@ namespace IronSpan.World
             if (_boomSide > 0f) model.localRotation = Quaternion.Euler(0f, 180f, 0f); // turn the crane so the boom reaches left
             _working = SpawnCentred("Gantry_Crane_1", model);
             _broken = SpawnCentred("Gantry_Crane_2", model);
+            LowerHook(_broken); // Keith (2026-12-31): out of order, the hook rests on the ground
 
             // Trolley, cable and hook block (repaired look); they ride under the boom.
             _trolley = Box(Crane, "Trolley", new Vector3(0f, TrolleyY, 0f), new Vector3(3.2f, 1.6f, 4.2f), Steel);
@@ -130,7 +131,7 @@ namespace IronSpan.World
             // Lamps sit on the model itself: on the highest point and the far ends, so none floats in the air.
             foreach (var p in TopPoints(_broken, Crane, boomTip: false))
                 RedLamps.Add(Lamp(_broken != null ? _broken.transform : Crane, "RedLamp", p, Red, new Color(1f, 0.1f, 0.05f), Crane));
-            _sign = BuildSign(Crane, new Vector3(-4.9f, CraneGround(), -1.5f));
+            _sign = BuildSign(Crane, new Vector3(-4.9f, Ground(r, Crane.localPosition + new Vector3(-4.9f, 0f, -12f)) - Crane.localPosition.y, -12f)); // in front of the crane, toward the switch
 
             // Repaired look: amber beacons on the top, the boom tip and the back end; floodlights under the boom.
             foreach (var p in TopPoints(_working, Crane, boomTip: true))
@@ -332,6 +333,89 @@ namespace IronSpan.World
         private static float Smooth(float k) { k = Mathf.Clamp01(k); return k * k * (3f - 2f * k); }
 
 
+
+        /// <summary>
+        /// The boom-up crane model has its trolley and hook baked in (yellow part, 5th... 4th material), hanging 11-15 m up.
+        /// Cut the hook and its cables out of a copy of the mesh and set the hook down on the ground just left of the
+        /// track, with two slack cables up to the trolley.
+        /// </summary>
+        private static void LowerHook(GameObject model)
+        {
+            try
+            {
+                var mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
+                var src = mf != null ? mf.sharedMesh : null;
+                if (src == null || !src.isReadable || src.subMeshCount < 4) return;
+                var v = src.vertices;
+                const int Yellow = 3;
+                bool IsHook(int sub, Vector3 c) =>
+                    (sub == Yellow && c.y < 18f) ||                                              // the hook block
+                    (sub != Yellow && c.x > -2.6f && c.x < 1.6f && Mathf.Abs(c.z) < 5f && c.y > 15.5f && c.y < 21.5f); // its cables
+                var keep = new List<int>[src.subMeshCount];
+                var hook = new List<int>();
+                for (int s = 0; s < src.subMeshCount; s++)
+                {
+                    keep[s] = new List<int>();
+                    var tri = src.GetTriangles(s);
+                    for (int i = 0; i + 2 < tri.Length; i += 3)
+                    {
+                        var c = (v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3f;
+                        if (IsHook(s, c)) { if (s == Yellow) hook.AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] }); }
+                        else keep[s].AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] });
+                    }
+                }
+                if (hook.Count == 0) { Log.Warn("The crane's hook wasn't found in its model; it stays up."); return; }
+                var cut = UnityEngine.Object.Instantiate(src);
+                cut.name = src.name + "_NoHook";
+                for (int s = 0; s < keep.Length; s++) cut.SetTriangles(keep[s], s);
+                mf.sharedMesh = cut;
+                var hm = UnityEngine.Object.Instantiate(src);
+                hm.name = src.name + "_Hook";
+                hm.subMeshCount = 1;
+                hm.SetTriangles(hook, 0);
+                hm.RecalculateBounds();
+                var hb = hm.bounds;
+                var g = new GameObject("HookOnGround");
+                g.transform.SetParent(mf.transform, false);
+                var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
+                g.AddComponent<MeshFilter>().sharedMesh = hm;
+                g.AddComponent<MeshRenderer>().sharedMaterial = mats.Length > Yellow ? mats[Yellow] : mats[0];
+                // Ground under the hook, in the model's own frame.
+                var spot = mf.transform.TransformPoint(new Vector3(-3.7f, 0f, hb.center.z));
+                float groundY = mf.transform.InverseTransformPoint(new Vector3(spot.x, GroundWorld(spot, mf.transform.position.y), spot.z)).y;
+                var shift = new Vector3(-3.7f - hb.center.x, groundY + 0.05f - hb.min.y, 0f);
+                g.transform.localPosition = shift;
+                // Slack cables from the trolley down to the hook.
+                foreach (var dz in new[] { -1.2f, 1.2f })
+                {
+                    var top = new Vector3(hb.center.x, 21.5f, hb.center.z + dz);
+                    var bottom = new Vector3(hb.center.x, hb.max.y, hb.center.z + dz) + shift;
+                    var cable = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    UnityEngine.Object.Destroy(cable.GetComponent<Collider>());
+                    cable.name = "Cable";
+                    cable.transform.SetParent(mf.transform, false);
+                    cable.transform.localPosition = (top + bottom) / 2f;
+                    cable.transform.localRotation = Quaternion.FromToRotation(Vector3.up, top - bottom);
+                    cable.transform.localScale = new Vector3(0.06f, (top - bottom).magnitude, 0.06f);
+                    cable.GetComponent<Renderer>().sharedMaterial = Steel;
+                }
+                Log.Info($"Crane hook set down on the ground ({hook.Count / 3} triangles).");
+            }
+            catch (Exception e) { Log.Warn("Lowering the crane hook failed: " + e.Message); }
+        }
+
+        private static float GroundWorld(Vector3 w, float fallback)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var tp = t.transform.position; var size = t.terrainData.size;
+                if (w.x < tp.x || w.z < tp.z || w.x > tp.x + size.x || w.z > tp.z + size.z) continue;
+                return t.SampleHeight(w) + tp.y;
+            }
+            return fallback;
+        }
+
         // ---------------- game models found at runtime ----------------
 
         /// <summary>Lamp spots on a crane model (in <paramref name="frame"/>): its highest point, plus its far ends at the top.</summary>
@@ -417,8 +501,16 @@ namespace IronSpan.World
             var t = new GameObject("Text").AddComponent<TextMesh>();
             t.transform.SetParent(sign.transform, false);
             t.transform.localPosition = new Vector3(0f, Bottom + H / 2f, -0.2f);
-            t.text = "OUT OF\nORDER"; t.fontSize = 100; t.characterSize = 0.065f;
-            t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = new Color(0.7f, 0.06f, 0.05f);
+            t.text = "OUT OF\nORDER"; t.fontSize = 100; t.characterSize = 0.065f; t.fontStyle = FontStyle.Bold;
+            t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = new Color(0.02f, 0.02f, 0.02f);
+            // A lamp above the sign shines on it, so it reads at night.
+            var lamp = new GameObject("SignLamp").AddComponent<Light>();
+            lamp.transform.SetParent(sign.transform, false);
+            lamp.transform.localPosition = new Vector3(0f, Bottom + H + 1.6f, -2.2f);
+            lamp.transform.LookAt(sign.transform.TransformPoint(new Vector3(0f, Bottom + H / 2f, 0f)));
+            lamp.type = LightType.Spot; lamp.spotAngle = 70f; lamp.range = 9f; lamp.intensity = 2.2f; lamp.color = new Color(1f, 0.95f, 0.85f);
+            Box(sign.transform, "LampArm", new Vector3(0f, Bottom + H + 0.8f, -1.1f), new Vector3(0.06f, 0.06f, 2.7f), Steel).transform.localRotation = Quaternion.Euler(36f, 0f, 0f);
+            Box(sign.transform, "LampHead", new Vector3(0f, Bottom + H + 1.6f, -2.2f), new Vector3(0.35f, 0.2f, 0.35f), Steel);
             Log.Info($"Out of order sign: {(used != null ? "game sign " + used : "simple board")}.");
             return sign;
         }
