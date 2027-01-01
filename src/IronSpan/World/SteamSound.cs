@@ -49,9 +49,7 @@ namespace IronSpan.World
                     a.outputAudioMixerGroup = _mixer;
                     a.volume = 1f;
                     a.spatialBlend = 1f;
-                    a.rolloffMode = AudioRolloffMode.Logarithmic;
-                    a.minDistance = 60f;
-                    a.maxDistance = 400f;
+                    CraneSite.FadeWithDistance(a, 60f, 450f); // fades to silence (log roll-off never does)
                     a.dopplerLevel = 0f;
                     a.priority = 8;
                     a.Play();

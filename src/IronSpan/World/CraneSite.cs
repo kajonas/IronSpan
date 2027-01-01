@@ -787,14 +787,29 @@ namespace IronSpan.World
                 buzz.clip = clip; buzz.loop = true; buzz.playOnAwake = false;
                 buzz.outputAudioMixerGroup = _solderMixer ?? WorldMixer();
                 // Keith (2027-01-01): welding half as loud (volume 0.5 on both layers).
-                buzz.volume = 0.5f; buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
-                buzz.minDistance = 30f; buzz.maxDistance = 160f; buzz.dopplerLevel = 0f; buzz.priority = 16;
+                buzz.volume = 0.5f; buzz.spatialBlend = 1f; buzz.dopplerLevel = 0f; buzz.priority = 16;
+                FadeWithDistance(buzz);
                 // A hand tool's sound is quiet: a second copy in step doubles it (Keith, 2027-01-01: couldn't hear it from the track).
                 var twin = spot.AddComponent<AudioSource>();
                 twin.clip = clip; twin.loop = true; twin.playOnAwake = false; twin.outputAudioMixerGroup = buzz.outputAudioMixerGroup;
-                twin.volume = 0.5f; twin.spatialBlend = 1f; twin.rolloffMode = AudioRolloffMode.Logarithmic; twin.minDistance = 30f; twin.maxDistance = 160f; twin.dopplerLevel = 0f; twin.priority = 16;
+                twin.volume = 0.5f; twin.spatialBlend = 1f; twin.dopplerLevel = 0f; twin.priority = 16;
+                FadeWithDistance(twin);
             }
             spot.AddComponent<ArcFlicker>().Init(systems.ToArray(), arc, buzz);
+        }
+
+        /// <summary>
+        /// Keith (2027-01-01): the welding was as loud far away as close by. Unity's logarithmic roll-off never reaches
+        /// zero (past maxDistance it holds minDistance/maxDistance of full volume, ~19% here, and the clip is amplified),
+        /// so the sound now follows our own curve: full volume within 25 m, fading out to silence at 150 m.
+        /// </summary>
+        internal static void FadeWithDistance(AudioSource a, float full = 25f, float silent = 150f)
+        {
+            a.rolloffMode = AudioRolloffMode.Custom;
+            a.minDistance = 1f; a.maxDistance = silent;
+            float f = full / silent;
+            a.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(
+                new Keyframe(0f, 1f), new Keyframe(f, 1f), new Keyframe(f + (1f - f) * 0.35f, 0.35f), new Keyframe(f + (1f - f) * 0.7f, 0.08f), new Keyframe(1f, 0f)));
         }
 
         /// <summary>Hot sparks that burst out and fall (built here).</summary>
