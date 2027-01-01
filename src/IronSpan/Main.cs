@@ -81,6 +81,17 @@ namespace IronSpan
                 if (now && !on) skips.Add(l.Id); else if (!now && on) skips.Remove(l.Id);
             }
             GUILayout.EndHorizontal();
+            // Keith (2027-01-01): take a license back to test buying it again (throwaway test career).
+            var owned = IronSpan.Licenses.IronSpanLicenses.All.Where(IronSpan.Licenses.IronSpanLicenses.Owns).ToList();
+            if (owned.Count > 0)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Test: take back", GUILayout.Width(110));
+                foreach (var l in owned)
+                    if (GUILayout.Button(IronSpan.Core.Text.Get(l.TextKey), GUILayout.Width(150)))
+                        _statusLine = IronSpan.Story.TestLicenses.TakeBack(l);
+                GUILayout.EndHorizontal();
+            }
 
             if (!IronSpan.Story.Chapter1.IsStarted)
                 GUILayout.Label("Not started. Buy the Surveyor license at the Career Manager.");
@@ -105,6 +116,8 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter1.RespawnCaboose();
             if (GUILayout.Button("Test: record next reading", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter1.DevRecordNext();
+            if (GUILayout.Button("Test: skip Chapter 1", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter1.DevSkip();
             if (GUILayout.Button("Test: set viaduct site here", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.DevSites.SetHere("viaduct");
             GUILayout.EndHorizontal();
@@ -154,6 +167,8 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter2.DevCompleteNext();
             if (GUILayout.Button("Test: reset Chapter 2", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter2.DevReset();
+            if (GUILayout.Button("Test: skip Chapter 2", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter2.DevSkip();
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Test: add 500 t ore", GUILayout.Width(220)))
@@ -196,6 +211,8 @@ namespace IronSpan
                 _statusLine = IronSpan.Story.Chapter3.DevCompleteNext();
             if (GUILayout.Button("Test: reset Chapter 3", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.Chapter3.DevReset();
+            if (GUILayout.Button("Test: skip Chapter 3", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.Chapter3.DevSkip();
             GUILayout.EndHorizontal();
             if (stock || steel)
             {

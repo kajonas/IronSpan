@@ -437,7 +437,7 @@ namespace IronSpan.Story
             WorkOrder3.RefreshAll();
         }
 
-        private static void Complete(Chapter3State st)
+        internal static void Complete(Chapter3State st)
         {
             st.Complete = true;
             Guard.State.Chapter = Math.Max(Guard.State.Chapter, 4);
@@ -574,6 +574,30 @@ namespace IronSpan.Story
             foreach (var c in TorpedoRuns.ShuttleCars(st)) TorpedoRuns.EmptyCarPublic(c);
             WorkOrder3.RefreshAll();
             return "Torpedo runs set back to 0 of 3; run 1 is offered at the Steel Mill office shortly. Bring the six hoppers to the furnace spur.";
+        }
+
+        /// <summary>Test (Keith, 2027-01-01): mark Chapter 3 complete (brick, charge, torpedo runs and steel done).</summary>
+        public static string DevSkip()
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            if (st.Complete) return "Chapter 3 is already complete.";
+            foreach (var t in Tasks) ModJobs.Withdraw(t.Id);
+            foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
+            foreach (var id in SteelJobIds()) ModJobs.Withdraw(id);
+            for (int i = 1; i <= TorpedoRuns.RunsNeeded; i++) ModJobs.Withdraw(TorpedoRuns.RunPrefix + i);
+            var shuttle = TorpedoRuns.ShuttleCars(st);
+            foreach (var c in shuttle) c.preventDelete = false;
+            if (shuttle.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(shuttle, forceInstantDestroy: true);
+            st.ShuttleCars.Clear();
+            st.Started = true;
+            foreach (var t in Tasks) if (!st.TasksDone.Contains(t.Id)) st.TasksDone.Add(t.Id);
+            st.OxygenTonnes = Math.Max(st.OxygenTonnes, OxygenTarget); st.ScrapTonnes = Math.Max(st.ScrapTonnes, ScrapTarget);
+            st.RunsDone = Math.Max(st.RunsDone, TorpedoRuns.RunsNeeded);
+            st.SlabTonnes = Math.Max(st.SlabTonnes, SlabTarget); st.BilletTonnes = Math.Max(st.BilletTonnes, BilletTarget);
+            Log.Info("Chapter 3 skipped with the test button.");
+            Complete(st);
+            return "Chapter 3 marked complete (brick, charge, 3 torpedo runs and steel done).";
         }
 
         public static string DevReset()

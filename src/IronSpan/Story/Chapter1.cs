@@ -295,6 +295,24 @@ namespace IronSpan.Story
             Notify.Show("Survey complete. The DVRA has its damage report: the collapsed Kestrel Gorge Viaduct, and the docks, crane and shed need to be rebuilt. Heavy Industry and Blasting Certificate are now for sale at the Career Manager.", 15f);
         }
 
+        /// <summary>Test (Keith, 2027-01-01): mark Chapter 1 complete, also on a brand-new career.</summary>
+        public static string DevSkip()
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            if (st.Complete) return "Chapter 1 is already complete.";
+            st.Started = true;
+            foreach (var s in Sites) if (!st.Readings.Contains(s.Id)) st.Readings.Add(s.Id);
+            st.Complete = true;
+            Guard.State.Chapter = Math.Max(Guard.State.Chapter, 2);
+            Log.Info("Chapter 1 skipped with the test button (marked complete).");
+            Licenses.SurveyOrder.RefreshAll();
+            return "Chapter 1 marked complete (all five readings).";
+        }
+
+        /// <summary>Test: Chapter 1 back to not started (used when Surveyor is taken back).</summary>
+        public static void DevUnstart() { if (Guard?.State != null) { Guard.State.Chapter1 = new Chapter1State(); Licenses.SurveyOrder.RefreshAll(); } }
+
         /// <summary>Dev: record the next missing reading without driving there.</summary>
         public static string DevRecordNext()
         {

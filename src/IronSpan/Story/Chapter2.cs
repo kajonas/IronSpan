@@ -433,7 +433,7 @@ namespace IronSpan.Story
             WorkOrder.RefreshAll();
         }
 
-        private static void Complete(Chapter2State st)
+        internal static void Complete(Chapter2State st)
         {
             st.Complete = true;
             Guard.State.Chapter = Math.Max(Guard.State.Chapter, 3);
@@ -524,6 +524,22 @@ namespace IronSpan.Story
             ModJobs.Withdraw(t.Id);
             OnDelivered(t.Id, null);
             return $"Marked '{t.Label}' as delivered.";
+        }
+
+        /// <summary>Test (Keith, 2027-01-01): mark Chapter 2 complete (blast done, hauls done, stockpile full), no drive to IME.</summary>
+        public static string DevSkip()
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            if (st.Complete) return "Chapter 2 is already complete.";
+            foreach (var t in Tasks) ModJobs.Withdraw(t.Id);
+            foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
+            st.Started = true; st.Blasted = true;
+            foreach (var t in Tasks) if (!st.TasksDone.Contains(t.Id)) st.TasksDone.Add(t.Id);
+            st.OreTonnes = Math.Max(st.OreTonnes, OreTarget); st.CoalTonnes = Math.Max(st.CoalTonnes, CoalTarget);
+            Log.Info("Chapter 2 skipped with the test button.");
+            Complete(st);
+            return "Chapter 2 marked complete (rubble cleared, hauls and stockpile done).";
         }
 
         /// <summary>Test: start Chapter 2 over (withdraws its jobs, puts the rubble back).</summary>
