@@ -786,7 +786,8 @@ namespace IronSpan.World
                 buzz = spot.AddComponent<AudioSource>();
                 buzz.clip = clip; buzz.loop = true; buzz.playOnAwake = false;
                 buzz.outputAudioMixerGroup = _solderMixer ?? WorldMixer();
-                buzz.volume = 0.5f; // Keith (2027-01-01): half as loud buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
+                // Keith (2027-01-01): welding half as loud (volume 0.5 on both layers).
+                buzz.volume = 0.5f; buzz.spatialBlend = 1f; buzz.rolloffMode = AudioRolloffMode.Logarithmic;
                 buzz.minDistance = 30f; buzz.maxDistance = 160f; buzz.dopplerLevel = 0f; buzz.priority = 16;
                 // A hand tool's sound is quiet: a second copy in step doubles it (Keith, 2027-01-01: couldn't hear it from the track).
                 var twin = spot.AddComponent<AudioSource>();
