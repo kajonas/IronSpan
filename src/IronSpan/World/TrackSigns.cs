@@ -68,8 +68,47 @@ namespace IronSpan.World
             if (template == null) return; // station not streamed in yet
             var all = RailTrackRegistry.LogicToRailTrack.Values.Distinct().Select(rt => (rt, pts: Points(rt))).ToList();
 
+            // The hover part ("SignAnchor") is only the plate: the post is a sibling under the sign's own root, so copy
+            // the smallest ancestor that still is just this sign (no track, station or other sign in it, under 8 m).
+            Transform root = template.transform;
+            var chain = new List<string> { root.name };
+            while (root.parent != null)
+            {
+                var up = root.parent;
+                if (up.GetComponentInChildren<RailTrack>(true) != null || up.GetComponentInParent<StationController>() != null && up.GetComponent<StationController>() != null) break;
+                if (up.GetComponentsInChildren<TrackSignHover>(true).Length > 1) break;
+                var rs = up.GetComponentsInChildren<Renderer>(true);
+                if (rs.Length == 0 || rs.Length > 12) break;
+                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                if (b.size.magnitude > 12f) break;
+                root = up; chain.Add(up.name);
+            }
+            int rcount = root.GetComponentsInChildren<Renderer>(true).Length;
+            Log.Info($"MF track sign copy root: {string.Join(" <- ", chain)} ({rcount} renderer(s): {string.Join(", ", root.GetComponentsInChildren<Renderer>(true).Select(r => r.name))}).");
+
+            // If the post isn't part of what we copy (a separate or shared object), copy the vanilla post meshes that stand
+            // right under the plate, keeping their pose relative to the plate.
+            var extra = new List<(Mesh mesh, Material[] mats, Vector3 lp, Quaternion lr, Vector3 ls)>();
+            var rootRs = root.GetComponentsInChildren<Renderer>(true);
+            float rootMinY = rootRs.Length > 0 ? rootRs.Min(r => r.bounds.min.y) : root.position.y;
+            Vector3 anchorW = template.transform.position;
+            if (rootMinY > anchorW.y - 1.0f)
+            {
+                foreach (var mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
+                {
+                    if (mr == null || mr.transform.IsChildOf(root)) continue;
+                    var bb = mr.bounds;
+                    if (new Vector2(bb.center.x - anchorW.x, bb.center.z - anchorW.z).magnitude > 1.0f) continue;
+                    if (bb.min.y > anchorW.y - 1.0f || bb.max.y < anchorW.y - 1.0f || bb.size.y > 6f || bb.size.x > 1.5f || bb.size.z > 1.5f) continue;
+                    var mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    extra.Add((mf.sharedMesh, mr.sharedMaterials, root.InverseTransformPoint(mr.transform.position), Quaternion.Inverse(root.rotation) * mr.transform.rotation, mr.transform.lossyScale));
+                }
+                Log.Info($"MF track sign post: not part of the copied sign; copying {extra.Count} post mesh(es) found under it: {string.Join(", ", extra.Select(e => e.mesh.name))}.");
+            }
+
             // How the vanilla sign stands by its own track.
-            Vector3 tAbs = template.transform.position - move;
+            Vector3 tAbs = root.position - move;
             var own = all.OrderBy(a => a.pts.Min(p => Flat(p - tAbs))).First();
             int k = Enumerable.Range(0, own.pts.Length).OrderBy(i => Flat(own.pts[i] - tAbs)).First();
             float along = Along(own.pts, k);
@@ -80,7 +119,7 @@ namespace IronSpan.World
             Vector3 right = Vector3.Cross(Vector3.up, tan);
             float lat = Mathf.Clamp(Mathf.Abs(Vector3.Dot(tAbs - own.pts[k], right)), 2.5f, 6f);
             float dy = tAbs.y - own.pts[k].y;
-            Vector3 tf = Vector3.ProjectOnPlane(template.transform.forward, Vector3.up).normalized;
+            Vector3 tf = Vector3.ProjectOnPlane(root.forward, Vector3.up).normalized;
             float yaw = Vector3.SignedAngle(tan, tf, Vector3.up);
             float tSide = Mathf.Sign(Vector3.Dot(tAbs - own.pts[k], right));
             Log.Info($"MF track sign template '{template.name}' ({template.subYardID?.text}|{template.trackID?.text}) by {own.rt.name}: {lat:0.0} m to the side, {inFrom:0.0} m in from the end, {dy:0.0} m up, facing {yaw:0} deg.");
@@ -90,12 +129,13 @@ namespace IronSpan.World
             {
                 var lt = kv.Key; var rt = kv.Value; var pts = Points(rt);
                 float len = Along(pts, pts.Length - 1);
-                for (int end = 0; end < 2; end++)
+                int spots = len > 300f ? 3 : 2;
+                for (int end = 0; end < spots; end++)
                 {
                     float d = Mathf.Min(inFrom, len / 3f);
-                    int i = IndexAt(pts, end == 0 ? d : len - d);
+                    int i = IndexAt(pts, end == 0 ? d : end == 1 ? len - d : len / 2f);
                     Vector3 p = pts[i];
-                    Vector3 inward = Tangent(pts, i) * (end == 0 ? 1f : -1f);
+                    Vector3 inward = Tangent(pts, i) * (end == 1 ? -1f : 1f);
                     Vector3 r = Vector3.Cross(Vector3.up, inward);
                     float best = -1f, side = 1f;
                     foreach (var s in new[] { tSide, -tSide })
@@ -108,9 +148,37 @@ namespace IronSpan.World
                     Vector3 posAbs = p + r * (side * lat) + Vector3.up * dy;
                     float y = side == tSide ? yaw : -yaw;
                     var rot = Quaternion.LookRotation(Quaternion.AngleAxis(y, Vector3.up) * inward, Vector3.up);
-                    var go = UnityEngine.Object.Instantiate(template.gameObject, posAbs + move, rot, rt.transform);
-                    go.name = $"IronSpan_TrackSign_{lt.ID.TrackPartOnly}_{(end == 0 ? "a" : "b")}";
-                    var h = go.GetComponent<TrackSignHover>();
+                    var go = UnityEngine.Object.Instantiate(root.gameObject, posAbs + move, rot, rt.transform);
+                    if (extra.Count == 0 && rootMinY > anchorW.y - 1.0f)
+                    {
+                        // No vanilla post found: stand the plate on a copy of the game's "Pole" mesh, down to the ground.
+                        var pole = Resources.FindObjectsOfTypeAll<MeshFilter>().FirstOrDefault(m => m != null && m.sharedMesh != null && m.sharedMesh.name == "Pole" && m.GetComponent<MeshRenderer>() != null);
+                        float ph = Mathf.Max(0.5f, rootMinY - move.y - p.y);
+                        var post = new GameObject("Post");
+                        post.transform.SetParent(go.transform, false);
+                        if (pole != null)
+                        {
+                            var pb = pole.sharedMesh.bounds;
+                            post.transform.position = new Vector3(go.transform.position.x, p.y + move.y, go.transform.position.z);
+                            post.transform.rotation = go.transform.rotation;
+                            post.transform.localScale = new Vector3(1f, ph / Mathf.Max(0.1f, pb.size.y), 1f);
+                            var body = new GameObject("Pole"); body.transform.SetParent(post.transform, false);
+                            body.transform.localPosition = new Vector3(-pb.center.x, -pb.min.y, -pb.center.z);
+                            body.AddComponent<MeshFilter>().sharedMesh = pole.sharedMesh;
+                            body.AddComponent<MeshRenderer>().sharedMaterials = pole.GetComponent<MeshRenderer>().sharedMaterials;
+                        }
+                    }
+                    foreach (var e in extra)
+                    {
+                        var post = new GameObject("Post_" + e.mesh.name);
+                        post.transform.SetParent(go.transform, false);
+                        post.transform.localPosition = e.lp; post.transform.localRotation = e.lr;
+                        post.transform.localScale = new Vector3(e.ls.x / go.transform.lossyScale.x, e.ls.y / go.transform.lossyScale.y, e.ls.z / go.transform.lossyScale.z);
+                        post.AddComponent<MeshFilter>().sharedMesh = e.mesh;
+                        post.AddComponent<MeshRenderer>().sharedMaterials = e.mats;
+                    }
+                    go.name = $"IronSpan_TrackSign_{lt.ID.TrackPartOnly}_{(end == 0 ? "a" : end == 1 ? "b" : "mid")}";
+                    var h = go.GetComponentInChildren<TrackSignHover>(true);
                     if (h != null)
                     {
                         if (h.subYardID != null) h.subYardID.text = lt.ID.SignIDSubYardPart;
@@ -118,7 +186,7 @@ namespace IronSpan.World
                     }
                     foreach (var st in go.GetComponentsInChildren<SignText>(true)) st.enabled = false; // keep our texts
                     _signs.Add(go);
-                    placed.Add($"{lt.ID.FullDisplayID} {(end == 0 ? "start" : "end")} at {posAbs.x:0},{posAbs.z:0} ({(side > 0 ? "right" : "left")} of the track looking in, clearance {best:0.0} m)");
+                    placed.Add($"{lt.ID.FullDisplayID} {(end == 0 ? "start" : end == 1 ? "end" : "middle")} at {posAbs.x:0},{posAbs.z:0} ({(side > 0 ? "right" : "left")} of the track looking in, clearance {best:0.0} m)");
                 }
             }
             _done = true;
