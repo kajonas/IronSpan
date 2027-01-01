@@ -58,7 +58,7 @@ namespace IronSpan.Story
 
         public static void OnSessionStart()
         {
-            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f;
+            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f; _nextParkNote = 0f;
             _nextSpawn = _nextOffer = _nextBuildOffer = 0f;
             CraneSite.Pulled = Press;
         }
@@ -200,7 +200,7 @@ namespace IronSpan.Story
             if (SetCars(st).Count == Flats && !SpawnOn(st, D5Rail(), "MF-D5P", withCaboose: false)) return;
             if (SetCars(st).Count == TotalFlats && Caboose(st) != null)
             {
-                st.BuildSpawned = true; _nextBuildOffer = 0f; _blocked = null;
+                st.BuildSpawned = true; st.FirstSetParked = false; _nextBuildOffer = 0f; _blocked = null;
                 CraneSite.SetDisplay(CraneSite.IdleText());
                 Log.Info($"Train build cars placed: {Flats} flatcars and the caboose on MF-D3P, {Flats} flatcars on MF-D5P.");
             }
@@ -277,6 +277,7 @@ namespace IronSpan.Story
             if (!HaulReady(st))
             {
                 if (st.BuildSpawned) GuardBuildJobs(st);
+                if (st.BuildSpawned) WatchFirstPark(st);
                 if (st.BuildSpawned && !ModJobs.Has(BuildTask) && Time.time >= _nextBuildOffer) OfferBuild(st);
                 return;
             }
@@ -326,6 +327,38 @@ namespace IronSpan.Story
             _nextSpawn = Time.time + 2f;
             Log.Info($"Girder line moved to the train build job: removed the old cars ({old.Count}); six flatcars go on the crane spur, six and the caboose on MF D3.");
             return true;
+        }
+
+        private static float _nextParkNote;
+
+        /// <summary>
+        /// Keith (1 Jan): the first loaded six only count as parked on the girder siding with a handbrake set. Once they stand
+        /// there with the caboose, uncoupled from the loco: a handbrake gives the "parked" message; without one, a reminder
+        /// every 2 minutes.
+        /// </summary>
+        private static void WatchFirstPark(Chapter4State st)
+        {
+            if (st.FirstSetParked) return;
+            var cab = Caboose(st); var loop = Loop;
+            if (cab == null || loop == null || cab.trainset == null || !OnTrack(cab, loop)) return;
+            var g = Girders;
+            var set = SetCars(st);
+            if (set.Count(c => c.logicCar.CurrentCargoTypeInCar == g && OnTrack(c, loop)) < Flats) return;
+            var ours = new HashSet<TrainCar>(set) { cab };
+            var cars = cab.trainset.cars;
+            if (cars == null || !cars.All(c => ours.Contains(c))) return; // the loco is still coupled
+            if (cars.Any(c => c?.brakeSystem != null && c.brakeSystem.handbrakePosition >= 0.75f))
+            {
+                st.FirstSetParked = true;
+                Log.Info("Train build: the first six are parked on the girder siding with a handbrake set.");
+                Notify.Show($"The first six girder flatcars are parked on the girder siding ({LoopTrackId}) with the handbrake set. Next: take the six flatcars from MF-D5P to the crane, load them and couple them on here. " +
+                            $"Check your Work Order ({Chapter4.LicenseName}) for progress.");
+                Chapter4.RefreshOrders();
+                return;
+            }
+            if (Time.time < _nextParkNote) return;
+            _nextParkNote = Time.time + 120f;
+            Notify.Show($"Set a handbrake on the girder cars on the girder siding ({LoopTrackId}). They only count as parked with a handbrake on.");
         }
 
         private static float _nextGuard;
@@ -550,7 +583,7 @@ namespace IronSpan.Story
             {
                 CraneSite.SetDisplay($"{done} OF {TotalFlats} LOADED\n\nPark them on the\ngirder siding ({LoopTrackId}).");
                 Notify.Show($"{n} flatcars carry bridge girders ({done} of {TotalFlats}). Park them on the girder siding ({LoopTrackId}), east of the main line just south of the Machine Factory: " +
-                            "pull them south past the siding switch, then push them north into the siding (caboose first, up to the bumper; or until they couple to the first six), and stop. " +
+                            "pull them south past the siding switch, then push them north into the siding (caboose first, up to the bumper), stop, set a handbrake and uncouple. " +
                             $"Then fetch the six flatcars from {D5Text}, load them here and couple them on. Keep it gentle: girders are oversize.", 20f);
             }
             else
@@ -670,7 +703,7 @@ namespace IronSpan.Story
             if (!Chapter4.GirdersOpen(st)) return "";
             if (HaulReady(st)) return $": train built, haul it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
             var cab = Caboose(st);
-            string cabText = cab == null ? "" : OnTrack(cab, Loop) ? ", caboose in the siding" : "";
+            string cabText = st.FirstSetParked ? ", first six parked in the siding" : cab != null && OnTrack(cab, Loop) ? ", caboose in the siding (set a handbrake to park)" : "";
             return $": {LoadedFlats(st)} of {TotalFlats} flatcars loaded{cabText}";
         }
 
@@ -826,7 +859,7 @@ namespace IronSpan.Story
                 var task = ModJobs.TaskForId(job.ID);
                 if (task == GirderLine.BuildTask)
                     __result = "TRAIN BUILD (Oversize Load): 1) Take the 6 flatcars and caboose from MF-D3P, push them into the crane spur (MF-Z1P) and load them. " +
-                               "2) Push them into the girder siding (MF-Z2P), caboose first to the bumper. 3) Take the 6 flatcars from MF-D5P, load them at the crane and couple them on in the siding. " +
+                               "2) Push them into the girder siding (MF-Z2P), caboose first to the bumper, set a handbrake and uncouple. 3) Take the 6 flatcars from MF-D5P, load them at the crane and couple them on in the siding. " +
                                "Set a handbrake and hand in here. Refused until all 12 carry girders.";
                 else if (task != null && task.StartsWith(GirderLine.TaskPrefix))
                     __result = $"OVERSIZE LOAD: bridge girders. Max {GirderLine.SpeedLimitKmh:0} km/h; keep the caboose in the train as the pilot car. " + __result;
