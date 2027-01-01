@@ -146,6 +146,7 @@ namespace IronSpan.Story
             if (blockers.Count > 0)
             {
                 Log.Warn($"The girder spur has other cars on it ({string.Join(", ", blockers)}); the girder set waits until it's clear.");
+                CraneSite.SetDisplay($"SPUR BLOCKED\n\n{string.Join(", ", blockers)}\non the spur. Move off\nfor the girder set.");
                 if (Time.time >= _nextBlockedNote)
                 {
                     _nextBlockedNote = Time.time + 300f;
@@ -172,9 +173,19 @@ namespace IronSpan.Story
             st.SetCars = new[] { cab }.Concat(spawned.Where(c => c != cab)).Select(c => c.CarGUID).ToList();
             st.GirderPhase = PhaseEmpty; st.OverSeconds = 0f;
             foreach (var c in spawned) c.preventDelete = true;
+            CraneSite.SetDisplay(CraneSite.IdleText());
             Log.Info($"Spawned the girder set on {CraneSite.TrackId}: caboose {cab.ID}, flatcars {string.Join(", ", spawned.Where(c => c != cab).Select(c => c.ID))}.");
             Notify.Show($"A caboose and six empty stake flatcars, the girder set, stand under the gantry crane on the girder spur ({CraneSite.TrackId}). " +
                         "Couple up, keep the train still, and pull the CRANE panel's lever to load the girders.", 15f);
+        }
+
+        /// <summary>"Blocked by ..." naming the cars on the girder spur that keep the set from being placed, or null.</summary>
+        public static string BlockedText()
+        {
+            var st = State;
+            if (st == null || SetCars(st).Count == Flats + 1) return null;
+            var names = CarsOnSpur(SetCars(st));
+            return names.Count == 0 ? null : $"Blocked: {string.Join(", ", names)} on the girder spur ({CraneSite.TrackId}); move {(names.Count == 1 ? "it" : "them")} off and the set appears within 30 s.";
         }
 
         // ---------------- tick (once a second, from Chapter 4) ----------------
@@ -218,7 +229,7 @@ namespace IronSpan.Story
             if (_busy) return;
             if (st.GirderPhase == PhaseLoaded) { Notify.Show("These flatcars are already loaded. Take the girder job at the Machine Factory office and run them to the Goods Factory (GF).", 8f); return; }
             var cars = SetCars(st);
-            if (cars.Count != Flats + 1) { Notify.Show("The girder set isn't complete; a new one is being placed on the girder spur.", 6f); return; }
+            if (cars.Count != Flats + 1) { Notify.Show("The girder set isn't on the spur yet. " + (BlockedText() ?? "It's being placed; try again in 30 seconds."), 8f); return; }
             var track = Spur;
             var flats = FlatCars(st);
             int on = flats.Count(c => OnTrack(c, track));
@@ -385,7 +396,8 @@ namespace IronSpan.Story
             if (!Chapter4.GirdersOpen(st)) return "The girder line isn't open yet.";
             _nextSpawn = 0f; _shortChecks = 3;
             KeepSet(st);
-            return $"Girder set: {SetCars(st).Count} of {Flats + 1} cars on {CraneSite.TrackId}.";
+            int n = SetCars(st).Count;
+            return $"Girder set: {n} of {Flats + 1} cars on {CraneSite.TrackId}." + (n < Flats + 1 ? " " + (BlockedText() ?? "The game refused the spot; see the log.") : "");
         }
 
         public static string DevOverspeed()
@@ -413,7 +425,8 @@ namespace IronSpan.Story
             if (st == null) return "-";
             return $"Girder loads {st.GirderLoadsDone} of {Chapter4.GirderLoadsNeeded} · set {SetCars(st).Count} of {Flats + 1} cars · " +
                    $"{(st.GirderPhase == PhaseLoaded ? $"LOADED, {st.OverSeconds:0} s over, pilot {(PilotWithTrain(st) ? "with train" : "not with train")}" : "empty")} · " +
-                   $"crane {(CraneSite.Built ? "built" : "not built")}, panel {(CraneSite.Panel != null ? "ready" : "missing")}";
+                   $"crane {(CraneSite.Built ? "built" : "not built")}, panel {(CraneSite.Panel != null ? "ready" : "missing")}" +
+                   (Chapter4.GirdersOpen(st) && SetCars(st).Count < Flats + 1 && BlockedText() is string b ? " · " + b : "");
         }
     }
 

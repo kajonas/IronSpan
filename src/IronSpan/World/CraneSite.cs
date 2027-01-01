@@ -35,7 +35,8 @@ namespace IronSpan.World
         private static float _boomSide = -1f;   // -1: the boom reaches to the crane's left (-x)
         private static Material _red, _amber, _crateMat, _steel, _wood, _signMat;
 
-        public const float TrolleyY = 23.2f, StackX = -24.5f, ParkZ = -40f;
+        public static float TrolleyY = 22.5f, HookHeight = 1.4f;
+        public const float StackX = -24.5f, ParkZ = -40f;
 
         public static bool Built => Root != null;
 
@@ -114,14 +115,17 @@ namespace IronSpan.World
             LowerHook(_broken); // Keith (2026-12-31): out of order, the hook rests on the ground
 
             // Trolley, cable and hook block (repaired look); they ride under the boom.
-            _trolley = Box(Crane, "Trolley", new Vector3(0f, TrolleyY, 0f), new Vector3(3.2f, 1.6f, 4.2f), Steel);
-            _hook = new GameObject("HookBlock");
-            _hook.transform.SetParent(Crane, false);
-            Box(_hook.transform, "Block", new Vector3(0f, 0.6f, 0f), new Vector3(1.2f, 1.2f, 0.7f), Amber);
-            Box(_hook.transform, "Spreader", new Vector3(0f, 0f, 0f), new Vector3(0.4f, 0.25f, 10f), Steel);
+            TakeGear(_working);
+            if (_trolley == null)
+            {
+                _trolley = Box(Crane, "Trolley", new Vector3(0f, TrolleyY, 0f), new Vector3(3.2f, 1.6f, 4.2f), Steel);
+                _hook = new GameObject("HookBlock");
+                _hook.transform.SetParent(Crane, false);
+                Box(_hook.transform, "Spreader", new Vector3(0f, -0.2f, 0f), new Vector3(0.4f, 0.25f, 10f), Steel);
+            }
             _cable = Box(Crane, "Cables", Vector3.zero, new Vector3(0.12f, 1f, 0.12f), Steel);
             _load = GirderLook.Make(_hook.transform, Vector3.zero, 0f, "HookGirder");
-            _load.transform.localPosition = new Vector3(0f, -GirderLook.Depth - 0.3f, 0f); // Depth is known once the truss look is built
+            _load.transform.localPosition = new Vector3(0f, -HookHeight - GirderLook.Depth - 0.2f, 0f); // Depth is known once the truss look is built
             _load.SetActive(false);
             SetTrolley(StackX * 0.6f, 12f);
 
@@ -230,7 +234,7 @@ namespace IronSpan.World
             bool broken = _look == Look.Broken, working = _look == Look.Working;
             if (_broken != null) _broken.SetActive(broken);
             if (_working != null) _working.SetActive(!broken);
-            SetGear(false); // the trolley and hook block only show while the crane is loading
+            SetGear(!broken); // the working crane's own trolley and hook (cut out of the model) are the moving parts
             foreach (var g in new[] { _crate, _sign }) if (g != null) g.SetActive(broken);
                                     foreach (var l in Floods) if (l != null) l.enabled = !broken;
             if (_plates != null) _plates.SetActive(working);
@@ -247,9 +251,24 @@ namespace IronSpan.World
         // ---------------- moving the crane (loading) ----------------
 
         /// <summary>Puts the crane over the spur at <paramref name="z"/> (site frame), following the track's heading there.</summary>
+        public static float CraneTrackZ = ParkZ;
+
+        /// <summary>Where a world position lies along the spur, as PlaceCrane's z (distance from the buffer, negative).</summary>
+        public static float TrackZ(Vector3 world)
+        {
+            var track = Chapter3.TrackById(TrackId);
+            if (track == null || !RailTrackRegistry.LogicToRailTrack.TryGetValue(track, out var rail)) return SiteZ(world);
+            var ps = rail.GetKinkedPointSet();
+            bool endIsLast = rail.outJunction == null;
+            var move = SiteMarkers.CurrentMove();
+            var best = ps.points.OrderBy(p => ((Vector3)p.position + move - world).sqrMagnitude).First();
+            return endIsLast ? (float)(best.span - ps.span) : (float)-best.span;
+        }
+
         public static void PlaceCrane(float z)
         {
             if (Crane == null || Root == null) return;
+            CraneTrackZ = z;
             var pose = TrackPose(z);
             Crane.localPosition = pose.pos;
             Crane.localRotation = pose.rot;
@@ -280,7 +299,7 @@ namespace IronSpan.World
             _trolley.transform.localPosition = new Vector3(x, TrolleyY, 0f);
             _hook.transform.localPosition = new Vector3(x, TrolleyY - drop, 0f);
             _cable.transform.localPosition = new Vector3(x, TrolleyY - drop / 2f, 0f);
-            _cable.transform.localScale = new Vector3(0.12f, Mathf.Max(0.1f, drop), 0.12f);
+            _cable.transform.localScale = new Vector3(0.08f, Mathf.Max(0.1f, drop), 0.08f);
         }
 
         public static void ShowLoad(bool on) { if (_load != null) _load.SetActive(on); }
@@ -292,8 +311,7 @@ namespace IronSpan.World
         public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds)
         {
             if (Crane == null) yield break;
-            SetGear(true);
-            float zFrom = Crane.localPosition.z, zTo = SiteZ(carWorld);
+            float zFrom = CraneTrackZ, zTo = TrackZ(carWorld);
             float travel = seconds * 0.25f, pick = seconds * 0.35f, set = seconds * 0.4f;
             for (float t = 0f; t < travel; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(zFrom, zTo, Smooth(t / travel))); yield return null; }
             PlaceCrane(zTo);
@@ -304,7 +322,7 @@ namespace IronSpan.World
             {
                 float k = t / pick;
                 float x = Mathf.Lerp(0f, StackX, Smooth(Mathf.Min(1f, k * 2f)));
-                float drop = TrolleyY - stackTop - 0.6f;
+                float drop = TrolleyY - stackTop - HookHeight - 0.4f;
                 float d = k < 0.5f ? 4f : Mathf.Lerp(4f, drop, Mathf.Sin((k - 0.5f) * 2f * Mathf.PI));
                 SetTrolley(x, d);
                 if (k > 0.75f) ShowLoad(true);
@@ -313,7 +331,7 @@ namespace IronSpan.World
             ShowLoad(true);
             // Over the car and down onto its deck.
             float deck = Crane.InverseTransformPoint(new Vector3(Crane.position.x, carDeckWorldY, Crane.position.z)).y;
-            float setDrop = TrolleyY - (deck + GirderLook.Depth + 0.3f);
+            float setDrop = TrolleyY - (deck + GirderLook.Depth + HookHeight + 0.25f);
             for (float t = 0f; t < set; t += Time.deltaTime)
             {
                 float k = t / set;
@@ -328,10 +346,9 @@ namespace IronSpan.World
         public static IEnumerator Park()
         {
             if (Crane == null) yield break;
-            float from = Crane.localPosition.z;
+            float from = CraneTrackZ;
             for (float t = 0f; t < 2f; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(from, ParkZ, Smooth(t / 2f))); SetTrolley(Mathf.Lerp(0f, StackX * 0.6f, t / 2f), Mathf.Lerp(4f, 12f, t / 2f)); yield return null; }
             PlaceCrane(ParkZ); SetTrolley(StackX * 0.6f, 12f);
-            SetGear(false);
         }
 
         private static void SetGear(bool on) { foreach (var g in new[] { _trolley, _hook, _cable }) if (g != null) g.SetActive(on); }
@@ -340,80 +357,101 @@ namespace IronSpan.World
 
 
 
+        private const int Yellow = 3; // the crane models' yellow part: trolley (y 22-25) and hook (y 11.5-16)
+
         /// <summary>
-        /// The boom-up crane model has its trolley and hook baked in (yellow part, 5th... 4th material), hanging 11-15 m up.
-        /// Cut the hook and its cables out of a copy of the mesh and set the hook down on the ground just left of the
-        /// track, with two slack cables up to the trolley.
+        /// Both crane models have their trolley and hook baked in. Cuts them (and the hook's two cables) out of a copy of
+        /// the model's mesh. Returns the hook and trolley as separate meshes in the model's own frame (null if not found).
         /// </summary>
+        private static (Mesh hook, Mesh trolley, Material mat) CutGear(GameObject model, bool takeTrolley)
+        {
+            var mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
+            var src = mf != null ? mf.sharedMesh : null;
+            if (src == null || !src.isReadable || src.subMeshCount <= Yellow) return (null, null, null);
+            var v = src.vertices;
+            var keep = new List<int>[src.subMeshCount];
+            var hook = new List<int>(); var trolley = new List<int>();
+            for (int s = 0; s < src.subMeshCount; s++)
+            {
+                keep[s] = new List<int>();
+                var tri = src.GetTriangles(s);
+                for (int i = 0; i + 2 < tri.Length; i += 3)
+                {
+                    var c = (v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3f;
+                    var t3 = new[] { tri[i], tri[i + 1], tri[i + 2] };
+                    if (s == Yellow && c.y < 18f) hook.AddRange(t3);
+                    else if (s == Yellow && takeTrolley && c.x > -3f && c.x < 2f) trolley.AddRange(t3);
+                    else if (s != Yellow && c.x > -2.6f && c.x < 1.6f && Mathf.Abs(c.z) < 5f && c.y > 15.5f && c.y < 21.5f) { } // cables
+                    else keep[s].AddRange(t3);
+                }
+            }
+            if (hook.Count == 0) return (null, null, null);
+            var cut = UnityEngine.Object.Instantiate(src);
+            cut.name = src.name + "_NoGear";
+            for (int s = 0; s < keep.Length; s++) cut.SetTriangles(keep[s], s);
+            mf.sharedMesh = cut;
+            var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
+            return (Part(src, hook, "_Hook"), trolley.Count > 0 ? Part(src, trolley, "_Trolley") : null, mats.Length > Yellow ? mats[Yellow] : mats[0]);
+        }
+
+        /// <summary>A small mesh of only the given triangles' vertices (so its bounds are its own).</summary>
+        private static Mesh Part(Mesh src, List<int> tris, string suffix)
+        {
+            var v = src.vertices; var n = src.normals; var uv = src.uv;
+            var map = new Dictionary<int, int>();
+            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var puv = new List<Vector2>(); var pt = new List<int>();
+            foreach (var idx in tris)
+            {
+                if (!map.TryGetValue(idx, out var ni))
+                {
+                    ni = pv.Count; map[idx] = ni; pv.Add(v[idx]);
+                    if (n != null && n.Length == v.Length) pn.Add(n[idx]);
+                    if (uv != null && uv.Length == v.Length) puv.Add(uv[idx]);
+                }
+                pt.Add(ni);
+            }
+            var m = new Mesh { name = src.name + suffix };
+            m.SetVertices(pv);
+            if (pn.Count == pv.Count) m.SetNormals(pn);
+            if (puv.Count == pv.Count) m.SetUVs(0, puv);
+            m.SetTriangles(pt, 0);
+            m.RecalculateBounds();
+            if (pn.Count != pv.Count) m.RecalculateNormals();
+            return m;
+        }
+
+        /// <summary>A holder under <paramref name="parent"/> showing <paramref name="mesh"/> with the mesh point <paramref name="pivot"/> at the holder's origin.</summary>
+        private static GameObject MeshPart(Transform parent, string name, Mesh mesh, Material mat, Vector3 pivot)
+        {
+            var holder = new GameObject(name);
+            holder.transform.SetParent(parent, false);
+            var body = new GameObject(name + "Mesh");
+            body.transform.SetParent(holder.transform, false);
+            body.transform.localPosition = -pivot;
+            body.AddComponent<MeshFilter>().sharedMesh = mesh;
+            body.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            return holder;
+        }
+
+        /// <summary>Out of order (Keith, 2026-12-31): the boom-up crane's hook rests on the ground just left of the track,
+        /// with two slack cables up to the trolley.</summary>
         private static void LowerHook(GameObject model)
         {
             try
             {
                 var mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
-                var src = mf != null ? mf.sharedMesh : null;
-                if (src == null || !src.isReadable || src.subMeshCount < 4) return;
-                var v = src.vertices;
-                const int Yellow = 3;
-                bool IsHook(int sub, Vector3 c) =>
-                    (sub == Yellow && c.y < 18f) ||                                              // the hook block
-                    (sub != Yellow && c.x > -2.6f && c.x < 1.6f && Mathf.Abs(c.z) < 5f && c.y > 15.5f && c.y < 21.5f); // its cables
-                var keep = new List<int>[src.subMeshCount];
-                var hook = new List<int>();
-                for (int s = 0; s < src.subMeshCount; s++)
-                {
-                    keep[s] = new List<int>();
-                    var tri = src.GetTriangles(s);
-                    for (int i = 0; i + 2 < tri.Length; i += 3)
-                    {
-                        var c = (v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3f;
-                        if (IsHook(s, c)) { if (s == Yellow) hook.AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] }); }
-                        else keep[s].AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] });
-                    }
-                }
-                if (hook.Count == 0) { Log.Warn("The crane's hook wasn't found in its model; it stays up."); return; }
-                var cut = UnityEngine.Object.Instantiate(src);
-                cut.name = src.name + "_NoHook";
-                for (int s = 0; s < keep.Length; s++) cut.SetTriangles(keep[s], s);
-                mf.sharedMesh = cut;
-                // The hook as its own small mesh (only its own vertices, so its bounds are the hook's).
-                var map = new Dictionary<int, int>();
-                var hv = new List<Vector3>(); var hn = new List<Vector3>(); var huv = new List<Vector2>();
-                var srcN = src.normals; var srcUv = src.uv;
-                var htri = new List<int>();
-                foreach (var idx in hook)
-                {
-                    if (!map.TryGetValue(idx, out var ni))
-                    {
-                        ni = hv.Count; map[idx] = ni; hv.Add(v[idx]);
-                        if (srcN != null && srcN.Length == v.Length) hn.Add(srcN[idx]);
-                        if (srcUv != null && srcUv.Length == v.Length) huv.Add(srcUv[idx]);
-                    }
-                    htri.Add(ni);
-                }
-                var hm = new Mesh { name = src.name + "_Hook" };
-                hm.SetVertices(hv);
-                if (hn.Count == hv.Count) hm.SetNormals(hn);
-                if (huv.Count == hv.Count) hm.SetUVs(0, huv);
-                hm.SetTriangles(htri, 0);
-                hm.RecalculateBounds();
-                if (hn.Count != hv.Count) hm.RecalculateNormals();
-                var hb = hm.bounds; // in the model's own frame: about x -2..1, y 11.5..16
-                var g = new GameObject("HookOnGround");
-                g.transform.SetParent(mf.transform, false);
-                var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
-                g.AddComponent<MeshFilter>().sharedMesh = hm;
-                g.AddComponent<MeshRenderer>().sharedMaterial = mats.Length > Yellow ? mats[Yellow] : mats[0];
-                // Set it down on the ground just left of the track (the model's feet are at y 0 of its frame).
+                var gear = CutGear(model, takeTrolley: false);
+                if (gear.hook == null) { Log.Warn("The crane's hook wasn't found in its model; it stays up."); return; }
+                var hb = gear.hook.bounds; // model frame: about x -2..1, y 11.5..16
                 const float HookX = -3.9f;
                 var spot = mf.transform.TransformPoint(new Vector3(HookX, 0f, hb.center.z));
                 float groundY = mf.transform.InverseTransformPoint(new Vector3(spot.x, GroundWorld(spot, spot.y), spot.z)).y;
-                var shift = new Vector3(HookX - hb.center.x, groundY + 0.05f - hb.min.y, 0f);
-                g.transform.localPosition = shift;
-                // Slack cables from under the trolley (y ~22) down to the top of the hook.
+                var g = MeshPart(mf.transform, "HookOnGround", gear.hook, gear.mat, new Vector3(hb.center.x, hb.min.y, hb.center.z));
+                g.transform.localPosition = new Vector3(HookX, groundY + 0.05f, hb.center.z);
                 foreach (var dz in new[] { -1.0f, 1.0f })
                 {
                     var top = new Vector3(hb.center.x, 21.8f, hb.center.z + dz);
-                    var bottom = new Vector3(hb.center.x, hb.max.y, hb.center.z + dz) + shift;
+                    var bottom = new Vector3(HookX, groundY + 0.05f + hb.size.y, hb.center.z + dz);
                     var cable = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     UnityEngine.Object.Destroy(cable.GetComponent<Collider>());
                     cable.name = "Cable";
@@ -423,10 +461,28 @@ namespace IronSpan.World
                     cable.transform.localScale = new Vector3(0.06f, (top - bottom).magnitude, 0.06f);
                     cable.GetComponent<Renderer>().sharedMaterial = Steel;
                 }
-                Log.Info($"Crane hook: bounds {hb.min} to {hb.max} in the model frame, ground {groundY:0.00}, moved by {shift}.");
-                Log.Info($"Crane hook set down on the ground ({hook.Count / 3} triangles).");
+                Log.Info($"Crane hook (broken): bounds {hb.min} to {hb.max} in the model frame, set on the ground at y {groundY:0.00}.");
             }
             catch (Exception e) { Log.Warn("Lowering the crane hook failed: " + e.Message); }
+        }
+
+        /// <summary>The working crane's own trolley and hook become the moving parts (one hook, the game's).</summary>
+        private static void TakeGear(GameObject model)
+        {
+            var mf = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
+            var gear = CutGear(model, takeTrolley: true);
+            if (gear.hook == null || gear.trolley == null) { Log.Warn("The working crane's trolley and hook weren't found; using simple shapes."); return; }
+            var tb = gear.trolley.bounds; var hb = gear.hook.bounds;
+            var rot = Quaternion.Inverse(Crane.rotation) * mf.transform.rotation;
+            _trolley = MeshPart(Crane, "Trolley", gear.trolley, gear.mat, new Vector3(tb.center.x, tb.min.y, tb.center.z));
+            _trolley.transform.localRotation = rot;
+            _hook = new GameObject("HookBlock");
+            _hook.transform.SetParent(Crane, false);
+            var hookMesh = MeshPart(_hook.transform, "Hook", gear.hook, gear.mat, new Vector3(hb.center.x, hb.max.y, hb.center.z));
+            hookMesh.transform.localRotation = rot;
+            TrolleyY = Crane.InverseTransformPoint(mf.transform.TransformPoint(new Vector3(tb.center.x, tb.min.y, tb.center.z))).y;
+            HookHeight = hb.size.y;
+            Log.Info($"Crane trolley and hook taken from the model: trolley bottom at {TrolleyY:0.0} m, hook {HookHeight:0.0} m tall.");
         }
 
         private static float GroundWorld(Vector3 w, float fallback)
