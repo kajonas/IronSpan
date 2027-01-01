@@ -1,26 +1,29 @@
-# Chapter 4 round 2 tests (v0.6.69)
+# Chapter 4 round 2 tests (v0.7.0, 12-car plan)
 
-One restart: start the game, load the Iron Span Test career. If the half-loaded set looks wrong, press Test: reset Chapter 4 first.
+One restart: start the game, load the Iron Span Test career. The old 7-car set is removed once and replaced by
+6 flatcars at the crane and a caboose on the new girder loop (MF-Z2P).
 
-**BF Crane, out of service. PASSED**
-- Crane boom up, red lamps, hook and cables on the ground. OUT OF ORDER sign (white, bold black text, lit) in front.
-- Workshop and steel slabs stand from the start of Chapter 4.
+BF, BG, BH, BI PASSED on earlier versions.
 
-**BG Crane repaired. PASSED**
-- Crane boom down, beacons. No sparks or welding sound yet.
+**BL Loop track.** Drive the main line south from MF past the new loop (a DE2 is fine).
+- Two new switches on the main line, loop 4.5 m to the east (left looking south). Main line still runs smoothly
+  through both switches and on past the far end and the bridge.
+- Caboose stands at the north end of the loop.
 
-**BH Girder line opens. PASSED**
-- Sparks and welding sound at the workshop (welding now half as loud: check it's comfortable).
-- Caboose and 6 flatcars appear on MF-Z1P.
+**BM Signs and sound.**
+- MF D signs: posts outside the rails (D1, D2, D3, D4, D5, ends and middles). D 5 on the track side of the wall.
+- Welding is full volume at the workshop and silent at the loop's far end.
 
-**BI Loading.** Couple a loco, stop. Pull the CRANE lever ONCE.
-- Crane fetches a girder from the stack for each car and loads all 6 with no second pull.
-- Girders stay visible on every car, also after a save and reload.
-- Girder job appears at the MF office: "OVERSIZE LOAD: bridge girders..." to GF.
+**BN Load 1.** Couple a loco to the 6 flatcars at the crane, stop, pull the CRANE lever once.
+- All 6 load. Panel: "ALL 6 CARS LOADED, park them on the girder loop".
+- Pull them south past the loop's far switch, push them north into the loop until they couple to the caboose, stop.
+- Message "Girder load 1 of 2 is parked..." ending "Check your Work Order (Oversize Load) for progress."
+- 6 fresh flatcars appear at the crane.
 
-**BJ Oversize run.** Take the job, run the train (caboose included) to GF.
+**BO Load 2.** Same again; couple to load 1 on the loop.
+- Message: all 12 on the loop; girder job on the MF office board: 12 cars, MF-Z2P to GF-D5I, "OVERSIZE LOAD".
+- (Shortcut instead of driving a load: Test: complete girder load counts a loaded set at the crane as parked.)
+
+**BJ Oversize haul.** Take the job, run the whole train (caboose at the tail) south to GF D5I.
 - Over 45 km/h: warning; every 10 s over costs 10% (shortcut: Test: add 10 s overspeed).
-- Hand in: pay %, ends "Check your Work Order (Oversize Load) for progress."
-- A fresh set appears at the crane.
-
-**BK Finish.** Test: complete girder load twice. Chapter 4 complete message; Work Order shows DONE.
+- Hand in: pay %, Chapter 4 complete message, Work Order shows DONE (shortcut: Test: complete girder load).
