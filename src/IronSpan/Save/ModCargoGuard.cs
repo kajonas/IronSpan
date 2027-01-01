@@ -108,7 +108,8 @@ namespace IronSpan.Save
                 }
 
                 float amount = r.Amount > 0 ? Math.Min(r.Amount, car.cargoCapacity) : car.cargoCapacity;
-                car.logicCar.LoadCargo(amount, cargo.v1);
+                try { car.logicCar.LoadCargo(amount, cargo.v1); }
+                catch (Exception e) { Log.Warn($"Car {car.ID}: loading {r.CargoId} raised {e.GetType().Name} ({e.Message}); the cargo is in, its look may be missing."); }
                 restored++;
             }
             Log.Info($"Restored mod cargo into {restored} of {records.Count} car(s).");

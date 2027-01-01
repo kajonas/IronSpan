@@ -292,11 +292,18 @@ namespace IronSpan.Cargo
                     }
                     if (min < float.MaxValue) deck = min;
                 }
-                foreach (Transform t in p.transform.Cast<Transform>().ToList()) Object.DestroyImmediate(t.gameObject);
+                // Keep the sample's "[colliders]" child: the game's cargo set-up (TrainCarColliders.SetupCargo) needs
+                // "[colliders]/[collision]" on every load model and throws without it. The log load's collision box
+                // sits on the same deck, so it serves the girder too.
+                foreach (Transform t in p.transform.Cast<Transform>().ToList())
+                    if (t.name != "[colliders]") Object.DestroyImmediate(t.gameObject);
                 foreach (var c in p.GetComponents<Component>())
                     if (!(c is Transform) && !(c.GetType().Name.Contains("Cargo"))) Object.DestroyImmediate(c);
             }
             else p = new GameObject();
+            var cols = p.transform.Find("[colliders]");
+            if (cols == null) { cols = new GameObject("[colliders]").transform; cols.SetParent(p.transform, false); }
+            if (cols.Find("[collision]") == null) new GameObject("[collision]").transform.SetParent(cols, false);
             // Fit the section to the car: about the deck length, never longer than 14 m.
             Truss(); // sets the length from the stake flatcar
             p.name = "IronSpan_GirderLoad_" + carType?.id;

@@ -386,7 +386,7 @@ namespace IronSpan.World
             float setDrop = TrolleyY - (deck + GirderLook.Depth + HookHeight + 0.25f);
             yield return MoveGear(0f, Up, 0f, setDrop, 1.3f);
             // Keith (2027-01-01): no gap. The car's own girder appears first, then the one on the hook goes.
-            try { touchDown?.Invoke(); } catch (Exception e) { Log.Warn("Setting the girder on the car: " + e.Message); }
+            try { touchDown?.Invoke(); } catch (Exception e) { Log.Warn("Setting the girder on the car: " + e); }
             yield return null; yield return null;
             ShowLoad(false);
             Clank.Play(carWorld + Vector3.up * 2f);

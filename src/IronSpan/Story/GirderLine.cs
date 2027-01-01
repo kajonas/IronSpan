@@ -255,27 +255,46 @@ namespace IronSpan.Story
                 if (c == null) continue;
                 if (c.logicCar.CurrentCargoTypeInCar == girders) continue;
                 if (c.logicCar.CurrentCargoTypeInCar != CargoType.None) TorpedoRuns.EmptyCarPublic(c);
-                bool loaded = false;
-                var car = c;
-                yield return CraneSite.LoadOne(c.transform.position, c.transform.position.y + 1.25f, LoadSecondsPerCar, () =>
+                // Keith (2027-01-01): one pull loads all six. If the set is moving, the crane waits for it to stop and
+                // then carries on (no new pull); it gives up only if the flatcars leave the spur.
+                bool waited = false;
+                while (SetCars(st).Any(x => x != null && x.GetAbsSpeed() > 0.3f))
                 {
-                    if (car == null || SetCars(st).Any(x => x != null && x.GetAbsSpeed() > 0.3f)) return;
-                    car.logicCar.LoadCargo(car.cargoCapacity, girders);
-                    loaded = true;
-                    EnsureCarVisuals(st);
-                });
-                if (!loaded || c == null)
+                    if (!waited) { waited = true; CraneSite.SetDisplay("CRANE WAITING\n\nStop the train to\ncarry on loading."); Notify.Show("The girder set is moving: the crane waits and carries on loading once it stops.", 8f); }
+                    if (FlatCars(st).Count(x => OnTrack(x, Spur)) < Flats) break;
+                    yield return new WaitForSeconds(0.5f);
+                }
+                if (c == null || FlatCars(st).Count(x => OnTrack(x, Spur)) < Flats)
                 {
                     _busy = false;
                     Runner.Instance.StartCoroutine(CraneSite.Park());
                     CraneSite.SetDisplay(CraneSite.IdleText());
-                    Notify.Show("The train moved: the crane stopped loading. Stop the set under the crane and pull the lever to load again.", 8f);
+                    Notify.Show("The flatcars left the girder spur, so the crane stopped. Bring all six back under the crane and pull the lever to load the rest.", 8f);
+                    yield break;
+                }
+                bool loaded = false;
+                var car = c;
+                yield return CraneSite.LoadOne(c.transform.position, c.transform.position.y + 1.25f, LoadSecondsPerCar, () =>
+                {
+                    if (car == null) return;
+                    car.logicCar.LoadCargo(car.cargoCapacity, girders);
+                    loaded = true;
+                });
+                if (!loaded && c != null && c.logicCar.CurrentCargoTypeInCar == girders) loaded = true; // loaded, though a later step threw
+                if (!loaded)
+                {
+                    _busy = false;
+                    Runner.Instance.StartCoroutine(CraneSite.Park());
+                    CraneSite.SetDisplay(CraneSite.IdleText());
+                    Notify.Show("The crane couldn't set the girder on the car. Pull the lever to try again.", 8f);
+                    Log.Warn($"Girder not set on {c?.ID} ({i} of {Flats}).");
                     yield break;
                 }
                 Log.Info($"Girder set on {c.ID} ({i} of {Flats}).");
                 CraneSite.SetDisplay($"LOADING GIRDERS\n\nCar {i} of {Flats} loaded");
             }
             yield return CraneSite.Park();
+            EnsureCarVisuals(st);
             st.GirderPhase = PhaseLoaded; st.OverSeconds = 0f;
             _overRun = 0f;
             _busy = false;
