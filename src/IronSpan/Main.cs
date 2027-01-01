@@ -299,6 +299,8 @@ namespace IronSpan
                     _statusLine = IronSpan.Story.GirderLine.DevOverspeed();
                 if (GUILayout.Button("Test: complete girder job", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevCompleteLoad();
+                if (GUILayout.Button("Test: girder haul done at GF", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevDeliverHaul();
             }
             if (GUILayout.Button("Test: write track survey", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.TrackSurvey.Run();

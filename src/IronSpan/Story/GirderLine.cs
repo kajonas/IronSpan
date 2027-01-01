@@ -737,6 +737,34 @@ namespace IronSpan.Story
             return "Counted the girder haul as delivered.";
         }
 
+        /// <summary>
+        /// Test (Keith 1 Jan): the girder haul counted as delivered at GF without driving it. Does the train build first if it
+        /// isn't handed in yet. Whatever haul job is on the board or taken is withdrawn (no pay); the flatcars and the caboose
+        /// are removed from the girder siding, as if they had gone to GF.
+        /// </summary>
+        public static string DevDeliverHaul()
+        {
+            var st = State;
+            if (!Chapter4.GirdersOpen(st)) return "The girder line isn't open.";
+            bool built = false;
+            if (!HaulReady(st))
+            {
+                if (!st.BuildSpawned) return "The train build cars aren't placed yet.";
+                if (ModJobs.Has(BuildTask)) ModJobs.Withdraw(BuildTask, keepCars: true);
+                GuardBuildJobs(st);
+                OnBuilt(st);
+                built = true;
+            }
+            var task = Task(st);
+            var job = ModJobs.JobFor(task);
+            if (ModJobs.Has(task)) ModJobs.Withdraw(task, keepCars: true);
+            var cars = StagedCars(st).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).ToList();
+            OnDelivered(task, job);
+            DeleteCars(cars);
+            return (built ? "Counted the train build as handed in, then " : "Counted ") +
+                   $"the girder haul as delivered at GF ({cars.Count} cars removed, no job pay). Chapter 4's girder task is done.";
+        }
+
         public static string Status()
         {
             var st = State;
