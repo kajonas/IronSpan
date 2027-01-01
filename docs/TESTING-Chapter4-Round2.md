@@ -1,4 +1,4 @@
-# Chapter 4 round 2 tests (v0.6.68)
+# Chapter 4 round 2 tests (v0.6.69)
 
 One restart: start the game, load the Iron Span Test career. If the half-loaded set looks wrong, press Test: reset Chapter 4 first.
 
