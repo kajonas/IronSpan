@@ -269,6 +269,8 @@ namespace IronSpan
                 if (GUILayout.Button("Test: complete girder load", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevCompleteLoad();
             }
+            if (GUILayout.Button("Test: write track survey", GUILayout.Width(220)))
+                _statusLine = IronSpan.Story.TrackSurvey.Run();
             if (GUILayout.Button("Test: rebuild girder crane", GUILayout.Width(220)))
                 _statusLine = IronSpan.World.CraneSite.DevRebuild();
             GUILayout.EndHorizontal();

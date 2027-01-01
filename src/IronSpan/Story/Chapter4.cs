@@ -82,6 +82,7 @@ namespace IronSpan.Story
             _tick = Runner.Instance.StartCoroutine(Tick());
             GirderLine.OnSessionStart();
             LogFeeders();
+            TrackSurvey.RunAfterLoad(); // test only
             var st = State;
             if (st != null && !st.Started && Chapter3.IsComplete && IronSpanLicenses.Owns(IronSpanLicenses.OversizeLoad))
                 Start(printedWithLicense: false);
