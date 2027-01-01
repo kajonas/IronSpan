@@ -32,6 +32,7 @@
     <Reference Include="Assembly-CSharp"><HintPath>$(DvManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.Common"><HintPath>$(DvManagedDir)\DV.Common.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.Utils"><HintPath>$(DvManagedDir)\DV.Utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DV.BrakeSystem"><HintPath>$(DvManagedDir)\DV.BrakeSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.UserManagement"><HintPath>$(DvManagedDir)\DV.UserManagement.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.RailTrack"><HintPath>$(DvManagedDir)\DV.RailTrack.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.ThingTypes"><HintPath>$(DvManagedDir)\DV.ThingTypes.dll</HintPath><Private>false</Private></Reference>
