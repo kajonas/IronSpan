@@ -134,10 +134,16 @@ namespace IronSpan.World
                 var p2 = Points(d2); var p4 = Points(d4);
                 var m2 = p2[p2.Length / 2]; var mid = (m2 + p4.OrderBy(q => Flat(q - m2)).First()) / 2f;
                 var dTrackSet = new HashSet<RailTrack>(dTracks.Select(kv => kv.Value));
-                var d3 = all.Where(a => !dTrackSet.Contains(a.rt) && !a.rt.isJunctionTrack && a.rt.name != "[track through]" && a.rt.name != "[track diverging]" && Along(a.pts, a.pts.Length - 1) > 80f)
-                            .Select(a => (a.rt, d: a.pts.Min(q => Flat(q - mid)))).Where(a => a.d < 3f).OrderBy(a => a.d).Select(a => a.rt).FirstOrDefault();
-                if (d3 != null) { entries.Add((d3, "D3 (" + d3.name + ", no station id)", "D", "3", "3")); Log.Info($"MF track between D2 and D4: '{d3.name}', {Along(Points(d3), Points(d3).Length - 1):0} m; signed as D 3."); }
-                else Log.Warn($"No track found between MF-D2 and MF-D4 (looked at {mid.x:0},{mid.z:0}).");
+                var m4 = p4.OrderBy(q => Flat(q - m2)).First();
+                RailTrack Near(Vector3 at) => all.Where(a => !dTrackSet.Contains(a.rt) && !a.rt.isJunctionTrack && a.rt.name != "[track through]" && a.rt.name != "[track diverging]" && Along(a.pts, a.pts.Length - 1) > 80f)
+                            .Select(a => (a.rt, d: a.pts.Min(q => Flat(q - at)))).Where(a => a.d < 3f).OrderBy(a => a.d).Select(a => a.rt).FirstOrDefault();
+                // D3 halfway between D2 and D4; D5 (Keith, 2027-01-01) the same spacing beyond D4, away from D2.
+                foreach (var (num, at) in new[] { ("3", mid), ("5", m4 + (m4 - mid)) })
+                {
+                    var t = Near(at);
+                    if (t != null && entries.All(e => e.rt != t)) { entries.Add((t, $"D{num} ({t.name}, no station id)", "D", num, num)); Log.Info($"MF unnamed track signed as D {num}: '{t.name}', {Along(Points(t), Points(t).Length - 1):0} m."); }
+                    else Log.Warn($"No unnamed track found for D {num} (looked at {at.x:0},{at.z:0}).");
+                }
             }
 
             var placed = new List<string>();
