@@ -40,6 +40,48 @@ namespace IronSpan.World
 
         public static bool Built => Root != null;
 
+        private static Func<float> _clock;
+        private static bool _clockLogged;
+        /// <summary>Game time of day, 0..1 (0.25 = 6am), from the weather driver; -1 if it can't be read.</summary>
+        public static float TimeOfDay()
+        {
+            try
+            {
+                if (_clock == null)
+                {
+                    var wd = HarmonyLib.AccessTools.TypeByName("WeatherDriver") ?? HarmonyLib.AccessTools.AllTypes().FirstOrDefault(t => t.Name == "WeatherDriver");
+                    var inst = wd == null ? null : HarmonyLib.AccessTools.Property(wd, "Instance");
+                    var mgrField = wd == null ? null : HarmonyLib.AccessTools.Field(wd, "manager");
+                    if (inst == null || mgrField == null) { _clock = () => -1f; Log.Warn("Game clock not found; the welders work around the clock."); }
+                    else
+                    {
+                        System.Reflection.MemberInfo tod = null;
+                        _clock = () =>
+                        {
+                            var d = inst.GetValue(null); var m = d == null ? null : mgrField.GetValue(d);
+                            if (m == null) return -1f;
+                            if (tod == null) tod = (System.Reflection.MemberInfo)HarmonyLib.AccessTools.Field(m.GetType(), "timeOfDay") ?? HarmonyLib.AccessTools.Property(m.GetType(), "timeOfDay")
+                                ?? (System.Reflection.MemberInfo)HarmonyLib.AccessTools.Property(m.GetType(), "DateTime");
+                            object v = tod is System.Reflection.FieldInfo f ? f.GetValue(m) : (tod as System.Reflection.PropertyInfo)?.GetValue(m);
+                            if (v is float x) return x;
+                            if (v is DateTime dt) return (float)(dt.TimeOfDay.TotalHours / 24.0);
+                            return -1f;
+                        };
+                    }
+                }
+                return _clock();
+            }
+            catch { return -1f; }
+        }
+
+        /// <summary>6am to 9pm game time (or always, if the clock can't be read).</summary>
+        public static bool WorkHours()
+        {
+            float t = TimeOfDay();
+            if (!_clockLogged && t >= 0f) { _clockLogged = true; Log.Info($"Game clock read: {(int)(t * 24f):00}:{(int)(t * 1440f) % 60:00}; the welders work 06:00 to 21:00."); }
+            return t < 0f || (t >= 6f / 24f && t < 21f / 24f);
+        }
+
         public static void Update(Look look)
         {
             if (Root == null)
@@ -53,6 +95,8 @@ namespace IronSpan.World
                 return;
             }
             if (_look != look) { _look = look; Apply(); }
+            // Keith (2027-01-02): the welders work 6am to 9pm on the game clock.
+            if (_sparks != null) { bool weld = _look == Look.Working && WorkHours(); if (_sparks.activeSelf != weld) _sparks.SetActive(weld); }
         }
 
         public static void Clear()
@@ -262,7 +306,7 @@ namespace IronSpan.World
             foreach (var g in new[] { _crate, _sign }) if (g != null) g.SetActive(broken);
                                     foreach (var l in Floods) if (l != null) l.enabled = !broken;
             if (_plates != null) _plates.SetActive(working || Chapter3.IsComplete || Chapter4.IsStarted); // the slabs came from the Chapter 3 steel deliveries
-            if (_sparks != null) _sparks.SetActive(working);
+            if (_sparks != null) _sparks.SetActive(working && WorkHours());
             SetDisplay(IdleText());
         }
 
