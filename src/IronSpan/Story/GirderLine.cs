@@ -196,6 +196,7 @@ namespace IronSpan.Story
         private static void KeepDelivered(Chapter4State st)
         {
             foreach (var c in StagedCars(st)) if (c != null) c.preventDelete = true;
+            if (Caboose(st) != null) Caboose(st).preventDelete = true;
             if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
         }
 
@@ -779,11 +780,10 @@ namespace IronSpan.Story
             float speed = SpeedFactor(st);
             float factor = speed * (pilot ? 1f : 0.5f);
             if (job != null) SettledPay[job.ID] = factor;
-            // Keith (2027-01-02): the 12 flatcars stay loaded on GF-D5I, held by the mod, for the coating in Chapter 5.
-            // Only the pilot caboose is let go.
+            // Keith (2027-01-02): the 12 flatcars stay loaded on GF-D5I with the pilot caboose coupled, all held by the
+            // mod, for the coating and the haul to the gorge in Chapter 5.
             foreach (var c in StagedCars(st)) if (c != null) c.preventDelete = true;
-            if (Caboose(st) != null) Caboose(st).preventDelete = false;
-            st.CabooseGuid = null;
+            if (Caboose(st) != null) Caboose(st).preventDelete = true;
             st.GirderPhase = PhaseEmpty;
             float over = st.OverSeconds;
             st.OverSeconds = 0f;
@@ -925,11 +925,9 @@ namespace IronSpan.Story
             var task = Task(st);
             var job = ModJobs.JobFor(task);
             if (ModJobs.Has(task)) ModJobs.Withdraw(task, keepCars: true);
-            var cars = Caboose(st) != null ? new List<TrainCar> { Caboose(st) } : new List<TrainCar>();
             OnDelivered(task, job);
-            DeleteCars(cars);
             return (built ? "Counted the train build as handed in, then " : "Counted ") +
-                   $"the girder haul as delivered at GF (caboose removed, the {StagedCars(st).Count} loaded flatcars stay where they are, no job pay). Chapter 4's girder task is done.";
+                   $"the girder haul as delivered at GF (the {StagedCars(st).Count} loaded flatcars and the caboose stay where they are, no job pay). Chapter 4's girder task is done.";
         }
 
         /// <summary>
