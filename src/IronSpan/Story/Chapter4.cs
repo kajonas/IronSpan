@@ -169,10 +169,20 @@ namespace IronSpan.Story
             return $"{mark}  Welding gases and tools to the Machine Factory (MF): argon from {FeederText(Argon)}; acetylene from {FeederText(Acetylene)}; tools from {FeederText(Tools)}";
         }
 
-        public static string GirderOrderLine(Chapter4State st)
+        /// <summary>Keith (2027-01-02): the girder line as three Work Order lines: order A, order B, the haul.</summary>
+        public static IEnumerable<string> GirderOrderLines(Chapter4State st)
         {
-            string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: two train build orders at the Machine Factory (MF): order A, 6 flatcars and the caboose on MF-D3P; order B, 6 flatcars on MF-D5P; load each at the gantry crane ({IronSpan.World.CraneSite.TrackId}) and deliver it to the girder siding ({GirderLine.LoopTrackId}); then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
+            bool open = Stocked(st);
+            bool built = st?.Complete == true || GirderLine.HaulReady(st);
+            foreach (var t in GirderLine.BuildTasks)
+            {
+                string mark = built || GirderLine.HandedIn(st, t) ? "DONE " : open ? "TO DO" : "LATER";
+                string from = t == GirderLine.BuildTaskA ? "6 flatcars and the caboose from MF-D3P" : "6 flatcars from MF-D5P";
+                string route = t == GirderLine.BuildTaskA ? $"load at the gantry crane ({IronSpan.World.CraneSite.TrackId}), deliver to the girder siding ({GirderLine.LoopTrackId})" : $"load at {IronSpan.World.CraneSite.TrackId}, deliver to {GirderLine.LoopTrackId}";
+                yield return $"{mark}  Train build order {GirderLine.Letter(t)}: {from}; {route}{GirderLine.OrderStatus(st, t)}";
+            }
+            string hm = st?.Complete == true ? "DONE " : built ? "TO DO" : "LATER";
+            yield return $"{hm}  Oversize haul: all {GirderLine.TotalFlats} flatcars, {GirderLine.LoopTrackId} to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.HaulStatus(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -186,7 +196,7 @@ namespace IronSpan.Story
                 yield return $"{(done ? "DONE " : st != null && IsOpen(t, st) ? "TO DO" : "LATER")}  {t.OrderLine()} (repairs the gantry crane)";
             }
             yield return StockpileLine(st);
-            yield return GirderOrderLine(st);
+            foreach (var l in GirderOrderLines(st)) yield return l;
         }
 
         private static void LogFeeders()

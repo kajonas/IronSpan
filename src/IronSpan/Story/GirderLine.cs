@@ -792,27 +792,27 @@ namespace IronSpan.Story
 
         // ---------------- order text ----------------
 
-        public static string Now(Chapter4State st)
+        /// <summary>All the girder lines' live status together (the Work Order redraws when it changes).</summary>
+        public static string Now(Chapter4State st) =>
+            !Chapter4.GirdersOpen(st) ? "" : string.Join("|", BuildTasks.Select(t => OrderStatus(st, t))) + "|" + HaulStatus(st);
+
+        /// <summary>Keith (2027-01-02): one Work Order line per order; this is its live status after the route.</summary>
+        public static string OrderStatus(Chapter4State st, string task)
         {
-            if (!Chapter4.GirdersOpen(st)) return "";
-            if (HaulReady(st))
-            {
-                if (!ModJobs.IsTaken(Task(st))) return ": train built, take the haul job at the MF office";
-                return $": haul under way to {GirderDestTrack} (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)";
-            }
-            if (!st.BuildSpawned) return ": girder flatcars being placed at MF";
-            return "; " + string.Join("; ", BuildTasks.Select(t => OrderNow(st, t)));
+            if (st == null || !Chapter4.GirdersOpen(st) || HandedIn(st, task) || HaulReady(st)) return "";
+            if (!st.BuildSpawned) return ": flatcars being placed at MF";
+            if (!ModJobs.Has(task)) return ": order being set up at the MF office";
+            int loaded = OrderCars(st, task).Count(c => c.logicCar.CurrentCargoTypeInCar == Girders);
+            if (!ModJobs.IsTaken(task)) return $": on the MF office table, {loaded} of {Flats} loaded";
+            string ready = loaded >= Flats && BuildProblems(st, task).Count == 0 && OrderCars(st, task).All(c => OnTrack(c, Loop)) ? ", ready to hand in" : "";
+            return $": taken, {loaded} of {Flats} loaded{ready}";
         }
 
-        private static string OrderNow(Chapter4State st, string task)
+        public static string HaulStatus(Chapter4State st)
         {
-            string head = $"order {Letter(task)} ({StartName(task)})";
-            if (HandedIn(st, task)) return head + " handed in";
-            if (!ModJobs.Has(task)) return head + " being set up at the MF office";
-            int loaded = OrderCars(st, task).Count(c => c.logicCar.CurrentCargoTypeInCar == Girders);
-            if (!ModJobs.IsTaken(task)) return head + $" on the MF office table, {loaded} of {Flats} loaded";
-            string ready = loaded >= Flats && BuildProblems(st, task).Count == 0 && OrderCars(st, task).All(c => OnTrack(c, Loop)) ? ", ready to hand in" : "";
-            return head + $" taken, {loaded} of {Flats} loaded{ready}";
+            if (st == null || !Chapter4.GirdersOpen(st) || !HaulReady(st)) return "";
+            if (!ModJobs.IsTaken(Task(st))) return ": take the haul job at the MF office";
+            return $": under way (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)";
         }
 
         private static string _lastNow;
