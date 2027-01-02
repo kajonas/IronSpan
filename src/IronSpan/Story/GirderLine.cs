@@ -459,7 +459,7 @@ namespace IronSpan.Story
             {
                 st.BuildNoticeShown = true;
                 Notify.Show($"Two train build orders are waiting at the Machine Factory office: order A for the flatcars and caboose on MF-D3P, order B for the flatcars on MF-D5P. " +
-                            $"Each is loaded at the gantry crane ({CraneSite.TrackId}) and delivered to the girder siding ({LoopTrackId}). Check your Work Order ({Chapter4.LicenseName}) for progress.");
+                            $"Each should be loaded at the gantry crane ({CraneSite.TrackId}) and delivered to the girder siding ({LoopTrackId}). Check your Work Order ({Chapter4.LicenseName}) for progress.");
             }
             Chapter4.RefreshOrders();
         }
