@@ -51,7 +51,18 @@ namespace IronSpan.Story
 
         public static string TaskFor(Job job) => job == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain == job).Key;
 
-        public static string TaskForId(string jobId) => jobId == null ? null : Live.FirstOrDefault(kv => kv.Value?.currentJobInChain?.ID == jobId).Key;
+        public static string TaskForId(string jobId)
+        {
+            if (jobId == null) return null;
+            var t = Live.FirstOrDefault(kv => kv.Value?.currentJobInChain?.ID == jobId).Key;
+            return t ?? (Restoring.TryGetValue(jobId, out var r) ? r : null);
+        }
+
+        /// <summary>
+        /// Job id -> task id while a saved job is being loaded. The game draws a taken job's booklet inside LoadJobChain,
+        /// before the mod knows the job (bug, Keith 2 Jan: order A's booklet came back with the game's own pages after a reload).
+        /// </summary>
+        private static readonly Dictionary<string, string> Restoring = new Dictionary<string, string>();
 
         /// <summary>Supply Priority task ids: sp_ (Chapter 2), sp3_ (Chapter 3), sp4_ (Chapter 4) and later spN_.</summary>
         public static bool IsSupplyPriority(string taskId) =>
@@ -509,7 +520,10 @@ namespace IronSpan.Story
                 try
                 {
                     var save = JsonConvert.DeserializeObject<JobChainSaveData>(r.ChainJson, JobSaveManager.serializeSettings);
-                    var go = save == null ? null : manager.LoadJobChain(save, new List<JobBooklet>());
+                    if (!string.IsNullOrEmpty(r.JobId)) Restoring[r.JobId] = r.TaskId;
+                    GameObject go;
+                    try { go = save == null ? null : manager.LoadJobChain(save, new List<JobBooklet>()); }
+                    finally { if (!string.IsNullOrEmpty(r.JobId)) Restoring.Remove(r.JobId); }
                     if (go == null) { Log.Warn($"Job {r.JobId} for task '{r.TaskId}' could not be restored; a new one will be offered."); continue; }
                     var chain = StationController.allStations
                         .SelectMany(s => s.ProceduralJobsController?.GetCurrentJobChains() ?? new List<JobChainController>())
