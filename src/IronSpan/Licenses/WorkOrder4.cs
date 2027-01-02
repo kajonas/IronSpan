@@ -26,7 +26,7 @@ namespace IronSpan.Licenses
             License = () => IronSpanLicenses.OversizeLoad,
             Data = PageData,
             Relabel = s =>
-                s.Contains("congratulation") || s.Contains("sample") ? "The Girder Line: girders for the viaduct" :
+                s.Contains("congratulation") || s.Contains("sample") ? "The Girder Line" :
                 s.Contains("cost") ? "Argon to Machine Factory:" :
                 s.Contains("insurance") ? "Acetylene to Machine Factory:" :
                 s.Contains("time bonus") || s.Contains("deadline") ? "Tools to Machine Factory:" :
