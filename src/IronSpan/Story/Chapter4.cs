@@ -182,7 +182,7 @@ namespace IronSpan.Story
                 yield return $"{mark}  Train build order {GirderLine.Letter(t)}: {from}; {route}{GirderLine.OrderStatus(st, t)}";
             }
             string hm = st?.Complete == true ? "DONE " : built ? "TO DO" : "LATER";
-            yield return $"{hm}  Oversize haul: all {GirderLine.TotalFlats} flatcars, {GirderLine.LoopTrackId} to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.HaulStatus(st)}";
+            yield return $"{hm}  Oversize haul: all {GirderLine.TotalFlats} flatcars and the caboose, {GirderLine.LoopTrackId} to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.HaulStatus(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
