@@ -928,6 +928,42 @@ namespace IronSpan.Story
                    $"the girder haul as delivered at GF ({cars.Count} cars removed, no job pay). Chapter 4's girder task is done.";
         }
 
+        /// <summary>
+        /// Test (Keith 2 Jan): print a look-only copy of a train build order's papers (the table sheet and the booklet) in
+        /// front of the player, whatever stage the chapter is at. No job is made: the papers belong to no job, can't be
+        /// validated, and are gone after a reload. The cars are only read for the pictures.
+        /// </summary>
+        public static string DevPrintOrderPapers(string task)
+        {
+            var st = State;
+            if (st == null) return "Load a career first.";
+            var guids = st.SetCars != null && st.SetCars.Count >= TotalFlats ? st.SetCars : st.StagedCars;
+            var g = guids ?? new List<string>();
+            var cars = ByGuids(task == BuildTaskA ? g.Take(Flats) : g.Skip(Flats).Take(Flats));
+            if (cars.Count != Flats) return $"Order {Letter(task)}'s six flatcars aren't around (found {cars.Count}).";
+            var cam = PlayerManager.PlayerTransform;
+            var mf = StationController.GetStationByYardID(Chapter4.FactoryYard);
+            var rail = task == BuildTaskA ? D3Rail() : D5Rail();
+            var start = rail != null && RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(rail, out var lt) ? lt : Spur;
+            if (cam == null || mf == null || Loop == null || start == null) return "The player, MF or its tracks aren't ready.";
+            string id = $"MF-PREVIEW-{Letter(task)}";
+            try
+            {
+                ModJobs.MarkPreview(id, task);
+                var t = new TransportTask(TrainCar.ExtractLogicCars(cars), Loop, start);
+                var job = new Job(t, JobType.EmptyHaul, 600f, 33220f, new StationsChainData(Chapter4.FactoryYard, Chapter4.FactoryYard), id, IronSpanLicenses.OversizeLoad.Flag);
+                var data = new DV.Booklets.Job_data(job);
+                var pos = cam.position + cam.forward * 0.8f + Vector3.up * 1.2f;
+                var rot = Quaternion.LookRotation(-cam.forward);
+                DV.Booklets.BookletCreator_JobOverview.Create(data, pos, rot, GameObject.Find("origin_shift_parent")?.transform);
+                DV.Booklets.BookletCreator_Job.Create(data, pos + cam.right * 0.4f, rot, GameObject.Find("origin_shift_parent")?.transform);
+                try { SingletonBehaviour<IdGenerator>.Instance.UnregisterJobId(id); } catch { }
+            }
+            catch (Exception e) { Log.Warn("Printing the order papers failed: " + e); return "Printing failed: " + e.Message; }
+            finally { ModJobs.MarkPreview(id, null); }
+            return $"Printed a look-only copy of order {Letter(task)}'s table sheet and booklet in front of you (no job; gone after a reload).";
+        }
+
         public static string Status()
         {
             var st = State;

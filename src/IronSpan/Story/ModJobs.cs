@@ -63,6 +63,8 @@ namespace IronSpan.Story
         /// before the mod knows the job (bug, Keith 2 Jan: order A's booklet came back with the game's own pages after a reload).
         /// </summary>
         private static readonly Dictionary<string, string> Restoring = new Dictionary<string, string>();
+        /// <summary>For a paper preview: treat this job id as the task's job while its papers are drawn.</summary>
+        public static void MarkPreview(string jobId, string taskId) { if (taskId == null) Restoring.Remove(jobId); else Restoring[jobId] = taskId; }
 
         /// <summary>Supply Priority task ids: sp_ (Chapter 2), sp3_ (Chapter 3), sp4_ (Chapter 4) and later spN_.</summary>
         public static bool IsSupplyPriority(string taskId) =>

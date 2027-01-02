@@ -305,6 +305,12 @@ namespace IronSpan
                     _statusLine = IronSpan.Story.GirderLine.DevCompleteLoad();
                 if (GUILayout.Button("Test: girder haul done at GF", GUILayout.Width(220)))
                     _statusLine = IronSpan.Story.GirderLine.DevDeliverHaul();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Test: print order A papers", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevPrintOrderPapers(IronSpan.Story.GirderLine.BuildTaskA);
+                if (GUILayout.Button("Test: print order B papers", GUILayout.Width(220)))
+                    _statusLine = IronSpan.Story.GirderLine.DevPrintOrderPapers(IronSpan.Story.GirderLine.BuildTaskB);
+                GUILayout.EndHorizontal();
             }
             if (GUILayout.Button("Test: write track survey", GUILayout.Width(220)))
                 _statusLine = IronSpan.Story.TrackSurvey.Run();
