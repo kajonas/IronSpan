@@ -1003,6 +1003,13 @@ namespace IronSpan.Story
     [HarmonyPatch(typeof(DV.Booklets.BookletCreator_Job), "InitializeEmptyHaulJobBooklet")]
     internal static class GirderBuildBookletPatch
     {
+        /// <summary>The Load page shows only the flatcars: order A's drawn caboose is left off it (it carries no girder).</summary>
+        private static List<DV.Booklets.Car_data> LoadCars(List<DV.Booklets.Car_data> cars)
+        {
+            var cab = GirderLine.Caboose(Chapter4.State)?.logicCar?.ID;
+            return cab == null ? cars : cars.Where(c => c.ID != cab).ToList();
+        }
+
         private static void Postfix(DV.Logic.Job.EmptyHaulJobData data, List<DV.RenderTextureSystem.BookletRender.TemplatePaperData> __result)
         {
             try
@@ -1016,7 +1023,7 @@ namespace IronSpan.Story
                     old.stepNum, DV.Localization.LocalizationAPI.L("job/task_type_load"), DV.Localization.LocalizationAPI.L("job/task_desc_load"),
                     origin.YardID, origin.StationColor, CraneSite.TrackId.Substring(CraneSite.TrackId.LastIndexOf('-') + 1), DV.Booklets.C.TRACK_COLOR,
                     "", "", DV.RenderTextureSystem.BookletRender.TemplatePaperData.NOT_USED_COLOR,
-                    data.transportingCars, null, old.pageNumber, old.totalPages);
+                    LoadCars(data.transportingCars), null, old.pageNumber, old.totalPages);
                 Log.Info($"Train build booklet for {data.job.ID}: Haul page replaced by Load at {CraneSite.TrackId}.");
             }
             catch (Exception e) { Log.Warn("Train build booklet change failed: " + e.Message); }
