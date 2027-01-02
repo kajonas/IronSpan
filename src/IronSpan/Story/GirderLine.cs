@@ -58,7 +58,7 @@ namespace IronSpan.Story
 
         public static void OnSessionStart()
         {
-            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f; _nextParkNote = 0f; _nextPurge = 0f;
+            _busy = false; SettledPay.Clear(); _d3 = null; _d5 = null; _blocked = null; _idsLogged = false; _heldBuild = null; _nextGuard = 0f; _nextParkNote = 0f; _nextPurge = 0f; _lastNow = null; _nextNowCheck = 0f;
             _nextSpawn = _nextOffer = _nextBuildOffer = 0f;
             CraneSite.Pulled = Press;
         }
@@ -271,6 +271,7 @@ namespace IronSpan.Story
             if (!_idsLogged) { _idsLogged = true; LogPlatformIds(); }
             if (Time.time >= _nextPurge) { _nextPurge = Time.time + 5f; ModJobs.PurgeDeadChains(); } // keeps saving possible
             if (!Chapter4.GirdersOpen(st)) return;
+            WatchOrderLine(st);
             if (st.GirderLayout == 5) FixBackwardSet(st);
             else if (st.GirderLayout < Layout && !Migrate(st)) return;
             KeepSet(st);
@@ -702,10 +703,35 @@ namespace IronSpan.Story
         public static string Now(Chapter4State st)
         {
             if (!Chapter4.GirdersOpen(st)) return "";
-            if (HaulReady(st)) return $": train built, haul it to GF" + (st.OverSeconds >= 10f ? $" (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)" : "");
+            if (HaulReady(st))
+            {
+                if (!ModJobs.IsTaken(Task(st))) return ": train built, take the haul job at the MF office";
+                return $": haul under way to {GirderDestTrack} (pay {Mathf.RoundToInt(SpeedFactor(st) * 100f)}%)";
+            }
+            if (!st.BuildSpawned) return ": girder flatcars being placed at MF";
+            if (!ModJobs.Has(BuildTask)) return ": build job being set up at the MF office";
+            int loaded = LoadedFlats(st);
+            if (loaded >= TotalFlats && BuildNotReady(st) == null) return $": {TotalFlats} of {TotalFlats} loaded and coupled, set a handbrake and hand in the build job at MF";
+            if (!ModJobs.IsTaken(BuildTask)) return ": build job on the MF office table";
             var cab = Caboose(st);
             string cabText = st.FirstSetParked ? ", first six parked in the siding" : cab != null && OnTrack(cab, Loop) ? ", caboose in the siding (set a handbrake to park)" : "";
-            return $": {LoadedFlats(st)} of {TotalFlats} flatcars loaded{cabText}";
+            return $": build job taken, {loaded} of {TotalFlats} flatcars loaded{cabText}";
+        }
+
+        private static string _lastNow;
+        private static float _nextNowCheck;
+
+        /// <summary>Redraws the Work Order when its girder line would read differently (job taken, cars coupled, pay dropping).</summary>
+        private static void WatchOrderLine(Chapter4State st)
+        {
+            if (Time.time < _nextNowCheck) return;
+            _nextNowCheck = Time.time + 3f;
+            string now;
+            try { now = Now(st); } catch { return; }
+            if (_lastNow == null) { _lastNow = now; return; }
+            if (now == _lastNow) return;
+            _lastNow = now;
+            Chapter4.RefreshOrders();
         }
 
         // ---------------- removal ----------------
