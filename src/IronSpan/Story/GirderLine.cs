@@ -192,6 +192,13 @@ namespace IronSpan.Story
             if (list.Count > 0) SingletonBehaviour<CarSpawner>.Instance.DeleteTrainCars(list, forceInstantDestroy: true);
         }
 
+        /// <summary>After Chapter 4: the delivered girder flatcars wait, loaded, at the Goods Factory (Keith, 2027-01-02).</summary>
+        private static void KeepDelivered(Chapter4State st)
+        {
+            foreach (var c in StagedCars(st)) if (c != null) c.preventDelete = true;
+            if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
+        }
+
         private static void KeepSet(Chapter4State st)
         {
             var flats = SetCars(st);
@@ -300,6 +307,7 @@ namespace IronSpan.Story
             CraneSite.RefreshSlabs();
             if (!_idsLogged) { _idsLogged = true; LogPlatformIds(); }
             if (Time.time >= _nextPurge) { _nextPurge = Time.time + 5f; ModJobs.PurgeDeadChains(); } // keeps saving possible
+            if (st != null && st.Complete && st.StagedCars != null && st.StagedCars.Count > 0) KeepDelivered(st);
             if (!Chapter4.GirdersOpen(st)) return;
             WatchOrderLine(st);
             if (st.GirderLayout == 5) FixBackwardSet(st);
@@ -771,15 +779,11 @@ namespace IronSpan.Story
             float speed = SpeedFactor(st);
             float factor = speed * (pilot ? 1f : 0.5f);
             if (job != null) SettledPay[job.ID] = factor;
-            // The girders stay at the Goods Factory: empty the flatcars and let them and the caboose go.
-            var cars = StagedCars(st).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).ToList();
-            foreach (var c in cars)
-            {
-                if (c == null) continue;
-                if (c.logicCar.CurrentCargoTypeInCar != CargoType.None) TorpedoRuns.EmptyCarPublic(c);
-                c.preventDelete = false;
-            }
-            st.StagedCars = new List<string>(); st.CabooseGuid = null;
+            // Keith (2027-01-02): the 12 flatcars stay loaded on GF-D5I, held by the mod, for the coating in Chapter 5.
+            // Only the pilot caboose is let go.
+            foreach (var c in StagedCars(st)) if (c != null) c.preventDelete = true;
+            if (Caboose(st) != null) Caboose(st).preventDelete = false;
+            st.CabooseGuid = null;
             st.GirderPhase = PhaseEmpty;
             float over = st.OverSeconds;
             st.OverSeconds = 0f;
@@ -921,11 +925,11 @@ namespace IronSpan.Story
             var task = Task(st);
             var job = ModJobs.JobFor(task);
             if (ModJobs.Has(task)) ModJobs.Withdraw(task, keepCars: true);
-            var cars = StagedCars(st).Concat(Caboose(st) != null ? new[] { Caboose(st) } : new TrainCar[0]).ToList();
+            var cars = Caboose(st) != null ? new List<TrainCar> { Caboose(st) } : new List<TrainCar>();
             OnDelivered(task, job);
             DeleteCars(cars);
             return (built ? "Counted the train build as handed in, then " : "Counted ") +
-                   $"the girder haul as delivered at GF ({cars.Count} cars removed, no job pay). Chapter 4's girder task is done.";
+                   $"the girder haul as delivered at GF (caboose removed, the {StagedCars(st).Count} loaded flatcars stay where they are, no job pay). Chapter 4's girder task is done.";
         }
 
         /// <summary>
