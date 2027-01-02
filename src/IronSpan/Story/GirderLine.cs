@@ -43,7 +43,7 @@ namespace IronSpan.Story
         public const string LoopTrackId = "MF-Z2P";
         public const int Layout = 8; // 8: orders A/B re-offered at the split pay (v0.7.13); 7: two train build orders A and B (v0.7.12); 6: same as 5 with the D3 caboose at the north end (v0.7.5); 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
         public const int Flats = 6;
-        public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
+        public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 16f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
         /// <summary>MF track D3: no station id in the game. Found by its name and where its middle lies.</summary>
         public const string D3Name = "[Y]_[MF]_[--]";

@@ -345,7 +345,7 @@ namespace IronSpan.World
         private static IEnumerator Travel(float toZ, float speed)
         {
             float from = CraneTrackZ;
-            float secs = Mathf.Clamp(Mathf.Abs(toZ - from) / speed, 0.3f, 6f);
+            float secs = Mathf.Clamp(Mathf.Abs(toZ - from) / speed, 0.3f, 12f);
             for (float t = 0f; t < secs; t += Time.deltaTime) { PlaceCrane(Mathf.Lerp(from, toZ, Smooth(t / secs))); yield return null; }
             PlaceCrane(toZ);
         }
@@ -361,36 +361,37 @@ namespace IronSpan.World
         public static IEnumerator LoadOne(Vector3 carWorld, float carDeckWorldY, float seconds, Action touchDown = null)
         {
             if (Crane == null) yield break;
-            const float CraneSpeed = 12f, Up = 4f; // m/s along the spur; hook drop when carrying
+            // Keith (2027-01-02): the crane works at half its first speed (every move takes twice as long).
+            const float Slow = 2f, CraneSpeed = 12f / Slow, Up = 4f; // m/s along the spur; hook drop when carrying
             float carZ = TrackZ(carWorld);
             float pickZ = Mathf.Clamp(carZ, StackFarZ, StackNearZ);
             // To the stack, trolley out over it while travelling.
             float x0 = _trolley != null ? _trolley.transform.localPosition.x : 0f;
-            var gear = MoveGear(x0, Up, StackX, Up, 1.2f);
+            var gear = MoveGear(x0, Up, StackX, Up, 1.2f * Slow);
             var trip = Travel(pickZ, CraneSpeed);
             while (true) { bool a = gear.MoveNext(), b = trip.MoveNext(); if (!a && !b) break; yield return null; }
             // Down onto the top girder, grab it, up.
             float g = CraneGround();
             float stackTop = g + GirderLook.Depth * 2f + 0.6f;
             float down = TrolleyY - stackTop - HookHeight - 0.2f;
-            yield return MoveGear(StackX, Up, StackX, down, 1.3f);
+            yield return MoveGear(StackX, Up, StackX, down, 1.3f * Slow);
             ShowLoad(true);
             Clank.Play(Crane.TransformPoint(new Vector3(StackX, stackTop, 0f)));
-            yield return MoveGear(StackX, down, StackX, Up, 1.1f);
+            yield return MoveGear(StackX, down, StackX, Up, 1.1f * Slow);
             // Over the car, trolley back in over the track while travelling.
-            gear = MoveGear(StackX, Up, 0f, Up, 1.4f);
+            gear = MoveGear(StackX, Up, 0f, Up, 1.4f * Slow);
             trip = Travel(carZ, CraneSpeed);
             while (true) { bool a = gear.MoveNext(), b = trip.MoveNext(); if (!a && !b) break; yield return null; }
             // Down onto the deck.
             float deck = Crane.InverseTransformPoint(new Vector3(Crane.position.x, carDeckWorldY, Crane.position.z)).y;
             float setDrop = TrolleyY - (deck + GirderLook.Depth + HookHeight + 0.25f);
-            yield return MoveGear(0f, Up, 0f, setDrop, 1.3f);
+            yield return MoveGear(0f, Up, 0f, setDrop, 1.3f * Slow);
             // Keith (2027-01-01): no gap. The car's own girder appears first, then the one on the hook goes.
             try { touchDown?.Invoke(); } catch (Exception e) { Log.Warn("Setting the girder on the car: " + e); }
             yield return null; yield return null;
             ShowLoad(false);
             Clank.Play(carWorld + Vector3.up * 2f);
-            yield return MoveGear(0f, setDrop, 0f, Up, 0.8f);
+            yield return MoveGear(0f, setDrop, 0f, Up, 0.8f * Slow);
         }
 
         public static IEnumerator Park()
