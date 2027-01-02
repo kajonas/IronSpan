@@ -74,12 +74,12 @@ namespace IronSpan.World
             catch { return -1f; }
         }
 
-        /// <summary>6am to 9pm game time (or always, if the clock can't be read).</summary>
+        /// <summary>6am to midnight game time (or always, if the clock can't be read).</summary>
         public static bool WorkHours()
         {
             float t = TimeOfDay();
-            if (!_clockLogged && t >= 0f) { _clockLogged = true; Log.Info($"Game clock read: {(int)(t * 24f):00}:{(int)(t * 1440f) % 60:00}; the welders work 06:00 to 21:00."); }
-            return t < 0f || (t >= 6f / 24f && t < 21f / 24f);
+            if (!_clockLogged && t >= 0f) { _clockLogged = true; Log.Info($"Game clock read: {(int)(t * 24f):00}:{(int)(t * 1440f) % 60:00}; the welders work 06:00 to midnight."); }
+            return t < 0f || (t >= 6f / 24f && t < 24f / 24f);
         }
 
         public static void Update(Look look)
@@ -95,7 +95,7 @@ namespace IronSpan.World
                 return;
             }
             if (_look != look) { _look = look; Apply(); }
-            // Keith (2027-01-02): the welders work 6am to 9pm on the game clock.
+            // Keith (2027-01-02): the welders work 6am to midnight on the game clock (midnight: Keith, same day).
             if (_sparks != null) { bool weld = _look == Look.Working && WorkHours(); if (_sparks.activeSelf != weld) _sparks.SetActive(weld); }
         }
 
