@@ -85,13 +85,13 @@ namespace IronSpan
             var owned = IronSpan.Licenses.IronSpanLicenses.All.Where(IronSpan.Licenses.IronSpanLicenses.Owns).ToList();
             if (owned.Count > 0)
             {
-                // Keith (2 Jan): "Revoke <license> Lic", three to a row so none runs off the right edge.
-                GUILayout.Label("Test: revoke a license (resets the chapter it opens, if that chapter isn't finished):");
+                // Keith (2 Jan): three to a row so none runs off the right edge (names unchanged).
+                GUILayout.Label("Test: take back");
                 for (int i = 0; i < owned.Count; i += 3)
                 {
                     GUILayout.BeginHorizontal();
                     foreach (var l in owned.Skip(i).Take(3))
-                        if (GUILayout.Button($"Revoke {IronSpan.Core.Text.Get(l.TextKey)} Lic", GUILayout.Width(260)))
+                        if (GUILayout.Button(IronSpan.Core.Text.Get(l.TextKey), GUILayout.Width(200)))
                             _statusLine = IronSpan.Story.TestLicenses.TakeBack(l);
                     GUILayout.EndHorizontal();
                 }
