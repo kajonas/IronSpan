@@ -885,13 +885,39 @@ namespace IronSpan.Story
                 if (job == null || string.IsNullOrEmpty(job.ID)) return;
                 var task = ModJobs.TaskForId(job.ID);
                 if (task == GirderLine.BuildTask)
-                    __result = "TRAIN BUILD (Oversize Load): 1) Take the 6 flatcars and caboose from MF-D3P, push them into the crane spur (MF-Z1P) and load them. " +
-                               "2) Push them into the girder siding (MF-Z2P), caboose first to the bumper, set a handbrake and uncouple. 3) Take the 6 flatcars from MF-D5P, load them at the crane and couple them on in the siding. " +
-                               "Set a handbrake and hand in here. Refused until all 12 carry girders.";
+                    __result = $"TRAIN BUILD: 1) Load the cars from D3P and D5P at the crane (Z1P). 2) Couple all {GirderLine.TotalFlats} and the caboose on Z2P. 3) Set a handbrake and hand in here.";
                 else if (task != null && task.StartsWith(GirderLine.TaskPrefix))
                     __result = $"OVERSIZE LOAD: bridge girders. Max {GirderLine.SpeedLimitKmh:0} km/h; keep the caboose in the train as the pilot car. " + __result;
             }
             catch { }
+        }
+    }
+
+    /// <summary>
+    /// Keith (2027-01-02): the train build job's booklet shows Couple, Load at the crane (Z1P), Uncouple at Z2P.
+    /// The vanilla empty-haul booklet's Haul page is swapped for a Load page; page count and numbering stay the same.
+    /// Only the printed pages change; the job's tasks and hand-in checks don't.
+    /// </summary>
+    [HarmonyPatch(typeof(DV.Booklets.BookletCreator_Job), "InitializeEmptyHaulJobBooklet")]
+    internal static class GirderBuildBookletPatch
+    {
+        private static void Postfix(DV.Logic.Job.EmptyHaulJobData data, List<DV.RenderTextureSystem.BookletRender.TemplatePaperData> __result)
+        {
+            try
+            {
+                if (data?.job == null || __result == null || ModJobs.TaskForId(data.job.ID) != GirderLine.BuildTask) return;
+                int i = __result.FindIndex(p => p is DV.RenderTextureSystem.BookletRender.TaskTemplatePaperData t && t.taskType == DV.Localization.LocalizationAPI.L("job/task_type_haul"));
+                if (i < 0) { Log.Warn("Train build booklet: no Haul page found; left as it is."); return; }
+                var old = (DV.RenderTextureSystem.BookletRender.TaskTemplatePaperData)__result[i];
+                var origin = data.job.chainOriginStationInfo;
+                __result[i] = new DV.RenderTextureSystem.BookletRender.TaskTemplatePaperData(
+                    old.stepNum, DV.Localization.LocalizationAPI.L("job/task_type_load"), DV.Localization.LocalizationAPI.L("job/task_desc_load"),
+                    origin.YardID, origin.StationColor, CraneSite.TrackId.Substring(CraneSite.TrackId.LastIndexOf('-') + 1), DV.Booklets.C.TRACK_COLOR,
+                    "", "", DV.RenderTextureSystem.BookletRender.TemplatePaperData.NOT_USED_COLOR,
+                    data.transportingCars, null, old.pageNumber, old.totalPages);
+                Log.Info($"Train build booklet for {data.job.ID}: Haul page replaced by Load at {CraneSite.TrackId}.");
+            }
+            catch (Exception e) { Log.Warn("Train build booklet change failed: " + e.Message); }
         }
     }
 }
