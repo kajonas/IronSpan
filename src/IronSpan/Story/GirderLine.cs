@@ -41,7 +41,7 @@ namespace IronSpan.Story
         /// <summary>The girder siding's bumper (absolute, from the track layout).</summary>
         private static readonly Vector2 SidingBumper = new Vector2(2557.62f, 10374.96f);
         public const string LoopTrackId = "MF-Z2P";
-        public const int Layout = 7; // 7: two train build orders A and B (v0.7.12); 6: same as 5 with the D3 caboose at the north end (v0.7.5); 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
+        public const int Layout = 8; // 8: orders A/B re-offered at the split pay (v0.7.13); 7: two train build orders A and B (v0.7.12); 6: same as 5 with the D3 caboose at the north end (v0.7.5); 5: the cars wait on MF-D3P (six + caboose) and MF-D5P (six); none at the crane
         public const int Flats = 6;
         public const float SpeedLimitKmh = 40f, CountAboveKmh = 45f, LoadSecondsPerCar = 12f;
         public const int PhaseEmpty = 0, PhaseLoaded = 1;
@@ -304,6 +304,7 @@ namespace IronSpan.Story
             WatchOrderLine(st);
             if (st.GirderLayout == 5) FixBackwardSet(st);
             if (st.GirderLayout == 6) UpgradeToTwoOrders(st);
+            if (st.GirderLayout == 7) RepriceOrders(st);
             else if (st.GirderLayout < Layout && !Migrate(st)) return;
             KeepSet(st);
             if (!ReferenceEquals(_carsCheckedFor, st)) { _carsCheckedFor = st; EnsureCarVisuals(st); }
@@ -386,6 +387,15 @@ namespace IronSpan.Story
                 Notify.Show("The train build job is replaced by two orders, A and B, on the Machine Factory office table. The old job's booklet is void: throw it away.");
         }
 
+        /// <summary>Once, for v0.7.12 careers: orders A and B still on the table are offered again at the split pay (half the old 12-car job each).</summary>
+        private static void RepriceOrders(Chapter4State st)
+        {
+            st.GirderLayout = Layout;
+            foreach (var t in BuildTasks)
+                if (ModJobs.Has(t) && !ModJobs.IsTaken(t)) { ModJobs.Withdraw(t, keepCars: true); Log.Info($"Train build order {Letter(t)}: offered again at the split pay."); }
+            _nextBuildOffer = Time.time + 2f;
+        }
+
         private static float _nextGuard;
         private static JobChainController _heldBuild;
 
@@ -449,7 +459,7 @@ namespace IronSpan.Story
                 if (cars.Count != Flats) { Log.Warn($"Train build order {Letter(task)}: only {cars.Count} of {Flats} flatcars found."); continue; }
                 var rail = task == BuildTaskA ? D3Rail() : D5Rail();
                 var startTrack = rail != null && RailTrackRegistry.RailTrackToLogicTrack.TryGetValue(rail, out var lt) ? lt : Spur;
-                var why = ModJobs.CreateForCars(task, mf, startTrack, Loop, cars, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 4f, emptyHaul: true);
+                var why = ModJobs.CreateForCars(task, mf, startTrack, Loop, cars, Girders, IronSpanLicenses.OversizeLoad.Flag, wageScale: 4f, emptyHaul: true, payCars: TotalFlats, payShare: 1f / BuildTasks.Length);
                 if (why != null) { Log.Warn($"Could not offer train build order {Letter(task)}: {why}. Trying again in 30 s."); continue; }
                 any = true;
                 Log.Info($"Train build order {Letter(task)} offered at MF: {cars.Count} flatcars {startTrack?.ID?.FullDisplayID} -> {LoopTrackId}, job {ModJobs.JobFor(task)?.ID}.");
@@ -1043,6 +1053,27 @@ namespace IronSpan.Story
                         DV.RenderTextureSystem.BookletRender.JobReportTasksTemplatePaperData.EntryState.WARNING));
             }
             catch (Exception e) { Log.Warn("Train build report lines failed: " + e.Message); }
+        }
+    }
+
+    /// <summary>
+    /// Keith (2027-01-02): order A's paperwork (table sheet and booklet) draws the caboose at the end of its six flatcars.
+    /// Pictures only: the caboose stays out of the job's cars (a caboose as a job car breaks the game's job debt code).
+    /// </summary>
+    [HarmonyPatch(typeof(DV.Logic.Job.JobDataExtractor), nameof(DV.Logic.Job.JobDataExtractor.ExtractEmptyHaulJobData))]
+    internal static class GirderBuildCabooseDrawPatch
+    {
+        private static void Postfix(DV.Booklets.Job_data job, ref DV.Logic.Job.EmptyHaulJobData __result)
+        {
+            try
+            {
+                if (job == null || __result?.transportingCars == null || ModJobs.TaskForId(job.ID) != GirderLine.BuildTaskA) return;
+                var cab = GirderLine.Caboose(Chapter4.State);
+                if (cab?.logicCar == null || __result.transportingCars.Any(c => c.ID == cab.logicCar.ID)) return;
+                var cars = new List<DV.Booklets.Car_data>(__result.transportingCars) { new DV.Booklets.Car_data(cab.logicCar, false) };
+                __result = new DV.Logic.Job.EmptyHaulJobData(__result.job, __result.startingTrack, __result.destinationTrack, cars);
+            }
+            catch (Exception e) { Log.Warn("Drawing the caboose on order A's papers failed: " + e.Message); }
         }
     }
 }

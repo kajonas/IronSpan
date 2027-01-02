@@ -187,12 +187,12 @@ namespace IronSpan.Story
         /// cars keep whatever they carry; the job names <paramref name="cargo"/> and pays for it.
         /// </summary>
         public static string CreateForCars(string taskId, StationController src, Track startTrack, Track destTrack,
-            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f, bool emptyHaul = false)
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, float wageScale = 1f, bool emptyHaul = false, int payCars = 0, float payShare = 1f)
         {
             if (Has(taskId)) return null;
             if (src == null || startTrack == null || destTrack == null) return "station or track not found";
             if (trainCars == null || trainCars.Count == 0 || trainCars.Any(c => c == null)) return "cars missing";
-            return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale, emptyHaul: emptyHaul);
+            return Offer(taskId, src, src, startTrack, destTrack, trainCars, cargo, extraLicenses, forceCargo: false, wageScale: wageScale, emptyHaul: emptyHaul, payCars: payCars, payShare: payShare);
         }
 
         /// <summary>Like CreateForCars, but delivered to another station; the destination track is picked there if not given.</summary>
@@ -215,7 +215,7 @@ namespace IronSpan.Story
         }
 
         private static string Offer(string taskId, StationController src, StationController dst, Track startTrack, Track destTrack,
-            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale, bool emptyHaul = false)
+            List<TrainCar> trainCars, CargoType cargo, JobLicenses extraLicenses, bool forceCargo, float wageScale, bool emptyHaul = false, int payCars = 0, float payShare = 1f)
         {
             var cars = TrainCar.ExtractLogicCars(trainCars);
             int carCount = cars.Count;
@@ -234,9 +234,10 @@ namespace IronSpan.Story
 
             float distance = src == dst ? 1000f : JobPaymentCalculator.GetDistanceBetweenStations(src, dst);
             var pay = new PaymentCalculationData(
-                new Dictionary<TrainCarLivery, int> { [livery] = carCount },
-                new Dictionary<CargoType, int> { [cargo] = carCount });
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale * PayMultiplier;
+                new Dictionary<TrainCarLivery, int> { [livery] = payCars > 0 ? payCars : carCount },
+                new Dictionary<CargoType, int> { [cargo] = payCars > 0 ? payCars : carCount });
+            // payCars/payShare: a share of a larger job's pay (Keith, 2027-01-02: orders A and B split the old 12-car pay evenly).
+            float wage = Mathf.Round(JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, pay) * wageScale * PayMultiplier * payShare);
             float bonusTime = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance);
 
             StaticJobDefinition def;
