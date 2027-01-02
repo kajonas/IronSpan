@@ -609,7 +609,7 @@ namespace IronSpan.Story
             if (flats.Count == 0)
             {
                 Notify.Show(LoadedFlats(st) >= TotalFlats
-                    ? $"All {TotalFlats} flatcars carry girders. Deliver them to the girder siding ({LoopTrackId}) and hand in the train build orders at the Machine Factory office."
+                    ? $"Both orders' flatcars carry girders. Deliver them to the girder siding ({LoopTrackId}) and hand in the orders at the Machine Factory office."
                     : $"No empty girder flatcars stand under the crane. Bring six of them onto the girder spur ({CraneSite.TrackId}): six wait with the caboose on {D3Text}, six on {D5Text}.", 10f);
                 return;
             }
@@ -677,16 +677,14 @@ namespace IronSpan.Story
             _busy = false;
             int done = LoadedFlats(st);
             Log.Info($"Girders loaded: {done} of {TotalFlats} build flatcars now carry girders.");
-            if (done < TotalFlats)
-            {
-                CraneSite.SetDisplay($"{done} OF {TotalFlats} LOADED\n\nDeliver them to the\ngirder siding ({LoopTrackId}).");
-                Notify.Show($"{n} flatcars carry bridge girders ({done} of {TotalFlats}). Deliver them to the girder siding ({LoopTrackId}), east of the main line just south of the Machine Factory. Keep it gentle: girders are oversize.", 12f);
-            }
-            else
-            {
-                CraneSite.SetDisplay($"ALL {TotalFlats} CARS LOADED\n\nDeliver them to the\ngirder siding ({LoopTrackId}).");
-                Notify.Show($"All {TotalFlats} flatcars carry bridge girders. Deliver them to the girder siding ({LoopTrackId}) and hand in the train build orders at the Machine Factory office.", 12f);
-            }
+            // Keith (2027-01-02): count per order, the six under the crane, not all twelve.
+            var touched = BuildTasks.Where(t => OrderGuids(st, t).Overlaps(flats.Where(c => c != null).Select(c => c.CarGUID))).ToList();
+            if (touched.Count == 0) touched = BuildTasks.ToList();
+            var parts = touched.Select(t => (t, n: OrderCars(st, t).Count(c => c.logicCar.CurrentCargoTypeInCar == girders))).ToList();
+            CraneSite.SetDisplay(string.Join("\n", parts.Select(p => $"ORDER {Letter(p.t)}: {p.n} OF {Flats} LOADED")) + $"\n\nDeliver them to the\ngirder siding ({LoopTrackId}).");
+            Notify.Show(string.Join(" ", parts.Select(p => p.n >= Flats
+                ? $"Order {Letter(p.t)}: all {Flats} flatcars carry bridge girders. Deliver them to the girder siding ({LoopTrackId}) and hand in the order at the Machine Factory office."
+                : $"Order {Letter(p.t)}: {p.n} of {Flats} flatcars carry bridge girders; bring the rest under the crane.")) + " Keep it gentle: girders are oversize.", 12f);
             Chapter4.RefreshOrders();
         }
 
