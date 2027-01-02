@@ -172,7 +172,7 @@ namespace IronSpan.Story
         public static string GirderOrderLine(Chapter4State st)
         {
             string mark = st?.Complete == true ? "DONE " : Stocked(st) ? "TO DO" : "LATER";
-            return $"{mark}  The Girder Line: train build job at the Machine Factory (MF): 6 flatcars and the caboose on MF-D3P, 6 flatcars on MF-D5P; load each six at the gantry crane and push it into the girder siding ({GirderLine.LoopTrackId}), caboose first to the bumper; then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
+            return $"{mark}  The Girder Line: two train build orders at the Machine Factory (MF): order A, 6 flatcars and the caboose on MF-D3P; order B, 6 flatcars on MF-D5P; load each at the gantry crane ({IronSpan.World.CraneSite.TrackId}) and deliver it to the girder siding ({GirderLine.LoopTrackId}); then one {GirderLine.TotalFlats}-car oversize haul to the Goods Factory ({GirderLine.GirderDestTrack}){GirderLine.Now(st)}";
         }
 
         public static string TonnesLine(Stock s, Chapter4State st) =>
@@ -459,6 +459,7 @@ namespace IronSpan.Story
             foreach (var id in SupplyJobIds()) ModJobs.Withdraw(id);
             for (int n = 1; n <= GirderLoadsNeeded; n++) ModJobs.Withdraw(GirderLine.TaskPrefix + n, keepCars: true);
             ModJobs.Withdraw(GirderLine.BuildTask, keepCars: true);
+            foreach (var t in GirderLine.BuildTasks) ModJobs.Withdraw(t, keepCars: true);
             GirderLine.DeleteSet();
             Guard.State.Chapter4 = new Chapter4State();
             RetryAt.Clear();

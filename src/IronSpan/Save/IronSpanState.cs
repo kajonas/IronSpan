@@ -107,6 +107,8 @@ namespace IronSpan.Save
         public bool BuildSpawned;
         public bool BuildNoticeShown;
         public bool FirstSetParked;
+        /// <summary>Train build orders handed in (Keith, 2027-01-02: order A from D3P, order B from D5P).</summary>
+        public List<string> BuildsHandedIn = new List<string>();
     }
 
     /// <summary>One Iron Span job: which task it serves and the job chain exactly as vanilla would save it.</summary>
