@@ -489,7 +489,7 @@ namespace IronSpan.Story
             Log.Info("Chapter 4 (The Girder Line) complete.");
             Notify.Progress(LicenseName, $"The girder train is at the Goods Factory ({pay}). All {GirderLine.TotalFlats} flatcars of bridge girders are delivered: " +
                 "Chapter 4, The Girder Line, is complete. The girders wait at the Goods Factory for their protective coating. " +
-                "A new license is on sale at the Career Manager: Logistics Coordinator.", 30f);
+                "A new license is on sale at the Career Manager: Protective Coatings.", 30f);
             WorkOrder4.RefreshAll();
         }
     }

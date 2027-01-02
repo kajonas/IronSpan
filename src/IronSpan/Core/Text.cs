@@ -50,11 +50,11 @@ namespace IronSpan.Core
                 "the Machine Factory's girder line (Chapter 4). Available after Chapter 3 (Fire in the Furnace). Requires Hot Metal and Long Trains 2.",
             ["ironspan/license_oversize_item"] = "Oversize Load License",
             ["ironspan/license_oversize_info"] = "Oversize Load License Info",
-            ["ironspan/license_logistics"] = "Logistics Coordinator",
-            ["ironspan/license_logistics_desc"] = "Operation Iron Span. Coordinate the supplies that protect and support the bridge works: " +
-                "coatings, timber and cement (Chapter 5). Available after Chapter 4 (The Girder Line). Requires Hot Metal and Logistical Haul.",
-            ["ironspan/license_logistics_item"] = "Logistics Coordinator License",
-            ["ironspan/license_logistics_info"] = "Logistics Coordinator License Info",
+            ["ironspan/license_logistics"] = "Protective Coatings",
+            ["ironspan/license_logistics_desc"] = "Operation Iron Span. Protect the viaduct girders: bring in the zinc and sodium hydroxide, coat the girders at the Goods Factory " +
+                "and haul them to the gorge (Chapter 5). Available after Chapter 4 (The Girder Line). Requires Hot Metal and Logistical Haul.",
+            ["ironspan/license_logistics_item"] = "Protective Coatings License",
+            ["ironspan/license_logistics_info"] = "Protective Coatings License Info",
         };
 
         /// <summary>Adds or replaces one of our texts at runtime.</summary>
