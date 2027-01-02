@@ -52,7 +52,7 @@ namespace IronSpan.Core
             ["ironspan/license_oversize_info"] = "Oversize Load License Info",
             ["ironspan/license_logistics"] = "Logistics Coordinator",
             ["ironspan/license_logistics_desc"] = "Operation Iron Span. Coordinate the supplies that protect and support the bridge works: " +
-                "coatings, timber and cement (Chapter 5). Available after Chapter 3 (Fire in the Furnace). Requires Hot Metal and Logistical Haul.",
+                "coatings, timber and cement (Chapter 5). Available after Chapter 4 (The Girder Line). Requires Hot Metal and Logistical Haul.",
             ["ironspan/license_logistics_item"] = "Logistics Coordinator License",
             ["ironspan/license_logistics_info"] = "Logistics Coordinator License Info",
         };

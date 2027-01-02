@@ -445,7 +445,7 @@ namespace IronSpan.Story
             MillSites.ClearAll();
             Log.Info("Chapter 3 (Fire in the Furnace) complete.");
             Notify.Show("Chapter 3 complete: the Steel Mill is making steel again and the first slabs and billets are at the Machine Factory. " +
-                        "Two new licenses are on sale at the Career Manager: Oversize Load and Logistics Coordinator.", 30f);
+                        "A new license is on sale at the Career Manager: Oversize Load.", 30f);
             WorkOrder3.RefreshAll();
         }
 

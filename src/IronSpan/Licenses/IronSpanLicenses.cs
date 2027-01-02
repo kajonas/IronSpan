@@ -113,14 +113,14 @@ namespace IronSpan.Licenses
         public static readonly IronSpanLicense LogisticsCoordinator = new IronSpanLicense
         {
             Id = IdPrefix + "LogisticsCoordinator",
-            StoryStep = "Finish Chapter 3 (Fire in the Furnace) first.",
+            StoryStep = "Finish Chapter 4 (The Girder Line) first.",
             Flag = (JobLicenses)(1 << 25),
             TextKey = "ironspan/license_logistics",
             Price = 300_000f,
             Color = new Color(0.33f, 0.59f, 0.84f),
             IconFrom = JobLicenses.LogisticalHaul,
             ShownRequirement = JobLicenses.LogisticalHaul,
-            Gate = () => Story.Chapter3.IsComplete && Owns(HotMetal) && Owns(JobLicenses.LogisticalHaul),
+            Gate = () => Story.Chapter4.IsComplete && Owns(HotMetal) && Owns(JobLicenses.LogisticalHaul),
         };
 
         public static readonly IronSpanLicense[] All = { Surveyor, HeavyIndustry, BlastingCertificate, HotMetal, OversizeLoad, LogisticsCoordinator };
